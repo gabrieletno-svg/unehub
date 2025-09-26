@@ -30,6 +30,7 @@ import {
   BarChart,
   ClipboardList,
   Building,
+  Repeat,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import Image from 'next/image';
@@ -45,7 +46,6 @@ import { Separator } from '@/components/ui/separator';
 import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 
 type UserRole = 'manager' | 'employee';
@@ -216,10 +216,78 @@ export default function HomePage() {
       )
     );
   };
+  
+  const toggleRole = () => {
+    setUserRole(prevRole => prevRole === 'manager' ? 'employee' : 'manager');
+  }
 
   return (
     <div className="bg-background text-foreground min-h-screen">
-      <header className="flex justify-between items-center p-4 border-b border-border">
+       <header className="flex justify-between items-center p-4 border-b border-border">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon">
+              <Menu className="h-6 w-6" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem asChild>
+              <Link href="/" className="w-full justify-start">
+                <HomeIcon className="mr-2 h-4 w-4" />
+                Início
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/meetings" className="w-full justify-start">
+                <Video className="mr-2 h-4 w-4" />
+                Reuniões
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="#" className="w-full justify-start">
+                <Folder className="mr-2 h-4 w-4" />
+                Projetos
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="#" className="w-full justify-start">
+                <CheckCircle className="mr-2 h-4 w-4" />
+                Tarefas
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="#" className="w-full justify-start">
+                <Users className="mr-2 h-4 w-4" />
+                Equipe
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="#" className="w-full justify-start">
+                <LineChart className="mr-2 h-4 w-4" />
+                Análises
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="#" className="w-full justify-start">
+                <MessageSquare className="mr-2 h-4 w-4" />
+                Comunidades
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+             <DropdownMenuItem onClick={toggleRole}>
+                <Repeat className="mr-2 h-4 w-4" />
+                Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="#" className="w-full justify-start">
+                <Settings className="mr-2 h-4 w-4" />
+                Configurações
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         <div className="flex items-center gap-4">
           <svg
             width="40"
@@ -252,82 +320,10 @@ export default function HomePage() {
               OH
             </text>
           </svg>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="gap-2">
-                <Menu className="h-5 w-5" />
-                <span>Menu</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem asChild>
-                <Link href="/" className='w-full justify-start'>
-                  <HomeIcon className="mr-2 h-4 w-4" />
-                  Início
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/meetings" className='w-full justify-start'>
-                  <Video className="mr-2 h-4 w-4" />
-                  Reuniões
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="#" className='w-full justify-start'>
-                  <Folder className="mr-2 h-4 w-4" />
-                  Projetos
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="#" className='w-full justify-start'>
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                  Tarefas
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="#" className='w-full justify-start'>
-                  <Users className="mr-2 h-4 w-4" />
-                  Equipe
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href="#" className='w-full justify-start'>
-                    <LineChart className="mr-2 h-4 w-4" />
-                    Análises
-                </Link>
-              </DropdownMenuItem>
-               <DropdownMenuItem asChild>
-                <Link href="#" className='w-full justify-start'>
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    Comunidades
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="#" className='w-full justify-start'>
-                    <Settings className="mr-2 h-4 w-4" />
-                    Configurações
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+           <h1 className="text-xl font-bold hidden sm:block">OneHub</h1>
         </div>
 
         <div className="flex items-center gap-2">
-           <div className="flex items-center space-x-2">
-                <Label htmlFor="role-switcher" className={cn("text-sm font-medium", userRole === 'employee' ? 'text-muted-foreground' : 'text-primary' )}>
-                    Gestor
-                </Label>
-                <Switch
-                    id="role-switcher"
-                    checked={userRole === 'employee'}
-                    onCheckedChange={(checked) => setUserRole(checked ? 'employee' : 'manager')}
-                />
-                <Label htmlFor="role-switcher" className={cn("text-sm font-medium", userRole === 'manager' ? 'text-muted-foreground' : 'text-primary' )}>
-                    Colaborador
-                </Label>
-            </div>
-           <Separator orientation="vertical" className="h-6 mx-2" />
           <ThemeSwitcher />
         </div>
       </header>
