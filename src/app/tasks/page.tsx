@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle, Search, Plus, Calendar, User, MoreHorizontal } from 'lucide-react';
+import { CheckCircle, Search, Plus, Calendar, User, MoreHorizontal, ArrowRight } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,8 +24,10 @@ type Task = {
   assignee: string;
 };
 
+type ColumnId = 'todo' | 'in-progress' | 'done';
+
 type Column = {
-  id: 'todo' | 'in-progress' | 'done';
+  id: ColumnId;
   title: string;
   tasks: Task[];
 };
@@ -39,7 +41,7 @@ const initialColumns: Column[] = [
         id: 'task-1',
         title: 'Escrever copy para anúncios',
         description: 'Criar textos persuasivos para anúncios do Facebook e Google',
-        tag: 'Mídia',
+        tag: 'Marketing',
         dueDate: null,
         assignee: 'marketing',
       },
@@ -47,7 +49,7 @@ const initialColumns: Column[] = [
         id: 'task-2',
         title: 'Definir personas da campanha',
         description: 'Pesquisar e definir o público-alvo para os anúncios',
-        tag: 'Mídia',
+        tag: 'Marketing',
         dueDate: null,
         assignee: 'marketing',
       },
@@ -61,7 +63,7 @@ const initialColumns: Column[] = [
         id: 'task-3',
         title: 'Configurar a base de dados',
         description: 'Preparar esquemas e tabelas para o projeto',
-        tag: 'Mídia',
+        tag: 'Desenvolvimento',
         dueDate: null,
         assignee: 'desenvolvedor',
       },
@@ -69,7 +71,7 @@ const initialColumns: Column[] = [
         id: 'task-4',
         title: 'Desenvolver API de autenticação',
         description: 'Implementar o endpoint de login e registro de usuários',
-        tag: 'Mídia',
+        tag: 'Desenvolvimento',
         dueDate: null,
         assignee: 'desenvolvedor',
       },
@@ -83,7 +85,7 @@ const initialColumns: Column[] = [
         id: 'task-5',
         title: 'Criar wireframes da homepage',
         description: 'Definir a estrutura e layout da nova homepage',
-        tag: 'Mídia',
+        tag: 'Design',
         dueDate: null,
         assignee: 'designer',
       },
@@ -91,15 +93,40 @@ const initialColumns: Column[] = [
   },
 ];
 
-const TaskCard = ({ task }: { task: Task }) => {
+const tagColors: {[key: string]: string} = {
+    'Marketing': 'bg-orange-400/20 text-orange-500 border-orange-400/30',
+    'Desenvolvimento': 'bg-blue-400/20 text-blue-500 border-blue-400/30',
+    'Design': 'bg-purple-400/20 text-purple-500 border-purple-400/30',
+}
+
+
+const TaskCard = ({ task, onMoveTask }: { task: Task, onMoveTask: (taskId: string, targetColumn: ColumnId) => void }) => {
   return (
     <Card className="mb-4 bg-card-foreground/5 p-4 rounded-lg border-border/60 hover:shadow-lg transition-shadow">
       <CardContent className="p-0">
         <div className="flex justify-between items-start">
           <h3 className="font-semibold text-card-foreground">{task.title}</h3>
-          <Badge variant="secondary" className="bg-yellow-400/20 text-yellow-500 border-yellow-400/30">{task.tag}</Badge>
+           <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+               <Button variant="ghost" size="icon" className="w-6 h-6">
+                <MoreHorizontal className="w-4 h-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => onMoveTask(task.id, 'todo')}>
+                Mover para A Fazer
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onMoveTask(task.id, 'in-progress')}>
+                Mover para Em Progresso
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onMoveTask(task.id, 'done')}>
+                Mover para Concluído
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <p className="text-sm text-muted-foreground mt-1 mb-4">{task.description}</p>
+         <Badge variant="secondary" className={tagColors[task.tag] || 'bg-gray-400/20 text-gray-500 border-gray-400/30'}>{task.tag}</Badge>
+        <p className="text-sm text-muted-foreground mt-2 mb-4">{task.description}</p>
         <div className="flex justify-between items-center text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <Calendar className="w-3.5 h-3.5" />
@@ -118,6 +145,46 @@ const TaskCard = ({ task }: { task: Task }) => {
 
 export default function TasksPage() {
   const [columns, setColumns] = useState<Column[]>(initialColumns);
+
+  const handleMoveTask = (taskId: string, targetColumnId: ColumnId) => {
+    let taskToMove: Task | undefined;
+    let sourceColumnId: ColumnId | undefined;
+
+    // Find the task and its source column
+    for (const column of columns) {
+        const taskIndex = column.tasks.findIndex(t => t.id === taskId);
+        if (taskIndex > -1) {
+            taskToMove = column.tasks[taskIndex];
+            sourceColumnId = column.id;
+            break;
+        }
+    }
+
+    if (!taskToMove || !sourceColumnId || sourceColumnId === targetColumnId) {
+        return;
+    }
+
+    setColumns(prevColumns => {
+        const newColumns = prevColumns.map(col => ({
+            ...col,
+            tasks: [...col.tasks]
+        }));
+
+        // Remove task from source column
+        const sourceCol = newColumns.find(c => c.id === sourceColumnId);
+        if (sourceCol) {
+            sourceCol.tasks = sourceCol.tasks.filter(t => t.id !== taskId);
+        }
+
+        // Add task to target column
+        const targetCol = newColumns.find(c => c.id === targetColumnId);
+        if (targetCol && taskToMove) {
+            targetCol.tasks.push(taskToMove);
+        }
+        
+        return newColumns;
+    });
+  };
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground">
@@ -157,7 +224,7 @@ export default function TasksPage() {
                 </div>
                 <div className="flex-1 px-4 pb-4 overflow-y-auto">
                     {col.tasks.map((task) => (
-                        <TaskCard key={task.id} task={task} />
+                        <TaskCard key={task.id} task={task} onMoveTask={handleMoveTask} />
                     ))}
                 </div>
             </div>
