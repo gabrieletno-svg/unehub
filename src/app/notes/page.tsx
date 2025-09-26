@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { transcribeAndOrganizeNote } from '@/ai/flows/transcribe-and-organize-note-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { cn } from '@/lib/utils';
 
 type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente';
 
@@ -22,10 +23,10 @@ type Note = {
 };
 
 const categoryStyles: Record<Category, string> = {
-  Trabalho: 'bg-blue-500/20 text-blue-500 border-blue-500/30',
-  Pessoal: 'bg-green-500/20 text-green-500 border-green-500/30',
-  Ideias: 'bg-yellow-500/20 text-yellow-500 border-yellow-500/30',
-  Urgente: 'bg-red-500/20 text-red-500 border-red-500/30',
+  Trabalho: 'border-transparent bg-blue-500/20 text-blue-500 hover:bg-blue-500/30',
+  Pessoal: 'border-transparent bg-green-500/20 text-green-500 hover:bg-green-500/30',
+  Ideias: 'border-transparent bg-yellow-500/20 text-yellow-500 hover:bg-yellow-500/30',
+  Urgente: 'border-transparent bg-red-500/20 text-red-500 hover:bg-red-500/30',
 };
 
 export default function NotesPage() {
@@ -153,7 +154,7 @@ export default function NotesPage() {
         </Link>
       </header>
       
-      <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-y-auto">
+      <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
         {/* Input Section */}
         <div className="md:col-span-1 flex flex-col gap-6">
           <Card>
@@ -177,7 +178,10 @@ export default function NotesPage() {
                       key={cat}
                       variant={selectedCategory === cat ? 'default' : 'secondary'}
                       onClick={() => setSelectedCategory(cat)}
-                      className={`cursor-pointer ${selectedCategory !== cat ? 'bg-accent' : ''}`}
+                      className={cn(
+                        'cursor-pointer',
+                        selectedCategory === cat ? categoryStyles[cat] + ' hover:bg-opacity-80' : 'bg-accent text-muted-foreground'
+                      )}
                     >
                       {cat}
                     </Badge>
@@ -226,7 +230,7 @@ export default function NotesPage() {
               notes.map(note => (
                 <Card key={note.id} className="bg-card/80">
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <Badge className={categoryStyles[note.category]}>{note.category}</Badge>
+                    <Badge className={cn('font-semibold', categoryStyles[note.category])}>{note.category}</Badge>
                     <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteNote(note.id)}>
                       <Trash2 className="w-4 h-4" />
                     </Button>
