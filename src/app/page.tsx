@@ -27,6 +27,9 @@ import {
   Briefcase,
   Phone,
   Circle,
+  BarChart,
+  ClipboardList,
+  Building,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import Image from 'next/image';
@@ -42,6 +45,10 @@ import { Separator } from '@/components/ui/separator';
 import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+
+type UserRole = 'manager' | 'employee';
 
 const agendaItems = [
   {
@@ -88,19 +95,17 @@ const initialPriorities = [
   },
 ];
 
-const recentProjects = [
-  {
-    name: 'Dashboard de Vendas',
-    lastUpdated: '2 horas atrás',
-  },
-  {
-    name: 'App Mobile OneHub',
-    lastUpdated: '5 horas atrás',
-  },
-  {
-    name: 'Website Institucional',
-    lastUpdated: '1 dia atrás',
-  },
+const teamProjects = [
+    { name: 'Dashboard de Vendas', progress: 75, status: 'Em Andamento' },
+    { name: 'App Mobile OneHub', progress: 40, status: 'Iniciado' },
+    { name: 'Website Institucional', progress: 95, status: 'Finalizando' },
+    { name: 'Migração de Servidor', progress: 20, status: 'Atrasado' },
+];
+  
+const myTasks = [
+    { id: 'task-1', text: 'Desenvolver o componente de login', project: 'App Mobile OneHub' },
+    { id: 'task-2', text: 'Corrigir bug na página de preços', project: 'Website Institucional' },
+    { id: 'task-3', text: 'Preparar slides para a reunião de vendas', project: 'Dashboard de Vendas' },
 ];
 
 const NavLink = ({
@@ -150,8 +155,59 @@ const QuickActionButton = ({
   </Button>
 );
 
+const ManagerDashboard = () => (
+    <Card className="bg-card border-card">
+        <CardHeader>
+            <CardTitle>Visão Geral dos Projetos da Equipe</CardTitle>
+            <CardDescription>Acompanhe o progresso dos projetos em andamento.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            {teamProjects.map((project, index) => (
+                <div key={index} className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent">
+                    <BarChart className="w-6 h-6 text-primary" />
+                    <div className="flex-grow">
+                        <div className="flex justify-between items-baseline">
+                            <p className="font-semibold">{project.name}</p>
+                            <span className={cn("text-xs font-medium", project.status === 'Atrasado' ? 'text-destructive' : 'text-muted-foreground')}>{project.status}</span>
+                        </div>
+                        <div className="relative pt-1">
+                            <div className="overflow-hidden h-2 mb-2 text-xs flex rounded bg-primary/20">
+                                <div style={{ width: `${project.progress}%` }} className={cn("shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center", project.status === 'Atrasado' ? 'bg-destructive' : 'bg-primary')}></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            ))}
+        </CardContent>
+    </Card>
+);
+
+const EmployeeDashboard = () => (
+    <Card className="bg-card border-card">
+        <CardHeader>
+            <CardTitle>Minhas Tarefas</CardTitle>
+            <CardDescription>Suas tarefas atribuídas nos projetos.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+            {myTasks.map((task) => (
+                <div key={task.id} className="flex items-center space-x-4 p-3 rounded-md bg-accent/50 hover:bg-accent">
+                    <ClipboardList className="w-5 h-5 text-primary" />
+                    <div className="flex-grow">
+                        <p className="font-semibold text-sm">{task.text}</p>
+                        <p className="text-xs text-muted-foreground">{task.project}</p>
+                    </div>
+                     <Button variant="ghost" size="sm">Ver</Button>
+                </div>
+            ))}
+        </CardContent>
+    </Card>
+);
+
+
 export default function HomePage() {
   const [priorities, setPriorities] = useState(initialPriorities);
+  const [userRole, setUserRole] = useState<UserRole>('employee');
+
 
   const handlePriorityToggle = (id: number) => {
     setPriorities(
@@ -231,6 +287,20 @@ export default function HomePage() {
         </div>
 
         <div className="flex items-center gap-2">
+           <div className="flex items-center space-x-2">
+                <Label htmlFor="role-switcher" className={cn("text-sm font-medium", userRole === 'employee' ? 'text-muted-foreground' : 'text-primary' )}>
+                    Gestor
+                </Label>
+                <Switch
+                    id="role-switcher"
+                    checked={userRole === 'employee'}
+                    onCheckedChange={(checked) => setUserRole(checked ? 'employee' : 'manager')}
+                />
+                <Label htmlFor="role-switcher" className={cn("text-sm font-medium", userRole === 'manager' ? 'text-muted-foreground' : 'text-primary' )}>
+                    Colaborador
+                </Label>
+            </div>
+           <Separator orientation="vertical" className="h-6 mx-2" />
           <ThemeSwitcher />
           <Sheet>
             <SheetTrigger asChild>
@@ -309,33 +379,8 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-card border-card">
-              <CardHeader>
-                <CardTitle>Projetos Recentes</CardTitle>
-                <CardDescription>
-                  Acesse seus projetos mais recentes.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {recentProjects.map((project) => (
-                  <div
-                    key={project.name}
-                    className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent"
-                  >
-                    <Folder className="w-6 h-6 text-primary" />
-                    <div className="flex-grow">
-                      <p className="font-semibold">{project.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {project.lastUpdated}
-                      </p>
-                    </div>
-                    <Button variant="ghost" size="sm">
-                      Abrir
-                    </Button>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+            {userRole === 'manager' ? <ManagerDashboard /> : <EmployeeDashboard />}
+
           </div>
 
           <div className="space-y-6">
@@ -344,10 +389,10 @@ export default function HomePage() {
                 <CardTitle>Ações Rápidas</CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4">
-                <QuickActionButton
-                  icon={<Plus className="h-6 w-6 text-primary" />}
-                  title="Nova Tarefa"
-                  description="Criar nova tarefa no projeto"
+                 <QuickActionButton
+                  icon={ userRole === 'manager' ? <Building className="h-6 w-6 text-primary" /> : <Plus className="h-6 w-6 text-primary" />}
+                  title={userRole === 'manager' ? "Novo Projeto" : "Nova Tarefa"}
+                  description={userRole === 'manager' ? "Crie um novo projeto de equipe" : "Adicionar uma nova tarefa pessoal"}
                   href="#"
                 />
                 <QuickActionButton
@@ -362,10 +407,10 @@ export default function HomePage() {
                   description="Conversar com a equipe"
                   href="#"
                 />
-                <QuickActionButton
+                 <QuickActionButton
                   icon={<Target className="h-6 w-6 text-primary" />}
-                  title="Prioridades IA"
-                  description="Organizar prioridades com IA"
+                  title={userRole === 'manager' ? "Definir Metas" : "Prioridades IA"}
+                  description={userRole === 'manager' ? "Defina metas para sua equipe" : "Organizar prioridades com IA"}
                   href="#"
                 />
               </CardContent>
