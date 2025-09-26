@@ -21,6 +21,9 @@ import {
   Settings,
   Users,
   Video,
+  ChevronRight,
+  Zap,
+  Target,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import Image from 'next/image';
@@ -96,7 +99,36 @@ const NavLink = ({
   </Link>
 );
 
-export default function Home() {
+const QuickActionButton = ({
+  icon,
+  title,
+  description,
+  href,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  href: string;
+}) => (
+  <Button
+    variant="outline"
+    className="h-auto w-full justify-start p-4 bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
+    asChild
+  >
+    <Link href={href}>
+      <div className="flex items-center w-full">
+        <div className="flex-shrink-0 mr-4">{icon}</div>
+        <div className="flex-grow text-left">
+          <p className="font-semibold text-card-foreground">{title}</p>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+        <ChevronRight className="h-5 w-5 text-muted-foreground ml-auto" />
+      </div>
+    </Link>
+  </Button>
+);
+
+export default function HomePage() {
   return (
     <div className="bg-background text-foreground min-h-screen">
       <header className="flex justify-between items-center p-4 border-b border-border">
@@ -279,35 +311,31 @@ export default function Home() {
               <CardHeader>
                 <CardTitle>Ações Rápidas</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-4">
-                <Button
-                  variant="outline"
-                  className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
-                >
-                  <Calendar className="h-6 w-6 text-primary mb-2" />
-                  <span>Agendar</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
-                >
-                  <BrainCircuit className="h-6 w-6 text-primary mb-2" />
-                  <span>IA Hub</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
-                >
-                  <Plus className="h-6 w-6 text-primary mb-2" />
-                  <span>Nova Tarefa</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
-                >
-                  <Folder className="h-6 w-6 text-primary mb-2" />
-                  <span>Novo Projeto</span>
-                </Button>
+              <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4">
+                <QuickActionButton
+                  icon={<Plus className="h-6 w-6 text-primary" />}
+                  title="Nova Tarefa"
+                  description="Criar nova tarefa no projeto"
+                  href="#"
+                />
+                <QuickActionButton
+                  icon={<Zap className="h-6 w-6 text-primary" />}
+                  title="Reunião Rápida"
+                  description="Iniciar reunião com IA"
+                  href="/meetings"
+                />
+                <QuickActionButton
+                  icon={<MessageSquare className="h-6 w-6 text-primary" />}
+                  title="Chat da Equipe"
+                  description="Conversar com a equipe"
+                  href="#"
+                />
+                <QuickActionButton
+                  icon={<Target className="h-6 w-6 text-primary" />}
+                  title="Prioridades IA"
+                  description="Organizar prioridades com IA"
+                  href="#"
+                />
               </CardContent>
             </Card>
 
@@ -336,3 +364,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
