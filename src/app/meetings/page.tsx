@@ -199,9 +199,9 @@ export default function MeetingsPage() {
         </Link>
       </header>
 
-      <main className="flex-1 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-0 overflow-hidden">
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-0 overflow-hidden">
         {/* Main content: Video + Controls */}
-        <div className="md:col-span-2 xl:col-span-3 flex flex-col bg-card/50">
+        <div className="lg:col-span-9 xl:col-span-9 flex flex-col bg-card/50">
             <div className="flex-1 flex items-center justify-center p-4 relative">
                  {isMeetingActive ? (
                 <video
@@ -254,7 +254,7 @@ export default function MeetingsPage() {
         </div>
 
         {/* Sidebar: Chat, Transcript, Summary */}
-        <aside className="md:col-span-1 xl:col-span-1 flex flex-col bg-card border-l overflow-hidden">
+        <aside className="lg:col-span-3 xl:col-span-3 flex flex-col bg-card border-l overflow-hidden">
              <Tabs defaultValue="chat" className="flex flex-col h-full">
                 <TabsList className="grid w-full grid-cols-3 rounded-none">
                     <TabsTrigger value="chat">Chat</TabsTrigger>
@@ -266,19 +266,26 @@ export default function MeetingsPage() {
                         <div className="space-y-4">
                         {messages.map((msg, index) => (
                              <div key={index} className={`flex items-start gap-3 ${msg.sender === 'You' ? 'justify-end' : ''}`}>
-                                 {msg.sender !== 'You' && <Avatar className="h-8 w-8"><AvatarImage src={msg.avatar} /><AvatarFallback>{msg.sender.charAt(0)}</AvatarFallback></Avatar>}
+                                 {msg.sender !== 'You' && <Avatar className="h-8 w-8 border"><AvatarImage src={msg.avatar} /><AvatarFallback>{msg.sender.charAt(0)}</AvatarFallback></Avatar>}
                                  <div className={`rounded-lg px-3 py-2 max-w-xs ${msg.sender === 'You' ? 'bg-primary text-primary-foreground' : 'bg-accent'}`}>
                                      <p className="text-sm">{msg.text}</p>
                                  </div>
-                                  {msg.sender === 'You' && <Avatar className="h-8 w-8"><AvatarImage src={msg.avatar} /><AvatarFallback>Y</AvatarFallback></Avatar>}
+                                  {msg.sender === 'You' && <Avatar className="h-8 w-8 border"><AvatarImage src={msg.avatar} /><AvatarFallback>Y</AvatarFallback></Avatar>}
                             </div>
                         ))}
+                         {messages.length === 0 && (
+                            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                                <Send className="h-10 w-10 mb-2" />
+                                <p className="text-sm">O chat da reunião aparecerá aqui.</p>
+                                <p className="text-xs">Inicie uma reunião para começar a conversar.</p>
+                            </div>
+                         )}
                         </div>
                     </ScrollArea>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 pt-2 border-t">
                         <Input 
                             placeholder="Digite sua mensagem..." 
-                            className="flex-1" 
+                            className="flex-1 bg-background" 
                             value={chatInput} 
                             onChange={(e) => setChatInput(e.target.value)}
                             onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
@@ -292,7 +299,7 @@ export default function MeetingsPage() {
                      <Card className="flex-1 bg-accent/30 border-dashed">
                          <CardContent className="p-4 h-full">
                             <Textarea
-                                placeholder="A transcrição da sua reunião aparecerá aqui..."
+                                placeholder="A transcrição da sua reunião aparecerá aqui quando a gravação for iniciada..."
                                 className="bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 h-full resize-none text-sm"
                                 value={transcript}
                                 onChange={(e) => setTranscript(e.target.value)}
@@ -309,19 +316,21 @@ export default function MeetingsPage() {
                          </Button>
                     </div>
                      <ScrollArea className="flex-1 pr-4">
-                        <Card className="bg-accent/30 min-h-48">
+                        <Card className="bg-accent/30 min-h-full">
                             <CardContent className="p-4">
                             {isLoadingSummary ? (
-                                <div className="flex items-center space-x-2">
+                                <div className="flex items-center justify-center h-full space-x-2 text-muted-foreground">
                                     <div className="h-2 w-2 rounded-full bg-primary animate-pulse"></div>
-                                    <p className="text-sm text-muted-foreground">Analisando a transcrição...</p>
+                                    <p className="text-sm">Analisando a transcrição...</p>
                                 </div>
                             ) : summary ? (
                                 <p className="text-sm whitespace-pre-wrap text-muted-foreground">
                                     {summary}
                                 </p>
                             ): (
-                                <p className="text-sm text-muted-foreground text-center py-8">Clique em "Gerar Resumo" após a transcrição.</p>
+                                <div className="flex items-center justify-center h-full text-center text-muted-foreground">
+                                    <p className="text-sm">Clique em "Gerar Resumo" após uma transcrição para ver o resumo da IA aqui.</p>
+                                </div>
                             )}
                             </CardContent>
                         </Card>
