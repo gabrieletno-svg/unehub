@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Mic, Bot, FilePlus, Trash2, MicOff, Loader2 } from 'lucide-react';
+import { Mic, BrainCircuit, FilePlus, Trash2, MicOff, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { transcribeAndOrganizeNote } from '@/ai/flows/transcribe-and-organize-note-flow';
@@ -205,7 +205,7 @@ export default function NotesPage() {
               </div>
               {isProcessing && (
                 <Alert>
-                  <Bot className="h-4 w-4" />
+                  <BrainCircuit className="h-4 w-4" />
                   <AlertTitle>IA trabalhando!</AlertTitle>
                   <AlertDescription>
                     Aguarde enquanto transcrevemos e organizamos sua nota.

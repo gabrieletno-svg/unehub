@@ -7,7 +7,7 @@ import {
   CardContent,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Video, Mic, UserPlus, PhoneOff, VideoOff, MicOff, Maximize, MessageSquare, FileText, Bot } from 'lucide-react';
+import { Video, Mic, UserPlus, PhoneOff, VideoOff, MicOff, Maximize, MessageSquare, FileText, BrainCircuit } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-audio-flow';
@@ -248,7 +248,7 @@ export default function MeetingsPage() {
                 <Card className="w-full max-w-3xl">
                     <CardHeader>
                         <div className="flex items-center gap-3">
-                           <Bot className="w-8 h-8 text-primary"/>
+                           <BrainCircuit className="w-8 h-8 text-primary"/>
                             <h2 className="text-2xl font-bold">Resumo da Reunião Gerado por IA</h2>
                         </div>
                     </CardHeader>
@@ -371,7 +371,7 @@ export default function MeetingsPage() {
                 <TabsList className="grid w-full grid-cols-3 rounded-none rounded-t-lg">
                     <TabsTrigger value="chat"><MessageSquare className="w-4 h-4 mr-2"/>Chat</TabsTrigger>
                     <TabsTrigger value="transcript" disabled><FileText className="w-4 h-4 mr-2"/>Transcrição</TabsTrigger>
-                    <TabsTrigger value="summary" disabled><Bot className="w-4 h-4 mr-2"/>Resumo</TabsTrigger>
+                    <TabsTrigger value="summary" disabled><BrainCircuit className="w-4 h-4 mr-2"/>Resumo</TabsTrigger>
                 </TabsList>
                 <TabsContent value="chat" className="flex-1 flex flex-col gap-3 p-3 mt-0">
                     <div className="flex items-center justify-between">
@@ -419,5 +419,3 @@ export default function MeetingsPage() {
     </TooltipProvider>
   );
 }
-
-    

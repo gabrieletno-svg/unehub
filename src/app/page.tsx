@@ -248,6 +248,12 @@ export default function HomePage() {
                       Início
                     </Link>
                   </DropdownMenuItem>
+                   <DropdownMenuItem asChild>
+                    <Link href="/uneai">
+                      <BrainCircuit className="mr-2 h-4 w-4" />
+                      UneAI
+                    </Link>
+                  </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/meetings">
                       <Video className="mr-2 h-4 w-4" />
