@@ -230,80 +230,80 @@ export default function HomePage() {
     <div className="bg-background text-foreground min-h-screen">
        <header className="flex justify-between items-center p-4 border-b border-border">
         <div className="flex items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Menu className="h-6 w-6" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem asChild>
-                <Link href="/">
-                  <HomeIcon className="mr-2 h-4 w-4" />
-                  Início
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/meetings">
-                  <Video className="mr-2 h-4 w-4" />
-                  Reuniões
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/notes">
-                  <FileText className="mr-2 h-4 w-4" />
-                  Notas
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/tasks">
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                  Tarefas
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="#">
-                  <Folder className="mr-2 h-4 w-4" />
-                  Projetos
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="#">
-                  <Users className="mr-2 h-4 w-4" />
-                  Equipe
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href="#">
-                  <LineChart className="mr-2 h-4 w-4" />
-                  Análises
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="#">
-                  <MessageSquare className="mr-2 h-4 w-4" />
-                  Comunidades
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={toggleRole}>
-                  <Repeat className="mr-2 h-4 w-4" />
-                  Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="#">
-                  <Settings className="mr-2 h-4 w-4" />
-                  Configurações
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <LanguageSwitcher />
+            <ThemeSwitcher />
         </div>
 
         <div className="flex items-center gap-2">
-          <ThemeSwitcher />
+            <LanguageSwitcher />
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <Menu className="h-6 w-6" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem asChild>
+                    <Link href="/">
+                      <HomeIcon className="mr-2 h-4 w-4" />
+                      Início
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/meetings">
+                      <Video className="mr-2 h-4 w-4" />
+                      Reuniões
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/notes">
+                      <FileText className="mr-2 h-4 w-4" />
+                      Notas
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/tasks">
+                      <CheckCircle className="mr-2 h-4 w-4" />
+                      Tarefas
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="#">
+                      <Folder className="mr-2 h-4 w-4" />
+                      Projetos
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="#">
+                      <Users className="mr-2 h-4 w-4" />
+                      Equipe
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="#">
+                      <LineChart className="mr-2 h-4 w-4" />
+                      Análises
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="#">
+                      <MessageSquare className="mr-2 h-4 w-4" />
+                      Comunidades
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={toggleRole}>
+                      <Repeat className="mr-2 h-4 w-4" />
+                      Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="#">
+                      <Settings className="mr-2 h-4 w-4" />
+                      Configurações
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </div>
       </header>
 
