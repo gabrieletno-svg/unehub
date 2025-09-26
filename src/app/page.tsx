@@ -14,9 +14,9 @@ import {
   Menu,
   Plus,
 } from 'lucide-react';
-import { Logo } from '@/components/logo';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { Textarea } from '@/components/ui/textarea';
+import Image from 'next/image';
 
 const agendaItems = [
   {
@@ -66,7 +66,7 @@ export default function Home() {
   return (
     <div className="bg-background text-foreground min-h-screen">
       <header className="flex justify-between items-center p-4 border-b border-border">
-        <Logo />
+        <Image src="/logo.svg" alt="OneHub Logo" width={40} height={40} />
         <div className="flex items-center gap-2">
           <ThemeSwitcher />
           <Button variant="ghost" size="icon" className="md:hidden">
