@@ -289,38 +289,39 @@ export default function HomePage() {
         </DropdownMenu>
 
         <div className="flex items-center gap-4">
-          <svg
-            width="40"
-            height="40"
-            viewBox="0 0 100 100"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <defs>
-              <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop
-                  offset="0%"
-                  style={{ stopColor: '#41ae71', stopOpacity: 1 }}
-                />
-                <stop
-                  offset="100%"
-                  style={{ stopColor: '#044422', stopOpacity: 1 }}
-                />
-              </linearGradient>
-            </defs>
-            <rect width="100" height="100" rx="20" fill="url(#grad1)" />
-            <text
-              x="50%"
-              y="50%"
-              dominantBaseline="central"
-              textAnchor="middle"
-              fontSize="40"
-              fontWeight="bold"
-              fill="white"
+           <svg
+              width="120"
+              height="40"
+              viewBox="0 0 120 40"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-8 w-auto"
             >
-              OH
-            </text>
-          </svg>
-           <h1 className="text-xl font-bold hidden sm:block">OneHub</h1>
+              <path
+                d="M6.34666 32.22V8.58H13.6333V20.5533H13.8467L22.26 8.58H30.4333L21.3667 20.94L30.74 32.22H22.46L16.2067 23.5133L13.6333 26.56V32.22H6.34666ZM10.5867 12.06V28.74H9.40666V12.06H10.5867Z"
+                className="fill-primary"
+              ></path>
+              <path
+                d="M36.42 32.22V8.58H43.7067V28.74H52.5V32.22H36.42ZM40.66 12.06V28.74H39.48V12.06H40.66Z"
+                className="fill-primary"
+              ></path>
+              <path
+                d="M60.4133 32.22V8.58H74.38V12.06H64.6533V18.6H72.3667V21.9H64.6533V28.74H74.7467V32.22H60.4133ZM63.4667 12.06H61.56V28.74H63.4667V12.06Z"
+                className="fill-primary"
+              ></path>
+              <path
+                d="M80.0959 32.22V8.58H87.3826V32.22H80.0959ZM84.3226 28.74V12.06H83.1426V28.74H84.3226Z"
+                className="fill-primary"
+              ></path>
+              <path
+                d="M93.3133 32.22V8.58H100.6V32.22H93.3133ZM97.54 28.74V12.06H96.36V28.74H97.54Z"
+                className="fill-primary"
+              ></path>
+              <path
+                d="M106.343 32.22V8.58H118.25V12.06H110.583V18.6H116.33V21.9H110.583V28.74H118.617V32.22H106.343Z"
+                className="fill-primary"
+              ></path>
+            </svg>
         </div>
 
         <div className="flex items-center gap-2">
