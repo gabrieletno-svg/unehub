@@ -31,6 +31,7 @@ import {
   ClipboardList,
   Building,
   Repeat,
+  FileText,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import Image from 'next/image';
@@ -223,6 +224,12 @@ export default function HomePage() {
               <Link href="/meetings">
                 <Video className="mr-2 h-4 w-4" />
                 Reuniões
+              </Link>
+            </DropdownMenuItem>
+             <DropdownMenuItem asChild>
+              <Link href="/notes">
+                <FileText className="mr-2 h-4 w-4" />
+                Notas
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
