@@ -6,21 +6,23 @@ import {
   CardContent,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Video, Mic, UserPlus, PhoneOff, VideoOff, MicOff, Maximize, MessageSquare } from 'lucide-react';
+import { Video, Mic, UserPlus, PhoneOff, VideoOff, MicOff, Maximize, MessageSquare, FileText, Bot } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { summarizeTranscript } from '@/ai/flows/summarize-transcript-flow';
+import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-audio-flow';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
+} from "@/components/ui/tooltip";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 interface Message {
@@ -52,6 +54,8 @@ export default function MeetingsPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const [summary, setSummary] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
 
 
   useEffect(() => {
@@ -65,6 +69,7 @@ export default function MeetingsPage() {
       setHasCameraPermission(false);
       setParticipants([]);
       setMessages([]);
+      setSummary('');
     } else {
         setParticipants(initialParticipants);
     }
@@ -95,8 +100,32 @@ export default function MeetingsPage() {
     }
   };
 
-  const handleEndMeeting = () => {
+  const handleEndMeeting = async () => {
     setIsMeetingActive(false);
+
+    // Simulate generating summary
+    setIsGenerating(true);
+    try {
+        const textContent = messages.map(m => `${m.sender}: ${m.text}`).join('\n');
+        // This is a mock audio file for demonstration.
+        // In a real app, you would record the meeting audio.
+        const mockAudioDataUri = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+        
+        const result = await summarizeTranscriptAndAudio({
+            transcript: textContent,
+            audioDataUri: mockAudioDataUri
+        });
+        setSummary(result.summary);
+    } catch (error) {
+        console.error('Error generating summary:', error);
+        toast({
+            variant: 'destructive',
+            title: 'Erro ao Gerar Resumo',
+            description: 'Não foi possível gerar o resumo da reunião.'
+        });
+    } finally {
+        setIsGenerating(false);
+    }
   };
 
   const handleToggleMic = () => {
@@ -171,7 +200,7 @@ export default function MeetingsPage() {
   )
 
 
-  if (!isMeetingActive) {
+  if (!isMeetingActive && !summary && !isGenerating) {
     return (
         <div className="flex flex-col h-screen bg-background text-foreground">
             <header className="flex items-center justify-between p-4 border-b">
@@ -224,6 +253,82 @@ export default function MeetingsPage() {
                         <Video className="mr-2" /> Iniciar Reunião
                     </Button>
                 </div>
+            </main>
+        </div>
+    )
+  }
+
+  if (summary || isGenerating) {
+    return (
+        <div className="flex flex-col h-screen bg-background text-foreground">
+             <header className="flex items-center justify-between p-4 border-b">
+                <div className="flex items-center gap-4">
+                    <Link href="/" className="flex items-center gap-2">
+                         <svg
+                            width="32"
+                            height="32"
+                            viewBox="0 0 100 100"
+                            xmlns="http://www.w3.org/2000/svg"
+                        >
+                            <defs>
+                            <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop
+                                offset="0%"
+                                style={{ stopColor: '#41ae71', stopOpacity: 1 }}
+                                />
+                                <stop
+                                offset="100%"
+                                style={{ stopColor: '#044422', stopOpacity: 1 }}
+                                />
+                            </linearGradient>
+                            </defs>
+                            <rect width="100" height="100" rx="20" fill="url(#grad1)" />
+                            <text
+                            x="50%"
+                            y="50%"
+                            dominantBaseline="central"
+                            textAnchor="middle"
+                            fontSize="40"
+                            fontWeight="bold"
+                            fill="white"
+                            >
+                            OH
+                            </text>
+                        </svg>
+                        <h1 className="text-xl font-semibold hidden sm:block">Resumo da Reunião</h1>
+                    </Link>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" onClick={() => { setSummary(''); setIsGenerating(false); }}>Nova Reunião</Button>
+                    <Link href="/">
+                        <Button variant="default">Voltar para o Início</Button>
+                    </Link>
+                </div>
+            </header>
+            <main className="flex-1 flex items-center justify-center p-4">
+                <Card className="w-full max-w-3xl">
+                    <CardHeader>
+                        <div className="flex items-center gap-3">
+                           <Bot className="w-8 h-8 text-primary"/>
+                            <h2 className="text-2xl font-bold">Resumo da Reunião Gerado por IA</h2>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        {isGenerating ? (
+                            <div className="space-y-4">
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-3/4" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-1/2" />
+                            </div>
+                        ) : (
+                            <div className="prose prose-sm dark:prose-invert max-w-none">
+                                <p>{summary}</p>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
             </main>
         </div>
     )
@@ -321,46 +426,55 @@ export default function MeetingsPage() {
             </footer>
         </div>
 
-        {/* Sidebar: Chat */}
-        <aside className="w-full md:w-80 lg:w-96 flex flex-col bg-card rounded-lg p-3 gap-3">
-             <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Chat ({1 + participants.length})</h2>
-                 <MessageSquare className="text-primary"/>
-             </div>
-             <ScrollArea className="flex-1 -mr-3 pr-3">
-                <div className="space-y-4">
-                {messages.map((msg, index) => (
-                    <div key={index} className="flex flex-col">
-                        <span className={cn("text-xs text-muted-foreground mb-1", msg.sender === 'Eu' ? 'text-right' : 'text-left')}>
-                            {msg.sender}
-                        </span>
-                        <div className={cn('rounded-lg px-3 py-2 max-w-xs break-words', 
-                            msg.sender === 'Eu' ? 'bg-primary/90 text-primary-foreground self-end' 
-                                                : 'bg-primary/20 text-foreground/90 self-start'
-                        )}>
-                            <p className="text-sm">{msg.text}</p>
+        {/* Sidebar: Chat / Summary */}
+        <aside className="w-full md:w-80 lg:w-96 flex flex-col bg-card rounded-lg p-0 gap-3">
+             <Tabs defaultValue="chat" className="w-full h-full flex flex-col">
+                <TabsList className="grid w-full grid-cols-3 rounded-none rounded-t-lg">
+                    <TabsTrigger value="chat"><MessageSquare className="w-4 h-4 mr-2"/>Chat</TabsTrigger>
+                    <TabsTrigger value="transcript" disabled><FileText className="w-4 h-4 mr-2"/>Transcrição</TabsTrigger>
+                    <TabsTrigger value="summary" disabled><Bot className="w-4 h-4 mr-2"/>Resumo</TabsTrigger>
+                </TabsList>
+                <TabsContent value="chat" className="flex-1 flex flex-col gap-3 p-3 mt-0">
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-semibold">Chat ({1 + participants.length})</h2>
+                        <MessageSquare className="text-primary"/>
+                    </div>
+                    <ScrollArea className="flex-1 -mr-3 pr-3">
+                        <div className="space-y-4">
+                        {messages.map((msg, index) => (
+                            <div key={index} className="flex flex-col">
+                                <span className={cn("text-xs text-muted-foreground mb-1", msg.sender === 'Eu' ? 'text-right' : 'text-left')}>
+                                    {msg.sender}
+                                </span>
+                                <div className={cn('rounded-lg px-3 py-2 max-w-xs break-words', 
+                                    msg.sender === 'Eu' ? 'bg-primary/90 text-primary-foreground self-end' 
+                                                        : 'bg-primary/20 text-foreground/90 self-start'
+                                )}>
+                                    <p className="text-sm">{msg.text}</p>
+                                </div>
+                            </div>
+                        ))}
+                        {messages.length === 0 && (
+                            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                                <MessageSquare className="h-10 w-10 mb-2" />
+                                <p className="text-sm">O chat da reunião aparecerá aqui.</p>
+                            </div>
+                        )}
                         </div>
+                    </ScrollArea>
+                    <div className="flex items-center gap-2">
+                        <Input 
+                            placeholder="Escreva aqui..." 
+                            className="flex-1 bg-background border-primary/20 focus-visible:ring-primary/50" 
+                            value={chatInput} 
+                            onChange={(e) => setChatInput(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                            disabled={!isMeetingActive}
+                        />
+                        <Button onClick={handleSendMessage} className="bg-primary/20 text-primary hover:bg-primary/30" disabled={!isMeetingActive}>@</Button>
                     </div>
-                ))}
-                 {messages.length === 0 && (
-                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-                        <MessageSquare className="h-10 w-10 mb-2" />
-                        <p className="text-sm">O chat da reunião aparecerá aqui.</p>
-                    </div>
-                 )}
-                </div>
-            </ScrollArea>
-            <div className="flex items-center gap-2">
-                <Input 
-                    placeholder="Escreva aqui..." 
-                    className="flex-1 bg-background border-primary/20 focus-visible:ring-primary/50" 
-                    value={chatInput} 
-                    onChange={(e) => setChatInput(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                    disabled={!isMeetingActive}
-                />
-                 <Button onClick={handleSendMessage} className="bg-primary/20 text-primary hover:bg-primary/30" disabled={!isMeetingActive}>@</Button>
-            </div>
+                </TabsContent>
+            </Tabs>
         </aside>
     </div>
     </TooltipProvider>
