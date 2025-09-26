@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Card,
   CardContent,
@@ -25,13 +27,15 @@ import Image from 'next/image';
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
+import { useEffect, useRef, useState } from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const agendaItems = [
   {
@@ -96,6 +100,43 @@ const NavLink = ({
 );
 
 export default function Home() {
+  const { toast } = useToast();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState(false);
+  const [summary, setSummary] = useState('');
+  const [transcript, setTranscript] = useState('');
+
+  useEffect(() => {
+    const getCameraPermission = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+        });
+        setHasCameraPermission(true);
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Camera Access Denied',
+          description:
+            'Please enable camera permissions in your browser settings to use this app.',
+        });
+      }
+    };
+
+    getCameraPermission();
+  }, [toast]);
+
+  const handleGenerateSummary = async () => {
+    // Placeholder for AI summary generation
+    setSummary('AI-generated summary will appear here.');
+  };
+
   return (
     <div className="bg-background text-foreground min-h-screen">
       <header className="flex justify-between items-center p-4 border-b border-border">
@@ -239,25 +280,56 @@ export default function Home() {
               <CardHeader>
                 <CardTitle>Resumo da Reunião (IA)</CardTitle>
                 <CardDescription>
-                  Cole a transcrição da sua reunião abaixo para obter um resumo.
+                  Inicie uma vídeo chamada ou cole a transcrição para obter um
+                  resumo.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Textarea
-                  placeholder="Cole a transcrição aqui..."
-                  className="min-h-[150px]"
-                />
-                <Button>Gerar Resumo</Button>
-                <Card className="bg-accent/50 border-border">
-                  <CardHeader>
-                    <CardTitle className="text-lg">Resumo</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">
-                      — O resumo da reunião aparecerá aqui. —
-                    </p>
-                  </CardContent>
-                </Card>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-4">
+                    <video
+                      ref={videoRef}
+                      className="w-full aspect-video rounded-md bg-muted"
+                      autoPlay
+                      muted
+                    />
+                    {!hasCameraPermission && (
+                      <Alert variant="destructive">
+                        <AlertTitle>Acesso à Câmera Necessário</AlertTitle>
+                        <AlertDescription>
+                          Por favor, permita o acesso à câmera para usar este
+                          recurso.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                  </div>
+                  <div className="space-y-4">
+                    <Textarea
+                      placeholder="Cole a transcrição aqui ou grave o áudio..."
+                      className="min-h-[150px] md:min-h-[225px]"
+                      value={transcript}
+                      onChange={(e) => setTranscript(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={handleGenerateSummary}>Gerar Resumo</Button>
+                  <Button variant="outline">Gravar Áudio</Button>
+                </div>
+
+                {summary && (
+                  <Card className="bg-accent/50 border-border">
+                    <CardHeader>
+                      <CardTitle className="text-lg">Resumo</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm text-muted-foreground">
+                        {summary}
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
               </CardContent>
             </Card>
 
