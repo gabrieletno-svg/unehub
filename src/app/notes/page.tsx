@@ -153,7 +153,7 @@ export default function NotesPage() {
         </Link>
       </header>
       
-      <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
+      <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-y-auto">
         {/* Input Section */}
         <div className="md:col-span-1 flex flex-col gap-6">
           <Card>
@@ -215,7 +215,7 @@ export default function NotesPage() {
         {/* Notes List Section */}
         <div className="md:col-span-2 flex flex-col">
           <h2 className="text-xl font-semibold mb-4 px-1">Notas Salvas</h2>
-          <div className="flex-1 overflow-y-auto pr-2 -mr-2">
+          <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-4">
             {notes.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
                 <FilePlus className="h-12 w-12 mb-4" />
@@ -223,22 +223,20 @@ export default function NotesPage() {
                 <p className="text-sm">Suas notas salvas aparecerão aqui.</p>
               </div>
             ) : (
-              <div className="space-y-4">
-                {notes.map(note => (
-                  <Card key={note.id} className="bg-card/80">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                      <Badge className={categoryStyles[note.category]}>{note.category}</Badge>
-                      <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteNote(note.id)}>
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="whitespace-pre-wrap text-sm text-card-foreground/90">{note.content}</p>
-                      <p className="text-xs text-muted-foreground mt-4">{note.timestamp}</p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+              notes.map(note => (
+                <Card key={note.id} className="bg-card/80">
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <Badge className={categoryStyles[note.category]}>{note.category}</Badge>
+                    <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteNote(note.id)}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="whitespace-pre-wrap text-sm text-card-foreground/90">{note.content}</p>
+                    <p className="text-xs text-muted-foreground mt-4">{note.timestamp}</p>
+                  </CardContent>
+                </Card>
+              ))
             )}
           </div>
         </div>
