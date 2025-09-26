@@ -4,18 +4,25 @@ import { useState, useRef, useEffect } from 'react';
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Video, Mic, UserPlus } from 'lucide-react';
+import { Video, Mic, UserPlus, Send, Paperclip } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { summarizeTranscript } from '@/ai/flows/summarize-transcript-flow';
 import Link from 'next/link';
-import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
+
+interface Message {
+    sender: 'You' | 'Other';
+    text: string;
+    avatar: string;
+}
 
 export default function MeetingsPage() {
   const { toast } = useToast();
@@ -26,6 +33,8 @@ export default function MeetingsPage() {
   const [transcript, setTranscript] = useState('');
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
 
   useEffect(() => {
     // Stop camera when meeting ends
@@ -117,6 +126,35 @@ export default function MeetingsPage() {
       });
   };
 
+  const handleSendMessage = () => {
+    if (chatInput.trim()) {
+        const newMessage: Message = {
+            sender: 'You',
+            text: chatInput.trim(),
+            avatar: 'https://github.com/shadcn.png'
+        }
+        setMessages(prev => [...prev, newMessage]);
+        setChatInput('');
+
+         // Simulate a reply after a short delay
+        setTimeout(() => {
+            const replyMessage: Message = {
+                sender: 'Other',
+                text: 'Essa é uma resposta automática para fins de demonstração.',
+                avatar: 'https://github.com/avataaars.png'
+            }
+            setMessages(prev => [...prev, replyMessage]);
+        }, 1500);
+    }
+  };
+
+  const handleFileUpload = () => {
+    toast({
+        title: 'Função não implementada',
+        description: 'O upload de arquivos ainda não foi implementado.',
+      });
+  }
+
   return (
     <div className="flex flex-col h-screen bg-background text-foreground">
        <header className="flex items-center justify-between p-4 border-b">
@@ -161,9 +199,9 @@ export default function MeetingsPage() {
         </Link>
       </header>
 
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 gap-0 overflow-hidden">
+      <main className="flex-1 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-0 overflow-hidden">
         {/* Main content: Video + Controls */}
-        <div className="lg:col-span-2 xl:col-span-3 flex flex-col bg-card/50">
+        <div className="md:col-span-2 xl:col-span-3 flex flex-col bg-card/50">
             <div className="flex-1 flex items-center justify-center p-4 relative">
                  {isMeetingActive ? (
                 <video
@@ -203,11 +241,11 @@ export default function MeetingsPage() {
                             Encerrar Reunião
                         </Button>
                     )}
-                    <Button size="lg" variant="outline" onClick={handleToggleRecording}>
+                    <Button size="lg" variant="outline" onClick={handleToggleRecording} disabled={!isMeetingActive}>
                         <Mic className={isRecording ? "text-red-500 animate-pulse" : ""} />
                         <span className="hidden sm:inline ml-2">{isRecording ? 'Parar Gravação' : 'Gravar e Transcrever'}</span>
                     </Button>
-                    <Button size="lg" variant="outline" onClick={handleInvite}>
+                    <Button size="lg" variant="outline" onClick={handleInvite} disabled={!isMeetingActive}>
                         <UserPlus />
                          <span className="hidden sm:inline ml-2">Convidar</span>
                     </Button>
@@ -215,16 +253,43 @@ export default function MeetingsPage() {
             </div>
         </div>
 
-        {/* Sidebar: Transcript + Summary */}
-        <aside className="lg:col-span-1 xl:col-span-1 flex flex-col bg-card border-l overflow-hidden">
-             <div className="p-4 border-b">
-                <h2 className="text-xl font-semibold">Resumo da Reunião (IA)</h2>
-                <p className="text-sm text-muted-foreground">A transcrição e o resumo aparecerão aqui.</p>
-            </div>
-             <div className="flex-1 flex flex-col p-4 space-y-4 overflow-y-auto">
-                <div>
-                    <h3 className="font-semibold mb-2">Transcrição</h3>
-                    <Card className="bg-accent/30 border-dashed h-48">
+        {/* Sidebar: Chat, Transcript, Summary */}
+        <aside className="md:col-span-1 xl:col-span-1 flex flex-col bg-card border-l overflow-hidden">
+             <Tabs defaultValue="chat" className="flex flex-col h-full">
+                <TabsList className="grid w-full grid-cols-3 rounded-none">
+                    <TabsTrigger value="chat">Chat</TabsTrigger>
+                    <TabsTrigger value="transcript">Transcrição</TabsTrigger>
+                    <TabsTrigger value="summary">Resumo</TabsTrigger>
+                </TabsList>
+                <TabsContent value="chat" className="flex-1 flex flex-col p-4 space-y-4 overflow-hidden">
+                     <ScrollArea className="flex-1 pr-4">
+                        <div className="space-y-4">
+                        {messages.map((msg, index) => (
+                             <div key={index} className={`flex items-start gap-3 ${msg.sender === 'You' ? 'justify-end' : ''}`}>
+                                 {msg.sender !== 'You' && <Avatar className="h-8 w-8"><AvatarImage src={msg.avatar} /><AvatarFallback>{msg.sender.charAt(0)}</AvatarFallback></Avatar>}
+                                 <div className={`rounded-lg px-3 py-2 max-w-xs ${msg.sender === 'You' ? 'bg-primary text-primary-foreground' : 'bg-accent'}`}>
+                                     <p className="text-sm">{msg.text}</p>
+                                 </div>
+                                  {msg.sender === 'You' && <Avatar className="h-8 w-8"><AvatarImage src={msg.avatar} /><AvatarFallback>Y</AvatarFallback></Avatar>}
+                            </div>
+                        ))}
+                        </div>
+                    </ScrollArea>
+                    <div className="flex items-center gap-2">
+                        <Input 
+                            placeholder="Digite sua mensagem..." 
+                            className="flex-1" 
+                            value={chatInput} 
+                            onChange={(e) => setChatInput(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                            disabled={!isMeetingActive}
+                        />
+                         <Button variant="ghost" size="icon" onClick={handleFileUpload} disabled={!isMeetingActive}><Paperclip/></Button>
+                         <Button onClick={handleSendMessage} disabled={!isMeetingActive}><Send/></Button>
+                    </div>
+                </TabsContent>
+                <TabsContent value="transcript" className="flex-1 flex flex-col p-4 overflow-hidden">
+                     <Card className="flex-1 bg-accent/30 border-dashed">
                          <CardContent className="p-4 h-full">
                             <Textarea
                                 placeholder="A transcrição da sua reunião aparecerá aqui..."
@@ -235,35 +300,34 @@ export default function MeetingsPage() {
                             />
                          </CardContent>
                     </Card>
-                </div>
-
-                <Separator />
-                
-                <div>
-                    <div className="flex items-center justify-between mb-2">
-                        <h3 className="font-semibold">Resumo Gerado</h3>
+                </TabsContent>
+                <TabsContent value="summary" className="flex-1 flex flex-col p-4 space-y-4 overflow-hidden">
+                    <div className="flex items-center justify-between">
+                        <h3 className="font-semibold">Resumo Gerado (IA)</h3>
                          <Button size="sm" onClick={handleGenerateSummary} disabled={isLoadingSummary || !transcript}>
                             {isLoadingSummary ? 'Gerando...' : 'Gerar Resumo'}
                          </Button>
                     </div>
-                     <Card className="bg-accent/30 min-h-48">
-                        <CardContent className="p-4">
-                         {isLoadingSummary ? (
-                             <div className="flex items-center space-x-2">
-                                <div className="h-2 w-2 rounded-full bg-primary animate-pulse"></div>
-                                <p className="text-sm text-muted-foreground">Analisando a transcrição...</p>
-                            </div>
-                         ) : summary ? (
-                            <p className="text-sm whitespace-pre-wrap text-muted-foreground">
-                                {summary}
-                            </p>
-                         ): (
-                            <p className="text-sm text-muted-foreground text-center py-8">Clique em "Gerar Resumo" após a transcrição.</p>
-                         )}
-                        </CardContent>
-                    </Card>
-                </div>
-             </div>
+                     <ScrollArea className="flex-1 pr-4">
+                        <Card className="bg-accent/30 min-h-48">
+                            <CardContent className="p-4">
+                            {isLoadingSummary ? (
+                                <div className="flex items-center space-x-2">
+                                    <div className="h-2 w-2 rounded-full bg-primary animate-pulse"></div>
+                                    <p className="text-sm text-muted-foreground">Analisando a transcrição...</p>
+                                </div>
+                            ) : summary ? (
+                                <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+                                    {summary}
+                                </p>
+                            ): (
+                                <p className="text-sm text-muted-foreground text-center py-8">Clique em "Gerar Resumo" após a transcrição.</p>
+                            )}
+                            </CardContent>
+                        </Card>
+                    </ScrollArea>
+                </TabsContent>
+            </Tabs>
         </aside>
       </main>
     </div>
