@@ -24,6 +24,9 @@ import {
   ChevronRight,
   Zap,
   Target,
+  Briefcase,
+  Phone,
+  Circle,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import Image from 'next/image';
@@ -36,6 +39,9 @@ import {
 } from '@/components/ui/sheet';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
+import React, { useState } from 'react';
+import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const agendaItems = [
   {
@@ -60,10 +66,26 @@ const agendaItems = [
   },
 ];
 
-const priorities = [
-  'Finalizar o relatório de vendas do Q2',
-  'Preparar a apresentação para a reunião de stakeholders',
-  'Revisar o design do novo dashboard',
+const initialPriorities = [
+  {
+    id: 1,
+    icon: Target,
+    text: 'Finalizar apresentação do projeto',
+    completed: false,
+  },
+  {
+    id: 2,
+    icon: Briefcase,
+    text: 'Revisar propostas da equipe de design',
+    completed: true,
+  },
+  { id: 3, icon: Phone, text: 'Ligue com cliente às 15h', completed: false },
+  {
+    id: 4,
+    icon: LineChart,
+    text: 'Analisar métricas de desempenho',
+    completed: false,
+  },
 ];
 
 const recentProjects = [
@@ -129,6 +151,16 @@ const QuickActionButton = ({
 );
 
 export default function HomePage() {
+  const [priorities, setPriorities] = useState(initialPriorities);
+
+  const handlePriorityToggle = (id: number) => {
+    setPriorities(
+      priorities.map((p) =>
+        p.id === id ? { ...p, completed: !p.completed } : p
+      )
+    );
+  };
+
   return (
     <div className="bg-background text-foreground min-h-screen">
       <header className="flex justify-between items-center p-4 border-b border-border">
@@ -340,20 +372,46 @@ export default function HomePage() {
             </Card>
 
             <Card className="bg-card border-card">
-              <CardHeader>
-                <CardTitle>Prioridades do Dia (IA)</CardTitle>
-                <CardDescription>
-                  Sugestões da IA para focar no que importa.
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div className="flex items-center gap-2">
+                  <Target className="w-6 h-6 text-primary" />
+                  <CardTitle className="text-xl">Prioridades de Hoje</CardTitle>
+                </div>
+                <Button variant="link" className="text-primary">Ver Todas</Button>
               </CardHeader>
-              <CardContent className="space-y-3">
-                {priorities.map((priority, index) => (
+              <CardContent className="space-y-2">
+                {priorities.map((priority) => (
                   <div
-                    key={index}
-                    className="flex items-start space-x-3 p-2 rounded-md hover:bg-accent"
+                    key={priority.id}
+                    onClick={() => handlePriorityToggle(priority.id)}
+                    className={cn(
+                      'flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors',
+                      priority.completed
+                        ? 'bg-primary/20 hover:bg-primary/30'
+                        : 'bg-accent/50 hover:bg-accent'
+                    )}
                   >
-                    <CheckCircle className="w-5 h-5 text-green-500 mt-1 flex-shrink-0" />
-                    <p className="font-medium text-sm">{priority}</p>
+                    <priority.icon
+                      className={cn(
+                        'w-6 h-6 flex-shrink-0',
+                        priority.completed ? 'text-primary' : 'text-muted-foreground'
+                      )}
+                    />
+                    <p
+                      className={cn(
+                        'font-medium text-sm flex-grow',
+                        priority.completed && 'line-through text-muted-foreground'
+                      )}
+                    >
+                      {priority.text}
+                    </p>
+                    <div className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary/50">
+                      {priority.completed ? (
+                         <CheckCircle className="w-5 h-5 text-primary" />
+                      ) : (
+                        <Circle className="w-3 h-3 text-transparent" />
+                      )}
+                    </div>
                   </div>
                 ))}
               </CardContent>
@@ -364,5 +422,3 @@ export default function HomePage() {
     </div>
   );
 }
-
-    
