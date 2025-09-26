@@ -34,12 +34,12 @@ import {
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import Image from 'next/image';
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import React, { useState } from 'react';
@@ -252,38 +252,65 @@ export default function HomePage() {
               OH
             </text>
           </svg>
-          <nav className="hidden md:flex items-center gap-4 text-sm font-medium">
-            <Link
-              href="/"
-              className="text-foreground transition-colors hover:text-foreground/80"
-            >
-              Início
-            </Link>
-            <Link
-              href="/meetings"
-              className="text-muted-foreground transition-colors hover:text-foreground/80"
-            >
-              Reuniões
-            </Link>
-            <Link
-              href="#"
-              className="text-muted-foreground transition-colors hover:text-foreground/80"
-            >
-              Projetos
-            </Link>
-            <Link
-              href="#"
-              className="text-muted-foreground transition-colors hover:text-foreground/80"
-            >
-              Tarefas
-            </Link>
-            <Link
-              href="#"
-              className="text-muted-foreground transition-colors hover:text-foreground/80"
-            >
-              Equipe
-            </Link>
-          </nav>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="gap-2">
+                <Menu className="h-5 w-5" />
+                <span>Menu</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem asChild>
+                <Link href="/" className='w-full justify-start'>
+                  <HomeIcon className="mr-2 h-4 w-4" />
+                  Início
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/meetings" className='w-full justify-start'>
+                  <Video className="mr-2 h-4 w-4" />
+                  Reuniões
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="#" className='w-full justify-start'>
+                  <Folder className="mr-2 h-4 w-4" />
+                  Projetos
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="#" className='w-full justify-start'>
+                  <CheckCircle className="mr-2 h-4 w-4" />
+                  Tarefas
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="#" className='w-full justify-start'>
+                  <Users className="mr-2 h-4 w-4" />
+                  Equipe
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="#" className='w-full justify-start'>
+                    <LineChart className="mr-2 h-4 w-4" />
+                    Análises
+                </Link>
+              </DropdownMenuItem>
+               <DropdownMenuItem asChild>
+                <Link href="#" className='w-full justify-start'>
+                    <MessageSquare className="mr-2 h-4 w-4" />
+                    Comunidades
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="#" className='w-full justify-start'>
+                    <Settings className="mr-2 h-4 w-4" />
+                    Configurações
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <div className="flex items-center gap-2">
@@ -302,46 +329,6 @@ export default function HomePage() {
             </div>
            <Separator orientation="vertical" className="h-6 mx-2" />
           <ThemeSwitcher />
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden">
-                <Menu className="h-6 w-6" />
-                <span className="sr-only">Abrir menu</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left">
-              <SheetHeader className="mb-4">
-                <SheetTitle>OneHub</SheetTitle>
-              </SheetHeader>
-              <nav className="grid gap-2 text-lg font-medium">
-                <NavLink href="/" icon={<HomeIcon className="h-5 w-5" />}>
-                  Início
-                </NavLink>
-                 <NavLink href="/meetings" icon={<Video className="h-5 w-5" />}>
-                  Reuniões
-                </NavLink>
-                <NavLink href="#" icon={<Folder className="h-5 w-5" />}>
-                  Projetos
-                </NavLink>
-                <NavLink href="#" icon={<CheckCircle className="h-5 w-5" />}>
-                  Tarefas
-                </NavLink>
-                <NavLink href="#" icon={<Users className="h-5 w-5" />}>
-                  Equipe
-                </NavLink>
-                <Separator className="my-2" />
-                <NavLink href="#" icon={<LineChart className="h-5 w-5" />}>
-                  Análises
-                </NavLink>
-                <NavLink href="#" icon={<MessageSquare className="h-5 w-5" />}>
-                  Comunidades
-                </NavLink>
-                <NavLink href="#" icon={<Settings className="h-5 w-5" />}>
-                  Configurações
-                </NavLink>
-              </nav>
-            </SheetContent>
-          </Sheet>
         </div>
       </header>
 
@@ -467,3 +454,5 @@ export default function HomePage() {
     </div>
   );
 }
+
+    
