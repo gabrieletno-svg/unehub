@@ -11,12 +11,27 @@ import {
   Calendar,
   CheckCircle,
   Folder,
+  Home as HomeIcon,
+  LineChart,
   Menu,
+  MessageSquare,
   Plus,
+  Settings,
+  Users,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { Textarea } from '@/components/ui/textarea';
 import Image from 'next/image';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import Link from 'next/link';
+import { Separator } from '@/components/ui/separator';
 
 const agendaItems = [
   {
@@ -62,16 +77,127 @@ const recentProjects = [
   },
 ];
 
+const NavLink = ({
+  href,
+  icon,
+  children,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) => (
+  <Link
+    href={href}
+    className="flex items-center gap-3 rounded-md px-3 py-2 text-muted-foreground transition-all hover:bg-accent hover:text-accent-foreground"
+  >
+    {icon}
+    {children}
+  </Link>
+);
+
 export default function Home() {
   return (
     <div className="bg-background text-foreground min-h-screen">
       <header className="flex justify-between items-center p-4 border-b border-border">
-        <Image src="/logo.svg" alt="OneHub Logo" width={40} height={40} />
+        <div className="flex items-center gap-4">
+          <svg
+            width="40"
+            height="40"
+            viewBox="0 0 100 100"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop
+                  offset="0%"
+                  style={{ stopColor: '#41ae71', stopOpacity: 1 }}
+                />
+                <stop
+                  offset="100%"
+                  style={{ stopColor: '#044422', stopOpacity: 1 }}
+                />
+              </linearGradient>
+            </defs>
+            <rect width="100" height="100" rx="20" fill="url(#grad1)" />
+            <text
+              x="50%"
+              y="50%"
+              dominantBaseline="central"
+              textAnchor="middle"
+              fontSize="40"
+              fontWeight="bold"
+              fill="white"
+            >
+              OH
+            </text>
+          </svg>
+          <nav className="hidden md:flex items-center gap-4 text-sm font-medium">
+            <Link
+              href="#"
+              className="text-foreground transition-colors hover:text-foreground/80"
+            >
+              Início
+            </Link>
+            <Link
+              href="#"
+              className="text-muted-foreground transition-colors hover:text-foreground/80"
+            >
+              Projetos
+            </Link>
+            <Link
+              href="#"
+              className="text-muted-foreground transition-colors hover:text-foreground/80"
+            >
+              Tarefas
+            </Link>
+            <Link
+              href="#"
+              className="text-muted-foreground transition-colors hover:text-foreground/80"
+            >
+              Equipe
+            </Link>
+          </nav>
+        </div>
+
         <div className="flex items-center gap-2">
           <ThemeSwitcher />
-          <Button variant="ghost" size="icon" className="md:hidden">
-            <Menu className="h-6 w-6" />
-          </Button>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="md:hidden">
+                <Menu className="h-6 w-6" />
+                <span className="sr-only">Abrir menu</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left">
+              <SheetHeader className="mb-4">
+                <SheetTitle>OneHub</SheetTitle>
+              </SheetHeader>
+              <nav className="grid gap-2 text-lg font-medium">
+                <NavLink href="#" icon={<HomeIcon className="h-5 w-5" />}>
+                  Início
+                </NavLink>
+                <NavLink href="#" icon={<Folder className="h-5 w-5" />}>
+                  Projetos
+                </NavLink>
+                <NavLink href="#" icon={<CheckCircle className="h-5 w-5" />}>
+                  Tarefas
+                </NavLink>
+                <NavLink href="#" icon={<Users className="h-5 w-5" />}>
+                  Equipe
+                </NavLink>
+                <Separator className="my-2" />
+                <NavLink href="#" icon={<LineChart className="h-5 w-5" />}>
+                  Análises
+                </NavLink>
+                <NavLink href="#" icon={<MessageSquare className="h-5 w-5" />}>
+                  Comunidades
+                </NavLink>
+                <NavLink href="#" icon={<Settings className="h-5 w-5" />}>
+                  Configurações
+                </NavLink>
+              </nav>
+            </SheetContent>
+          </Sheet>
         </div>
       </header>
 
@@ -81,9 +207,7 @@ export default function Home() {
             <Card className="bg-card border-card">
               <CardHeader>
                 <CardTitle>Agenda de Hoje</CardTitle>
-                <CardDescription>
-                  Seus compromissos para hoje.
-                </CardDescription>
+                <CardDescription>Seus compromissos para hoje.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {agendaItems.map((item) => (
@@ -114,17 +238,24 @@ export default function Home() {
             <Card className="bg-card border-card">
               <CardHeader>
                 <CardTitle>Resumo da Reunião (IA)</CardTitle>
-                <CardDescription>Cole a transcrição da sua reunião abaixo para obter um resumo.</CardDescription>
+                <CardDescription>
+                  Cole a transcrição da sua reunião abaixo para obter um resumo.
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Textarea placeholder="Cole a transcrição aqui..." className="min-h-[150px]" />
+                <Textarea
+                  placeholder="Cole a transcrição aqui..."
+                  className="min-h-[150px]"
+                />
                 <Button>Gerar Resumo</Button>
                 <Card className="bg-accent/50 border-border">
                   <CardHeader>
                     <CardTitle className="text-lg">Resumo</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-sm text-muted-foreground">— O resumo da reunião aparecerá aqui. —</p>
+                    <p className="text-sm text-muted-foreground">
+                      — O resumo da reunião aparecerá aqui. —
+                    </p>
                   </CardContent>
                 </Card>
               </CardContent>
@@ -133,19 +264,28 @@ export default function Home() {
             <Card className="bg-card border-card">
               <CardHeader>
                 <CardTitle>Projetos Recentes</CardTitle>
-                <CardDescription>Acesse seus projetos mais recentes.</CardDescription>
+                <CardDescription>
+                  Acesse seus projetos mais recentes.
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-              {recentProjects.map((project) => (
-                  <div key={project.name} className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent">
+                {recentProjects.map((project) => (
+                  <div
+                    key={project.name}
+                    className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent"
+                  >
                     <Folder className="w-6 h-6 text-primary" />
                     <div className="flex-grow">
                       <p className="font-semibold">{project.name}</p>
-                      <p className="text-sm text-muted-foreground">{project.lastUpdated}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {project.lastUpdated}
+                      </p>
                     </div>
-                    <Button variant="ghost" size="sm">Abrir</Button>
+                    <Button variant="ghost" size="sm">
+                      Abrir
+                    </Button>
                   </div>
-              ))}
+                ))}
               </CardContent>
             </Card>
           </div>
@@ -170,14 +310,14 @@ export default function Home() {
                   <BrainCircuit className="h-6 w-6 text-primary mb-2" />
                   <span>IA Hub</span>
                 </Button>
-                 <Button
+                <Button
                   variant="outline"
                   className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
                 >
                   <Plus className="h-6 w-6 text-primary mb-2" />
                   <span>Nova Tarefa</span>
                 </Button>
-                 <Button
+                <Button
                   variant="outline"
                   className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
                 >
@@ -187,19 +327,24 @@ export default function Home() {
               </CardContent>
             </Card>
 
-             <Card className="bg-card border-card">
-                <CardHeader>
-                    <CardTitle>Prioridades do Dia (IA)</CardTitle>
-                    <CardDescription>Sugestões da IA para focar no que importa.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                    {priorities.map((priority, index) => (
-                        <div key={index} className="flex items-start space-x-3 p-2 rounded-md hover:bg-accent">
-                            <CheckCircle className="w-5 h-5 text-green-500 mt-1 flex-shrink-0" />
-                            <p className="font-medium text-sm">{priority}</p>
-                        </div>
-                    ))}
-                </CardContent>
+            <Card className="bg-card border-card">
+              <CardHeader>
+                <CardTitle>Prioridades do Dia (IA)</CardTitle>
+                <CardDescription>
+                  Sugestões da IA para focar no que importa.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {priorities.map((priority, index) => (
+                  <div
+                    key={index}
+                    className="flex items-start space-x-3 p-2 rounded-md hover:bg-accent"
+                  >
+                    <CheckCircle className="w-5 h-5 text-green-500 mt-1 flex-shrink-0" />
+                    <p className="font-medium text-sm">{priority}</p>
+                  </div>
+                ))}
+              </CardContent>
             </Card>
           </div>
         </div>
