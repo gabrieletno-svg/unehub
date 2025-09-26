@@ -213,45 +213,45 @@ export default function HomePage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <Link href="/" passHref>
-                <DropdownMenuItem>
-                    <HomeIcon className="mr-2 h-4 w-4" />
-                    Início
-                </DropdownMenuItem>
-            </Link>
-            <Link href="/meetings" passHref>
-                <DropdownMenuItem>
-                    <Video className="mr-2 h-4 w-4" />
-                    Reuniões
-                </DropdownMenuItem>
-            </Link>
-            <Link href="/tasks" passHref>
-                <DropdownMenuItem>
-                    <CheckCircle className="mr-2 h-4 w-4" />
-                    Tarefas
-                </DropdownMenuItem>
-            </Link>
-             <DropdownMenuItem asChild>
-              <Link href="#" className="w-full justify-start">
+            <DropdownMenuItem asChild>
+              <Link href="/">
+                <HomeIcon className="mr-2 h-4 w-4" />
+                Início
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/meetings">
+                <Video className="mr-2 h-4 w-4" />
+                Reuniões
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/tasks">
+                <CheckCircle className="mr-2 h-4 w-4" />
+                Tarefas
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="#">
                 <Folder className="mr-2 h-4 w-4" />
                 Projetos
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="#" className="w-full justify-start">
+              <Link href="#">
                 <Users className="mr-2 h-4 w-4" />
                 Equipe
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="#" className="w-full justify-start">
+              <Link href="#">
                 <LineChart className="mr-2 h-4 w-4" />
                 Análises
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="#" className="w-full justify-start">
+              <Link href="#">
                 <MessageSquare className="mr-2 h-4 w-4" />
                 Comunidades
               </Link>
@@ -262,7 +262,7 @@ export default function HomePage() {
                 Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="#" className="w-full justify-start">
+              <Link href="#">
                 <Settings className="mr-2 h-4 w-4" />
                 Configurações
               </Link>
