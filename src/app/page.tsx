@@ -1,7 +1,21 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Calendar, BrainCircuit, Menu } from 'lucide-react';
+import {
+  BrainCircuit,
+  Calendar,
+  CheckCircle,
+  Folder,
+  Menu,
+  Plus,
+} from 'lucide-react';
 import { Logo } from '@/components/logo';
+import { ThemeSwitcher } from '@/components/theme-switcher';
 
 const agendaItems = [
   {
@@ -26,61 +40,149 @@ const agendaItems = [
   },
 ];
 
+const priorities = [
+  'Finalizar o relatório de vendas do Q2',
+  'Preparar a apresentação para a reunião de stakeholders',
+  'Revisar o design do novo dashboard',
+];
+
+const recentProjects = [
+  {
+    name: 'Dashboard de Vendas',
+    lastUpdated: '2 horas atrás',
+  },
+  {
+    name: 'App Mobile OneHub',
+    lastUpdated: '5 horas atrás',
+  },
+  {
+    name: 'Website Institucional',
+    lastUpdated: '1 dia atrás',
+  },
+];
+
 export default function Home() {
   return (
-    <div className="bg-black text-white min-h-screen font-sans">
-      <header className="flex justify-between items-center p-4">
+    <div className="bg-background text-foreground min-h-screen">
+      <header className="flex justify-between items-center p-4 border-b border-border">
         <Logo />
-        <Button variant="ghost" size="icon">
-          <Menu className="h-6 w-6" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <ThemeSwitcher />
+          <Button variant="ghost" size="icon" className="md:hidden">
+            <Menu className="h-6 w-6" />
+          </Button>
+        </div>
       </header>
-      <main className="p-4 space-y-6">
-        <Card className="bg-card border-card">
-          <CardHeader>
-            <CardTitle className="text-white text-xl">Agenda de Hoje</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {agendaItems.map((item) => (
-              <div key={item.title} className="flex items-center space-x-4">
-                <div className="flex items-center space-x-3">
-                  <div className="w-1 h-8 bg-primary rounded-full"></div>
-                  <span className="text-sm text-muted-foreground">
-                    {item.time}
-                  </span>
-                </div>
-                <div className="flex-grow">
-                  <p className="font-semibold">{item.title}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {item.category}
-                  </p>
-                </div>
-                <Button variant="link" className="text-muted-foreground">
-                  Detalhes
+
+      <main className="p-4 md:p-6 lg:p-8 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            <Card className="bg-card border-card">
+              <CardHeader>
+                <CardTitle>Agenda de Hoje</CardTitle>
+                <CardDescription>
+                  Seus compromissos para hoje.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {agendaItems.map((item) => (
+                  <div
+                    key={item.title}
+                    className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent"
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className="w-1 h-8 bg-primary rounded-full"></div>
+                      <span className="text-sm font-medium text-muted-foreground w-12 text-center">
+                        {item.time}
+                      </span>
+                    </div>
+                    <div className="flex-grow">
+                      <p className="font-semibold">{item.title}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.category}
+                      </p>
+                    </div>
+                    <Button variant="link" className="text-muted-foreground">
+                      Detalhes
+                    </Button>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card className="bg-card border-card">
+              <CardHeader>
+                <CardTitle>Projetos Recentes</CardTitle>
+                <CardDescription>Acesse seus projetos mais recentes.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+              {recentProjects.map((project) => (
+                  <div key={project.name} className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent">
+                    <Folder className="w-6 h-6 text-primary" />
+                    <div className="flex-grow">
+                      <p className="font-semibold">{project.name}</p>
+                      <p className="text-sm text-muted-foreground">{project.lastUpdated}</p>
+                    </div>
+                    <Button variant="ghost" size="sm">Abrir</Button>
+                  </div>
+              ))}
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="space-y-6">
+            <Card className="bg-card border-card">
+              <CardHeader>
+                <CardTitle>Ações Rápidas</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-4">
+                <Button
+                  variant="outline"
+                  className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
+                >
+                  <Calendar className="h-6 w-6 text-primary mb-2" />
+                  <span>Agendar</span>
                 </Button>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-card">
-          <CardHeader>
-            <CardTitle className="text-white text-xl">Ações Rápidas</CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center space-x-4">
-            <Button
-              variant="outline"
-              className="flex-col h-20 w-20 bg-card border-primary/50 hover:bg-primary/10"
-            >
-              <Calendar className="h-6 w-6 text-primary" />
-            </Button>
-            <Button
-              variant="outline"
-              className="flex-col h-20 w-20 bg-card border-primary/50 hover:bg-primary/10"
-            >
-              <BrainCircuit className="h-6 w-6 text-primary" />
-            </Button>
-          </CardContent>
-        </Card>
+                <Button
+                  variant="outline"
+                  className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
+                >
+                  <BrainCircuit className="h-6 w-6 text-primary mb-2" />
+                  <span>IA Hub</span>
+                </Button>
+                 <Button
+                  variant="outline"
+                  className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
+                >
+                  <Plus className="h-6 w-6 text-primary mb-2" />
+                  <span>Nova Tarefa</span>
+                </Button>
+                 <Button
+                  variant="outline"
+                  className="flex-col h-24 w-full bg-card border-primary/20 hover:bg-primary/10 hover:border-primary/50"
+                >
+                  <Folder className="h-6 w-6 text-primary mb-2" />
+                  <span>Novo Projeto</span>
+                </Button>
+              </CardContent>
+            </Card>
+
+             <Card className="bg-card border-card">
+                <CardHeader>
+                    <CardTitle>Prioridades do Dia (IA)</CardTitle>
+                    <CardDescription>Sugestões da IA para focar no que importa.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                    {priorities.map((priority, index) => (
+                        <div key={index} className="flex items-start space-x-3 p-2 rounded-md hover:bg-accent">
+                            <CheckCircle className="w-5 h-5 text-green-500 mt-1 flex-shrink-0" />
+                            <p className="font-medium text-sm">{priority}</p>
+                        </div>
+                    ))}
+                </CardContent>
+            </Card>
+          </div>
+        </div>
       </main>
     </div>
   );
