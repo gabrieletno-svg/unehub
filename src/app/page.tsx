@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { ThemeSwitcher } from '@/components/theme-switcher';
+import { Textarea } from '@/components/ui/textarea';
 
 const agendaItems = [
   {
@@ -107,6 +108,25 @@ export default function Home() {
                     </Button>
                   </div>
                 ))}
+              </CardContent>
+            </Card>
+
+            <Card className="bg-card border-card">
+              <CardHeader>
+                <CardTitle>Resumo da Reunião (IA)</CardTitle>
+                <CardDescription>Cole a transcrição da sua reunião abaixo para obter um resumo.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Textarea placeholder="Cole a transcrição aqui..." className="min-h-[150px]" />
+                <Button>Gerar Resumo</Button>
+                <Card className="bg-accent/50 border-border">
+                  <CardHeader>
+                    <CardTitle className="text-lg">Resumo</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">— O resumo da reunião aparecerá aqui. —</p>
+                  </CardContent>
+                </Card>
               </CardContent>
             </Card>
 

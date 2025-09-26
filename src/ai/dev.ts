@@ -1,4 +1,4 @@
 import { config } from 'dotenv';
 config();
 
-import '@/ai/flows/style-recreation.ts';
+import '@/ai/flows/summarize-transcript-flow';
