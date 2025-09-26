@@ -4,8 +4,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
-  title: 'OneHub',
-  description: 'OneHub: produtividade, IA e colaboração.',
+  title: 'My App',
+  description: 'My App: productivity, AI and collaboration.',
 };
 
 export default function RootLayout({
@@ -40,3 +40,5 @@ export default function RootLayout({
     </html>
   );
 }
+
+    
