@@ -244,15 +244,15 @@ export default function HomePage() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="#" className="w-full justify-start">
-                <Folder className="mr-2 h-4 w-4" />
-                Projetos
+              <Link href="/tasks" className="w-full justify-start">
+                <CheckCircle className="mr-2 h-4 w-4" />
+                Tarefas
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="#" className="w-full justify-start">
-                <CheckCircle className="mr-2 h-4 w-4" />
-                Tarefas
+                <Folder className="mr-2 h-4 w-4" />
+                Projetos
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
@@ -418,7 +418,3 @@ export default function HomePage() {
     </div>
   );
 }
-
-    
-
-    
