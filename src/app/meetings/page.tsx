@@ -51,16 +51,22 @@ export default function MeetingsPage() {
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
   
-  const [participants] = useState<Participant[]>(initialParticipants);
+  const [participants, setParticipants] = useState<Participant[]>([]);
 
 
   useEffect(() => {
     // Stop camera when meeting ends
-    if (!isMeetingActive && videoRef.current?.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach((track) => track.stop());
-      videoRef.current.srcObject = null;
+    if (!isMeetingActive) {
+      if (videoRef.current?.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach((track) => track.stop());
+        videoRef.current.srcObject = null;
+      }
       setHasCameraPermission(false);
+      setParticipants([]);
+      setMessages([]);
+    } else {
+        setParticipants(initialParticipants);
     }
   }, [isMeetingActive]);
 
@@ -102,11 +108,18 @@ export default function MeetingsPage() {
   };
 
   const handleToggleCamera = () => {
-    if (!isMeetingActive) return;
-    setIsCameraOff(!isCameraOff);
-     toast({
-        title: isCameraOff ? 'Câmera Ativada' : 'Câmera Desativada',
-    });
+    if (!isMeetingActive || !videoRef.current?.srcObject) return;
+    
+    const stream = videoRef.current.srcObject as MediaStream;
+    const videoTrack = stream.getVideoTracks()[0];
+    
+    if (videoTrack) {
+        videoTrack.enabled = !videoTrack.enabled;
+        setIsCameraOff(!videoTrack.enabled);
+         toast({
+            title: !videoTrack.enabled ? 'Câmera Desativada' : 'Câmera Ativada',
+        });
+    }
   };
   
   const handleInvite = () => {
@@ -117,7 +130,7 @@ export default function MeetingsPage() {
   }
 
   const handleSendMessage = () => {
-    if (chatInput.trim()) {
+    if (chatInput.trim() && isMeetingActive) {
         const newMessage: Message = {
             sender: 'Eu',
             text: chatInput.trim(),
@@ -225,7 +238,7 @@ export default function MeetingsPage() {
                 {/* My Video */}
                 <div className={cn("bg-card/80 rounded-lg flex flex-col justify-between p-2 aspect-[16/10] relative overflow-hidden border border-primary/50", "col-span-2")}>
                     <div className="flex-1 flex items-center justify-center">
-                        {isCameraOff ? (
+                        {isCameraOff || !hasCameraPermission ? (
                              <Avatar className="w-24 h-24 bg-primary/20 text-primary">
                                 <AvatarFallback className="bg-transparent text-3xl font-bold">
                                     E
@@ -344,8 +357,9 @@ export default function MeetingsPage() {
                     value={chatInput} 
                     onChange={(e) => setChatInput(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                    disabled={!isMeetingActive}
                 />
-                 <Button onClick={handleSendMessage} className="bg-primary/20 text-primary hover:bg-primary/30">@</Button>
+                 <Button onClick={handleSendMessage} className="bg-primary/20 text-primary hover:bg-primary/30" disabled={!isMeetingActive}>@</Button>
             </div>
         </aside>
     </div>
