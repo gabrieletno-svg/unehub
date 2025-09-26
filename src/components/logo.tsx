@@ -1,9 +1,10 @@
 export function Logo() {
   return (
-    <div
-      className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-primary to-[#4fd1c5] text-lg font-bold text-primary-foreground"
-    >
-      OH
+    <div className="flex items-center space-x-1">
+      <div className="font-bold text-2xl tracking-tighter">
+        <span>one</span>
+        <span className="text-muted-foreground">hub</span>
+      </div>
     </div>
   );
 }
