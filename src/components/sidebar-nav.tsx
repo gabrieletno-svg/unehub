@@ -25,11 +25,11 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { href: '#', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '#', label: 'Projects', icon: Briefcase },
-  { href: '#', label: 'My Tasks', icon: CheckSquare },
-  { href: '#', label: 'Reports', icon: BarChart3 },
-  { href: '#', label: 'Teams', icon: Users },
-  { href: '#', label: 'Settings', icon: Settings },
+  { href: '#', label: 'Projetos', icon: Briefcase },
+  { href: '#', label: 'Minhas Tarefas', icon: CheckSquare },
+  { href: '#', label: 'Relatórios', icon: BarChart3 },
+  { href: '#', label: 'Equipes', icon: Users },
+  { href: '#', label: 'Configurações', icon: Settings },
 ];
 
 export function SidebarNav() {

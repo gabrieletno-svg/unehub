@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import {
-  Monitor,
+  FileText,
   Clock,
-  Server,
-  Shield,
-  TrendingUp,
+  Mic,
+  Lightbulb,
+  Target,
   Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -26,40 +26,40 @@ type CardData = {
 
 const cardData: CardData[] = [
   {
-    title: 'Website Monitoring',
-    icon: Monitor,
+    title: 'Resumos de Reuniões (IA)',
+    icon: FileText,
     description:
-      "Real-time tracking of your website's performance and availability.",
+      'Gere resumos e pontos de ação automaticamente a partir de transcrições de reuniões.',
   },
   {
-    title: 'Uptime Reports',
+    title: 'Reuniões Rápidas',
     icon: Clock,
     description:
-      'Detailed uptime reports and analytics to ensure your site is always online.',
+      'Inicie uma reunião focada de 5 minutos com captura automática de notas.',
   },
   {
-    title: 'Server Health',
-    icon: Server,
+    title: 'Notas por Voz',
+    icon: Mic,
     description:
-      'Monitor server health and performance with detailed metrics and alerts.',
+      'Transcreva notas de voz para texto e organize-as por tópicos para fácil referência.',
   },
   {
-    title: 'Security Scans',
-    icon: Shield,
+    title: 'Brainstorm Colaborativo',
+    icon: Lightbulb,
     description:
-      'Automated security scans to protect your site from threats and vulnerabilities.',
+      'Colabore em tempo real com sua equipe, compartilhando ideias e documentos.',
   },
   {
-    title: 'Performance Analytics',
-    icon: TrendingUp,
+    title: 'Prioridades Diárias (IA)',
+    icon: Target,
     description:
-      "In-depth performance analytics to help you optimize your website's speed.",
+      'Receba sugestões das 3 principais prioridades do dia, geradas a partir de suas notas e calendário.',
   },
   {
-    title: 'Team Collaboration',
+    title: 'Comunidades e Networking',
     icon: Users,
     description:
-      'Collaborate with your team members and manage project tasks effectively.',
+      'Crie comunidades, conecte-se com colegas e gerencie projetos em equipe.',
   },
 ];
 
@@ -79,7 +79,7 @@ export function DashboardCards() {
           </CardContent>
           <CardFooter>
             <Button variant="outline" className="w-full" asChild>
-              <Link href="#">View</Link>
+              <Link href="#">Acessar</Link>
             </Button>
           </CardFooter>
         </Card>

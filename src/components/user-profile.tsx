@@ -33,19 +33,19 @@ export function UserProfile() {
             className="h-8 w-8 shrink-0 group-data-[collapsible=icon]:hidden"
           >
             <MoreHorizontal className="h-4 w-4" />
-            <span className="sr-only">User menu</span>
+            <span className="sr-only">Menu do usuário</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel>My Account</DropdownMenuLabel>
+          <DropdownMenuLabel>Minha Conta</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem>
             <User className="mr-2 h-4 w-4" />
-            <span>Profile</span>
+            <span>Perfil</span>
           </DropdownMenuItem>
           <DropdownMenuItem>
             <LogOut className="mr-2 h-4 w-4" />
-            <span>Log out</span>
+            <span>Sair</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
