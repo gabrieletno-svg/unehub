@@ -44,10 +44,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { LanguageSwitcher } from '@/components/language-switcher';
 
 type UserRole = 'manager' | 'employee';
 
@@ -190,7 +191,28 @@ const EmployeeDashboard = () => (
 export default function HomePage() {
   const [priorities, setPriorities] = useState(initialPriorities);
   const [userRole, setUserRole] = useState<UserRole>('employee');
+  const [currentDate, setCurrentDate] = useState('');
+  const [greeting, setGreeting] = useState('');
 
+
+  useEffect(() => {
+    const updateDateAndGreeting = () => {
+      const now = new Date();
+      const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
+      setCurrentDate(now.toLocaleDateString('pt-BR', options));
+
+      const hour = now.getHours();
+      if (hour < 12) {
+        setGreeting('Bom dia!');
+      } else if (hour < 18) {
+        setGreeting('Boa tarde!');
+      } else {
+        setGreeting('Boa noite!');
+      }
+    };
+
+    updateDateAndGreeting();
+  }, []);
 
   const handlePriorityToggle = (id: number) => {
     setPriorities(
@@ -207,77 +229,77 @@ export default function HomePage() {
   return (
     <div className="bg-background text-foreground min-h-screen">
        <header className="flex justify-between items-center p-4 border-b border-border">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Menu className="h-6 w-6" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem asChild>
-              <Link href="/">
-                <HomeIcon className="mr-2 h-4 w-4" />
-                Início
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/meetings">
-                <Video className="mr-2 h-4 w-4" />
-                Reuniões
-              </Link>
-            </DropdownMenuItem>
-             <DropdownMenuItem asChild>
-              <Link href="/notes">
-                <FileText className="mr-2 h-4 w-4" />
-                Notas
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/tasks">
-                <CheckCircle className="mr-2 h-4 w-4" />
-                Tarefas
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="#">
-                <Folder className="mr-2 h-4 w-4" />
-                Projetos
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="#">
-                <Users className="mr-2 h-4 w-4" />
-                Equipe
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="#">
-                <LineChart className="mr-2 h-4 w-4" />
-                Análises
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="#">
-                <MessageSquare className="mr-2 h-4 w-4" />
-                Comunidades
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-             <DropdownMenuItem onClick={toggleRole}>
-                <Repeat className="mr-2 h-4 w-4" />
-                Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="#">
-                <Settings className="mr-2 h-4 w-4" />
-                Configurações
-              </Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Menu className="h-6 w-6" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem asChild>
+                <Link href="/">
+                  <HomeIcon className="mr-2 h-4 w-4" />
+                  Início
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/meetings">
+                  <Video className="mr-2 h-4 w-4" />
+                  Reuniões
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/notes">
+                  <FileText className="mr-2 h-4 w-4" />
+                  Notas
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/tasks">
+                  <CheckCircle className="mr-2 h-4 w-4" />
+                  Tarefas
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="#">
+                  <Folder className="mr-2 h-4 w-4" />
+                  Projetos
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="#">
+                  <Users className="mr-2 h-4 w-4" />
+                  Equipe
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="#">
+                  <LineChart className="mr-2 h-4 w-4" />
+                  Análises
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="#">
+                  <MessageSquare className="mr-2 h-4 w-4" />
+                  Comunidades
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={toggleRole}>
+                  <Repeat className="mr-2 h-4 w-4" />
+                  Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="#">
+                  <Settings className="mr-2 h-4 w-4" />
+                  Configurações
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <LanguageSwitcher />
         </div>
 
         <div className="flex items-center gap-2">
@@ -286,6 +308,14 @@ export default function HomePage() {
       </header>
 
       <main className="p-4 md:p-6 lg:p-8 space-y-6">
+        <div className="flex justify-between items-baseline">
+            <div>
+              <h1 className="text-3xl font-bold">{greeting}</h1>
+              <p className="text-muted-foreground">Bem-vindo de volta</p>
+            </div>
+            <p className="text-muted-foreground">{currentDate}</p>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
             <Card className="bg-card border-card">
