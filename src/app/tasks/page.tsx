@@ -14,6 +14,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 
 type Task = {
   id: string;
@@ -145,12 +150,16 @@ const TaskCard = ({ task, onMoveTask }: { task: Task, onMoveTask: (taskId: strin
 
 export default function TasksPage() {
   const [columns, setColumns] = useState<Column[]>(initialColumns);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskDescription, setNewTaskDescription] = useState('');
+  const [newTaskTag, setNewTaskTag] = useState('');
+  const [newTaskAssignee, setNewTaskAssignee] = useState('');
 
   const handleMoveTask = (taskId: string, targetColumnId: ColumnId) => {
     let taskToMove: Task | undefined;
     let sourceColumnId: ColumnId | undefined;
 
-    // Find the task and its source column
     for (const column of columns) {
         const taskIndex = column.tasks.findIndex(t => t.id === taskId);
         if (taskIndex > -1) {
@@ -170,13 +179,11 @@ export default function TasksPage() {
             tasks: [...col.tasks]
         }));
 
-        // Remove task from source column
         const sourceCol = newColumns.find(c => c.id === sourceColumnId);
         if (sourceCol) {
             sourceCol.tasks = sourceCol.tasks.filter(t => t.id !== taskId);
         }
 
-        // Add task to target column
         const targetCol = newColumns.find(c => c.id === targetColumnId);
         if (targetCol && taskToMove) {
             targetCol.tasks.push(taskToMove);
@@ -185,6 +192,46 @@ export default function TasksPage() {
         return newColumns;
     });
   };
+
+  const handleAddNewTask = () => {
+    if (!newTaskTitle || !newTaskTag || !newTaskAssignee) {
+      alert("Por favor, preencha o título, a tag e o responsável.");
+      return;
+    }
+
+    const newTask: Task = {
+        id: `task-${Date.now()}`,
+        title: newTaskTitle,
+        description: newTaskDescription,
+        tag: newTaskTag,
+        assignee: newTaskAssignee,
+        dueDate: null,
+    };
+
+    setColumns(prevColumns => {
+        const newColumns = prevColumns.map(col => ({
+            ...col,
+            tasks: [...col.tasks]
+        }));
+        
+        const todoColumn = newColumns.find(c => c.id === 'todo');
+        if (todoColumn) {
+            todoColumn.tasks.unshift(newTask);
+        }
+
+        return newColumns;
+    });
+    
+    resetAndCloseDialog();
+  }
+
+  const resetAndCloseDialog = () => {
+    setNewTaskTitle('');
+    setNewTaskDescription('');
+    setNewTaskTag('');
+    setNewTaskAssignee('');
+    setIsDialogOpen(false);
+  }
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground">
@@ -203,10 +250,64 @@ export default function TasksPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                     <Input placeholder="Buscar tarefas..." className="pl-10 w-64 bg-input" />
                 </div>
-                <Button className="bg-green-600 hover:bg-green-700 text-white">
-                    <Plus className="mr-2 h-5 w-5" />
-                    Nova Tarefa
-                </Button>
+                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button className="bg-green-600 hover:bg-green-700 text-white">
+                            <Plus className="mr-2 h-5 w-5" />
+                            Nova Tarefa
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[480px]" onPointerDownOutside={(e) => e.preventDefault()}>
+                        <DialogHeader>
+                            <DialogTitle>Criar Nova Tarefa</DialogTitle>
+                            <DialogDescription>
+                                Preencha os detalhes abaixo para adicionar uma nova tarefa ao painel.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4">
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="title" className="text-right">Título</Label>
+                                <Input id="title" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} className="col-span-3" placeholder="Ex: Desenvolver página de login" />
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="description" className="text-right">Descrição</Label>
+                                <Textarea id="description" value={newTaskDescription} onChange={(e) => setNewTaskDescription(e.target.value)} className="col-span-3" placeholder="Ex: Implementar a interface e a lógica de autenticação..." />
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="tag" className="text-right">Tag</Label>
+                                 <Select onValueChange={setNewTaskTag} value={newTaskTag}>
+                                    <SelectTrigger className="col-span-3">
+                                        <SelectValue placeholder="Selecione uma tag" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Marketing">Marketing</SelectItem>
+                                        <SelectItem value="Desenvolvimento">Desenvolvimento</SelectItem>
+                                        <SelectItem value="Design">Design</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                             <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="assignee" className="text-right">Responsável</Label>
+                                <Select onValueChange={setNewTaskAssignee} value={newTaskAssignee}>
+                                    <SelectTrigger className="col-span-3">
+                                        <SelectValue placeholder="Selecione um responsável" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="marketing">Equipe de Marketing</SelectItem>
+                                        <SelectItem value="desenvolvedor">Desenvolvedor(a)</SelectItem>
+                                        <SelectItem value="designer">Designer</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button type="button" variant="secondary" onClick={resetAndCloseDialog}>Cancelar</Button>
+                            </DialogClose>
+                            <Button type="submit" onClick={handleAddNewTask} className="bg-green-600 hover:bg-green-700">Salvar Tarefa</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
             </div>
         </header>
         <main className="flex-1 p-6 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-auto">
