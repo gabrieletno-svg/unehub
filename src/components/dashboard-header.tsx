@@ -1,6 +1,7 @@
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
+import { ThemeSwitcher } from './theme-switcher';
 
 export function DashboardHeader() {
   return (
@@ -9,10 +10,13 @@ export function DashboardHeader() {
         <SidebarTrigger className="md:hidden" />
         <h1 className="text-xl font-semibold md:text-2xl">Produtividade</h1>
       </div>
-      <Button>
-        <Plus className="h-4 w-4" />
-        Começar
-      </Button>
+      <div className="flex items-center gap-2">
+        <ThemeSwitcher />
+        <Button>
+          <Plus className="h-4 w-4" />
+          Começar
+        </Button>
+      </div>
     </header>
   );
 }
