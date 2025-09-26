@@ -9,12 +9,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Video, Mic } from 'lucide-react';
+import { Video, Mic, UserPlus } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { summarizeTranscript } from '@/ai/flows/summarize-transcript-flow';
 import Link from 'next/link';
+import { Separator } from '@/components/ui/separator';
 
 export default function MeetingsPage() {
   const { toast } = useToast();
@@ -24,6 +25,7 @@ export default function MeetingsPage() {
   const [summary, setSummary] = useState('');
   const [transcript, setTranscript] = useState('');
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
 
   useEffect(() => {
     // Stop camera when meeting ends
@@ -40,6 +42,7 @@ export default function MeetingsPage() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: true,
+        audio: true,
       });
       setHasCameraPermission(true);
 
@@ -47,18 +50,23 @@ export default function MeetingsPage() {
         videoRef.current.srcObject = stream;
       }
     } catch (error) {
-      console.error('Error accessing camera:', error);
+      console.error('Error accessing camera/mic:', error);
       setHasCameraPermission(false);
       setIsMeetingActive(false);
       toast({
         variant: 'destructive',
         title: 'Acesso à Câmera Negado',
         description:
-          'Por favor, habilite a permissão da câmera nas configurações do seu navegador para usar este aplicativo.',
+          'Por favor, habilite a permissão da câmera e do microfone nas configurações do seu navegador para usar este aplicativo.',
       });
     }
   };
 
+  const handleEndMeeting = () => {
+    setIsMeetingActive(false);
+    setIsRecording(false);
+  };
+  
   const handleGenerateSummary = async () => {
     if (!transcript) {
       toast({
@@ -92,100 +100,172 @@ export default function MeetingsPage() {
       });
   }
 
-  return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-6">
-       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Reuniões</h1>
-          <p className="text-muted-foreground">Inicie ou agende suas reuniões.</p>
-        </div>
-         <Link href="/">
-           <Button variant="outline">Voltar para o Início</Button>
-         </Link>
-      </div>
+  const handleToggleRecording = () => {
+    if (!isMeetingActive) {
+      toast({
+        variant: 'destructive',
+        title: 'Reunião não iniciada',
+        description: 'Você precisa iniciar uma reunião para começar a gravar.',
+      });
+      return;
+    }
+    setIsRecording(!isRecording);
+    // TODO: Implement actual recording logic here
+     toast({
+        title: isRecording ? 'Gravação Parada' : 'Gravação Iniciada',
+        description: isRecording ? 'A gravação foi interrompida.' : 'A transcrição em tempo real foi ativada.',
+      });
+  };
 
-      <Card className="bg-card border-card">
-        <CardHeader>
-          <CardTitle>Resumo da Reunião (IA)</CardTitle>
-          <CardDescription>
-            Inicie uma vídeo chamada ou cole a transcrição para obter um
-            resumo.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="relative space-y-4">
-                {isMeetingActive ? (
+  return (
+    <div className="flex flex-col h-screen bg-background text-foreground">
+       <header className="flex items-center justify-between p-4 border-b">
+        <div className="flex items-center gap-4">
+            <Link href="/" className="flex items-center gap-2">
+                <svg
+                    width="32"
+                    height="32"
+                    viewBox="0 0 100 100"
+                    xmlns="http://www.w3.org/2000/svg"
+                >
+                    <defs>
+                    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop
+                        offset="0%"
+                        style={{ stopColor: '#41ae71', stopOpacity: 1 }}
+                        />
+                        <stop
+                        offset="100%"
+                        style={{ stopColor: '#044422', stopOpacity: 1 }}
+                        />
+                    </linearGradient>
+                    </defs>
+                    <rect width="100" height="100" rx="20" fill="url(#grad1)" />
+                    <text
+                    x="50%"
+                    y="50%"
+                    dominantBaseline="central"
+                    textAnchor="middle"
+                    fontSize="40"
+                    fontWeight="bold"
+                    fill="white"
+                    >
+                    OH
+                    </text>
+                </svg>
+                <h1 className="text-xl font-semibold hidden sm:block">OneHub Reuniões</h1>
+            </Link>
+        </div>
+        <Link href="/">
+           <Button variant="outline">Voltar para o Início</Button>
+        </Link>
+      </header>
+
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 gap-0 overflow-hidden">
+        {/* Main content: Video + Controls */}
+        <div className="lg:col-span-2 xl:col-span-3 flex flex-col bg-card/50">
+            <div className="flex-1 flex items-center justify-center p-4 relative">
+                 {isMeetingActive ? (
                 <video
                     ref={videoRef}
-                    className="w-full aspect-video rounded-md bg-muted"
+                    className="w-full h-full object-cover rounded-md bg-muted"
                     autoPlay
                     muted
                 />
                 ) : (
-                <div className="flex flex-col items-center justify-center w-full aspect-video rounded-md bg-muted text-muted-foreground">
-                    <Video className="h-12 w-12" />
-                    <p>Sua câmera está desligada</p>
+                <div className="flex flex-col items-center justify-center text-center w-full h-full rounded-md bg-muted text-muted-foreground p-8">
+                    <Video className="h-16 w-16 mb-4" />
+                    <h2 className="text-2xl font-semibold mb-2">Pronto para começar?</h2>
+                    <p className="max-w-md">Inicie uma nova reunião para ativar sua câmera e começar a colaborar com sua equipe.</p>
                 </div>
                 )}
-                {!hasCameraPermission && isMeetingActive && (
-                <Alert variant="destructive">
-                    <AlertTitle>Acesso à Câmera Necessário</AlertTitle>
-                    <AlertDescription>
-                    Por favor, permita o acesso à câmera para usar este
-                    recurso.
-                    </AlertDescription>
-                </Alert>
+                 {!hasCameraPermission && isMeetingActive && (
+                <div className="absolute top-4 left-4 right-4">
+                    <Alert variant="destructive">
+                        <AlertTitle>Acesso à Câmera Necessário</AlertTitle>
+                        <AlertDescription>
+                        Por favor, permita o acesso à câmera para usar este
+                        recurso.
+                        </AlertDescription>
+                    </Alert>
+                </div>
                 )}
             </div>
-            <div className="space-y-4">
-                <Textarea
-                placeholder="A transcrição da sua reunião aparecerá aqui..."
-                className="min-h-[150px] md:min-h-[225px]"
-                value={transcript}
-                onChange={(e) => setTranscript(e.target.value)}
-                readOnly
-                />
-            </div>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-              {!isMeetingActive ? (
-                <Button onClick={handleStartMeeting}>
-                    <Video className="mr-2" /> Iniciar Reunião
-                </Button>
-                ) : (
-                <Button onClick={() => setIsMeetingActive(false)} variant="destructive">
-                    Encerrar Reunião
-                </Button>
-                )}
-                <Button variant="outline" onClick={handleInvite}>Convidar</Button>
-                <Button onClick={handleGenerateSummary} disabled={isLoadingSummary || !transcript}>
-                {isLoadingSummary ? 'Gerando...' : 'Gerar Resumo'}
-                </Button>
-                <Button variant="outline"><Mic className="mr-2" /> Gravar Áudio</Button>
-          </div>
-
-          {summary && (
-            <Card className="bg-accent/50 border-border">
-                <CardHeader>
-                <CardTitle className="text-lg">Resumo</CardTitle>
-                </CardHeader>
-                <CardContent>
-                <p className="text-sm whitespace-pre-wrap text-muted-foreground">
-                    {summary}
-                </p>
-                </CardContent>
-            </Card>
-            )}
-            {isLoadingSummary && (
-            <div className="flex items-center space-x-2">
-                <div className="h-4 w-4 rounded-full bg-primary animate-pulse"></div>
-                <p className="text-sm text-muted-foreground">Analisando a transcrição...</p>
+            <div className="bg-background/80 backdrop-blur-sm border-t p-4">
+                <div className="max-w-3xl mx-auto flex items-center justify-center gap-4">
+                     {!isMeetingActive ? (
+                        <Button size="lg" onClick={handleStartMeeting} className="flex-1 max-w-xs">
+                            <Video className="mr-2" /> Iniciar Reunião
+                        </Button>
+                        ) : (
+                        <Button size="lg" onClick={handleEndMeeting} variant="destructive">
+                            Encerrar Reunião
+                        </Button>
+                    )}
+                    <Button size="lg" variant="outline" onClick={handleToggleRecording}>
+                        <Mic className={isRecording ? "text-red-500 animate-pulse" : ""} />
+                        <span className="hidden sm:inline ml-2">{isRecording ? 'Parar Gravação' : 'Gravar e Transcrever'}</span>
+                    </Button>
+                    <Button size="lg" variant="outline" onClick={handleInvite}>
+                        <UserPlus />
+                         <span className="hidden sm:inline ml-2">Convidar</span>
+                    </Button>
+                </div>
             </div>
-            )}
-        </CardContent>
-      </Card>
+        </div>
+
+        {/* Sidebar: Transcript + Summary */}
+        <aside className="lg:col-span-1 xl:col-span-1 flex flex-col bg-card border-l overflow-hidden">
+             <div className="p-4 border-b">
+                <h2 className="text-xl font-semibold">Resumo da Reunião (IA)</h2>
+                <p className="text-sm text-muted-foreground">A transcrição e o resumo aparecerão aqui.</p>
+            </div>
+             <div className="flex-1 flex flex-col p-4 space-y-4 overflow-y-auto">
+                <div>
+                    <h3 className="font-semibold mb-2">Transcrição</h3>
+                    <Card className="bg-accent/30 border-dashed h-48">
+                         <CardContent className="p-4 h-full">
+                            <Textarea
+                                placeholder="A transcrição da sua reunião aparecerá aqui..."
+                                className="bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 h-full resize-none text-sm"
+                                value={transcript}
+                                onChange={(e) => setTranscript(e.target.value)}
+                                readOnly={!isRecording}
+                            />
+                         </CardContent>
+                    </Card>
+                </div>
+
+                <Separator />
+                
+                <div>
+                    <div className="flex items-center justify-between mb-2">
+                        <h3 className="font-semibold">Resumo Gerado</h3>
+                         <Button size="sm" onClick={handleGenerateSummary} disabled={isLoadingSummary || !transcript}>
+                            {isLoadingSummary ? 'Gerando...' : 'Gerar Resumo'}
+                         </Button>
+                    </div>
+                     <Card className="bg-accent/30 min-h-48">
+                        <CardContent className="p-4">
+                         {isLoadingSummary ? (
+                             <div className="flex items-center space-x-2">
+                                <div className="h-2 w-2 rounded-full bg-primary animate-pulse"></div>
+                                <p className="text-sm text-muted-foreground">Analisando a transcrição...</p>
+                            </div>
+                         ) : summary ? (
+                            <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+                                {summary}
+                            </p>
+                         ): (
+                            <p className="text-sm text-muted-foreground text-center py-8">Clique em "Gerar Resumo" após a transcrição.</p>
+                         )}
+                        </CardContent>
+                    </Card>
+                </div>
+             </div>
+        </aside>
+      </main>
     </div>
   );
 }
