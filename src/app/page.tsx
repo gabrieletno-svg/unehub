@@ -108,24 +108,6 @@ const myTasks = [
     { id: 'task-3', text: 'Preparar slides para a reunião de vendas', project: 'Dashboard de Vendas' },
 ];
 
-const NavLink = ({
-  href,
-  icon,
-  children,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) => (
-  <Link
-    href={href}
-    className="flex items-center gap-3 rounded-md px-3 py-2 text-muted-foreground transition-all hover:bg-accent hover:text-accent-foreground"
-  >
-    {icon}
-    {children}
-  </Link>
-);
-
 const QuickActionButton = ({
   icon,
   title,
@@ -231,25 +213,25 @@ export default function HomePage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem asChild>
-              <Link href="/" className="w-full justify-start">
-                <HomeIcon className="mr-2 h-4 w-4" />
-                Início
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/meetings" className="w-full justify-start">
-                <Video className="mr-2 h-4 w-4" />
-                Reuniões
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/tasks" className="w-full justify-start">
-                <CheckCircle className="mr-2 h-4 w-4" />
-                Tarefas
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
+            <Link href="/" passHref>
+                <DropdownMenuItem>
+                    <HomeIcon className="mr-2 h-4 w-4" />
+                    Início
+                </DropdownMenuItem>
+            </Link>
+            <Link href="/meetings" passHref>
+                <DropdownMenuItem>
+                    <Video className="mr-2 h-4 w-4" />
+                    Reuniões
+                </DropdownMenuItem>
+            </Link>
+            <Link href="/tasks" passHref>
+                <DropdownMenuItem>
+                    <CheckCircle className="mr-2 h-4 w-4" />
+                    Tarefas
+                </DropdownMenuItem>
+            </Link>
+             <DropdownMenuItem asChild>
               <Link href="#" className="w-full justify-start">
                 <Folder className="mr-2 h-4 w-4" />
                 Projetos
