@@ -234,36 +234,6 @@ export default function HomePage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
-                  <Link href="/">
-                    <HomeIcon className="mr-2 h-4 w-4" />
-                    Início
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/uneai">
-                    <BrainCircuit className="mr-2 h-4 w-4" />
-                    UneAI
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/meetings">
-                    <Video className="mr-2 h-4 w-4" />
-                    Reuniões
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/notes">
-                    <FileText className="mr-2 h-4 w-4" />
-                    Notas
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/tasks">
-                    <CheckCircle className="mr-2 h-4 w-4" />
-                    Tarefas
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
                   <Link href="#">
                     <Folder className="mr-2 h-4 w-4" />
                     Projetos
