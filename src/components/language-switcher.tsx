@@ -22,12 +22,12 @@ export function LanguageSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="gap-1 px-2">
-          <Globe className="h-5 w-5" />
-          <span className="text-sm font-medium">{language}</span>
+        <Button variant="ghost" size="icon" className="h-8 w-8">
+          <Globe className="h-[1.2rem] w-[1.2rem]" />
+           <span className="sr-only">{language}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => handleLanguageChange('BR')}>
           Português (BR)
         </DropdownMenuItem>
