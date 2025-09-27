@@ -36,11 +36,11 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <Header />
-          <div className="pt-16 pb-20 md:pb-0">{children}</div>
+          <main className="pt-16 pb-20 md:pb-0">{children}</main>
           <BottomBar />
         </ThemeProvider>
+        <Toaster />
       </body>
-      <Toaster />
     </html>
   );
 }
