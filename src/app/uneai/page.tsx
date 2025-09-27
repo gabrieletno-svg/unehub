@@ -7,7 +7,8 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { BrainCircuit, Send, Loader2, User, Sparkles } from 'lucide-react';
-import { chat, ChatMessage } from '@/ai/flows/chat-flow';
+import { chat } from '@/ai/flows/chat-flow';
+import type { ChatMessage } from '@/ai/types';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 

@@ -3,18 +3,11 @@
  * @fileOverview A conversational AI flow for the UneAI assistant.
  *
  * - chat - A function that handles the chat conversation.
- * - ChatMessage - The type for a single chat message.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-
-// Defines the structure for a single message in the chat history
-export const ChatMessageSchema = z.object({
-  role: z.enum(['user', 'model']),
-  content: z.array(z.object({ text: z.string() })),
-});
-export type ChatMessage = z.infer<typeof ChatMessageSchema>;
+import { ChatMessage, ChatMessageSchema } from '@/ai/types';
 
 // Defines the schema for the chat flow's input
 const ChatInputSchema = z.array(ChatMessageSchema);
