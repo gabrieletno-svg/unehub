@@ -10,8 +10,6 @@ import {
 import { Button } from '@/components/ui/button';
 import {
   BrainCircuit,
-  Calendar,
-  CheckCircle,
   Folder,
   Home as HomeIcon,
   LineChart,
@@ -32,9 +30,10 @@ import {
   Building,
   Repeat,
   FileText,
+  CheckCircle,
+  Lightbulb,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
-import Image from 'next/image';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,12 +42,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
-import { Separator } from '@/components/ui/separator';
 import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { LanguageSwitcher } from '@/components/language-switcher';
+import { Progress } from '@/components/ui/progress';
 
 type UserRole = 'manager' | 'employee';
 
@@ -192,26 +189,20 @@ export default function HomePage() {
   const [priorities, setPriorities] = useState(initialPriorities);
   const [userRole, setUserRole] = useState<UserRole>('employee');
   const [currentDate, setCurrentDate] = useState('');
-  const [greeting, setGreeting] = useState('');
+
+  const completedTasks = priorities.filter(p => p.completed).length;
+  const totalTasks = priorities.length;
+  const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
 
   useEffect(() => {
-    const updateDateAndGreeting = () => {
+    const updateDate = () => {
       const now = new Date();
       const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
       setCurrentDate(now.toLocaleDateString('pt-BR', options));
-
-      const hour = now.getHours();
-      if (hour < 12) {
-        setGreeting('Bom dia!');
-      } else if (hour < 18) {
-        setGreeting('Boa tarde!');
-      } else {
-        setGreeting('Boa noite!');
-      }
     };
 
-    updateDateAndGreeting();
+    updateDate();
   }, []);
 
   const handlePriorityToggle = (id: number) => {
@@ -236,91 +227,105 @@ export default function HomePage() {
         <div className="flex items-center gap-2">
             <LanguageSwitcher />
             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon">
-                    <Menu className="h-6 w-6" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem asChild>
-                    <Link href="/">
-                      <HomeIcon className="mr-2 h-4 w-4" />
-                      Início
-                    </Link>
-                  </DropdownMenuItem>
-                   <DropdownMenuItem asChild>
-                    <Link href="/uneai">
-                      <BrainCircuit className="mr-2 h-4 w-4" />
-                      UneAI
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/meetings">
-                      <Video className="mr-2 h-4 w-4" />
-                      Reuniões
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/notes">
-                      <FileText className="mr-2 h-4 w-4" />
-                      Notas
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/tasks">
-                      <CheckCircle className="mr-2 h-4 w-4" />
-                      Tarefas
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="#">
-                      <Folder className="mr-2 h-4 w-4" />
-                      Projetos
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="#">
-                      <Users className="mr-2 h-4 w-4" />
-                      Equipe
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link href="#">
-                      <LineChart className="mr-2 h-4 w-4" />
-                      Análises
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="#">
-                      <MessageSquare className="mr-2 h-4 w-4" />
-                      Comunidades
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={toggleRole}>
-                      <Repeat className="mr-2 h-4 w-4" />
-                      Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="#">
-                      <Settings className="mr-2 h-4 w-4" />
-                      Configurações
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="h-6 w-6" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link href="/">
+                    <HomeIcon className="mr-2 h-4 w-4" />
+                    Início
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/uneai">
+                    <BrainCircuit className="mr-2 h-4 w-4" />
+                    UneAI
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/meetings">
+                    <Video className="mr-2 h-4 w-4" />
+                    Reuniões
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/notes">
+                    <FileText className="mr-2 h-4 w-4" />
+                    Notas
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/tasks">
+                    <CheckCircle className="mr-2 h-4 w-4" />
+                    Tarefas
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="#">
+                    <Folder className="mr-2 h-4 w-4" />
+                    Projetos
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="#">
+                    <Users className="mr-2 h-4 w-4" />
+                    Equipe
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="#">
+                    <LineChart className="mr-2 h-4 w-4" />
+                    Análises
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="#">
+                    <MessageSquare className="mr-2 h-4 w-4" />
+                    Comunidades
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={toggleRole}>
+                    <Repeat className="mr-2 h-4 w-4" />
+                    Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="#">
+                    <Settings className="mr-2 h-4 w-4" />
+                    Configurações
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
             </DropdownMenu>
         </div>
       </header>
 
       <main className="p-4 md:p-6 lg:p-8 space-y-6">
-        <div className="flex justify-between items-baseline">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
-              <h1 className="text-3xl font-bold">{greeting}</h1>
-              <p className="text-muted-foreground">Bem-vindo de volta</p>
+              <h1 className="text-4xl font-bold leading-tight">Bem-vindo de volta, <br/> João!</h1>
+              <p className="text-muted-foreground mt-2">{currentDate} • Vamos ser produtivos hoje</p>
             </div>
-            <p className="text-muted-foreground">{currentDate}</p>
+             <div className="text-right">
+                <p className="text-4xl font-bold text-primary">{completedTasks}/{totalTasks}</p>
+                <p className="text-muted-foreground">tarefas concluídas</p>
+            </div>
         </div>
+        
+        <Progress value={completionPercentage} className="h-2" />
+
+         <div className="bg-accent/50 border-l-4 border-primary p-4 rounded-r-lg">
+            <div className="flex items-center gap-3">
+              <Lightbulb className="w-5 h-5 text-primary" />
+              <h3 className="font-semibold text-card-foreground">Micro-coaching Diário</h3>
+            </div>
+            <p className="text-sm text-muted-foreground mt-2 ml-8">"Você está 20% mais produtivo esta semana! Tente usar a técnica Pomodoro para manter o foco nas próximas tarefas."</p>
+        </div>
+
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
