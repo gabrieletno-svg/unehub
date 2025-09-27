@@ -3,14 +3,13 @@
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { BrainCircuit, Send, Loader2, User, Sparkles } from 'lucide-react';
 import { chat } from '@/ai/flows/chat-flow';
 import type { ChatMessage } from '@/ai/types';
-import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { Header } from '@/components/header';
 
 export default function UneaiPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -58,7 +57,9 @@ export default function UneaiPage() {
   ]
 
   return (
-    <div className="flex flex-col h-[calc(100vh-80px)] bg-background text-foreground">
+    <>
+    <Header userRole="employee" setUserRole={() => {}} />
+    <div className="flex flex-col h-screen bg-background text-foreground pt-16 pb-20 md:pb-0">
       <main className="flex-1 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border">
           <ScrollArea className="flex-1 p-6" ref={scrollAreaRef}>
@@ -158,5 +159,6 @@ export default function UneaiPage() {
         </div>
       </main>
     </div>
+    </>
   );
 }

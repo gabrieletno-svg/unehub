@@ -6,18 +6,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle, Search, Plus, Calendar, User, MoreHorizontal, ArrowRight } from 'lucide-react';
+import { CheckCircle, Search, Plus, Calendar, User, MoreHorizontal } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import Link from 'next/link';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Header } from '@/components/header';
 
 
 type Task = {
@@ -234,7 +234,9 @@ export default function TasksPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-80px)] bg-background text-foreground">
+    <>
+    <Header userRole="employee" setUserRole={() => {}} />
+    <div className="flex flex-col min-h-screen bg-background text-foreground pt-16 pb-20 md:pb-0">
         <header className="flex items-center justify-between p-4 px-6 border-b">
             <div className="flex items-center gap-3">
                 <CheckCircle className="h-7 w-7 text-primary" />
@@ -330,5 +332,6 @@ export default function TasksPage() {
             ))}
       </main>
     </div>
+    </>
   );
 }

@@ -1,17 +1,17 @@
 
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Mic, BrainCircuit, FilePlus, Trash2, MicOff, Loader2 } from 'lucide-react';
-import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { transcribeAndOrganizeNote } from '@/ai/flows/transcribe-and-organize-note-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
+import { Header } from '@/components/header';
 
 type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente';
 
@@ -140,7 +140,9 @@ export default function NotesPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-80px)] bg-background text-foreground">
+    <>
+    <Header userRole="employee" setUserRole={() => {}} />
+    <div className="flex flex-col min-h-screen bg-background text-foreground pt-16 pb-20 md:pb-0">
       <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
         {/* Input Section */}
         <div className="md:col-span-1 flex flex-col gap-6">
@@ -163,11 +165,10 @@ export default function NotesPage() {
                   {(Object.keys(categoryStyles) as Category[]).map(cat => (
                     <Badge
                       key={cat}
-                      variant={selectedCategory === cat ? 'default' : 'secondary'}
                       onClick={() => setSelectedCategory(cat)}
                       className={cn(
                         'cursor-pointer',
-                        selectedCategory === cat ? categoryStyles[cat] + ' hover:bg-opacity-80' : 'bg-accent text-muted-foreground'
+                        selectedCategory === cat ? categoryStyles[cat] : 'bg-accent text-muted-foreground hover:bg-accent/80'
                       )}
                     >
                       {cat}
@@ -233,5 +234,6 @@ export default function NotesPage() {
         </div>
       </main>
     </div>
+    </>
   );
 }

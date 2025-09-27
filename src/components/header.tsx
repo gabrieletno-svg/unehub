@@ -9,27 +9,27 @@ import {
     Settings,
     Users,
   } from 'lucide-react';
-  import { ThemeSwitcher } from '@/components/theme-switcher';
-  import {
+import { ThemeSwitcher } from '@/components/theme-switcher';
+import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-  } from '@/components/ui/dropdown-menu';
-  import Link from 'next/link';
-  import { Button } from '@/components/ui/button';
-  import { LanguageSwitcher } from '@/components/language-switcher';
-  import { useState } from 'react';
-  
-  type UserRole = 'manager' | 'employee';
+} from '@/components/ui/dropdown-menu';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import type { UserRole } from '@/lib/types';
 
-export function Header() {
+interface HeaderProps {
+    userRole: UserRole;
+    setUserRole: (role: UserRole) => void;
+}
 
-    const [userRole, setUserRole] = useState<UserRole>('employee');
-
+export function Header({ userRole, setUserRole }: HeaderProps) {
     const toggleRole = () => {
-        setUserRole(prevRole => prevRole === 'manager' ? 'employee' : 'manager');
+        setUserRole(userRole === 'manager' ? 'employee' : 'manager');
     };
 
     return (

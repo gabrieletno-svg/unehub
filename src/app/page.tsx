@@ -29,8 +29,8 @@ import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
-
-type UserRole = 'manager' | 'employee';
+import { Header } from '@/components/header';
+import type { UserRole } from '@/lib/types';
 
 const agendaItems = [
   {
@@ -160,7 +160,9 @@ const EmployeeDashboard = () => (
                         <p className="font-semibold text-sm">{task.text}</p>
                         <p className="text-xs text-muted-foreground">{task.project}</p>
                     </div>
-                     <Button variant="ghost" size="sm">Ver</Button>
+                     <Button variant="ghost" size="sm" asChild>
+                        <Link href="/tasks">Ver</Link>
+                    </Button>
                 </div>
             ))}
         </CardContent>
@@ -197,8 +199,10 @@ export default function HomePage() {
   };
   
   return (
+    <>
+    <Header userRole={userRole} setUserRole={setUserRole} />
     <div className="bg-background text-foreground min-h-screen">
-      <main className="p-4 md:p-6 lg:p-8 space-y-6">
+      <main className="p-4 md:p-6 lg:p-8 space-y-6 pt-20 pb-24 md:pb-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
               <h1 className="text-4xl font-bold leading-tight">Bem-vindo de volta, <br/> João!</h1>
@@ -340,5 +344,6 @@ export default function HomePage() {
         </div>
       </main>
     </div>
+    </>
   );
 }
