@@ -215,7 +215,7 @@ export default function HomePage() {
   
   const toggleRole = () => {
     setUserRole(prevRole => prevRole === 'manager' ? 'employee' : 'manager');
-  }
+  };
 
   return (
     <div className="bg-background text-foreground min-h-screen">
@@ -329,10 +329,47 @@ export default function HomePage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
+             <Card className="bg-card border-card">
+              <CardHeader>
+                <CardTitle>Ações Rápidas</CardTitle>
+                <CardDescription>Atalhos para suas tarefas mais comuns.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <QuickActionButton
+                  icon={ userRole === 'manager' ? <Building className="h-6 w-6 text-primary" /> : <Plus className="h-6 w-6 text-primary" />}
+                  title={userRole === 'manager' ? "Novo Projeto" : "Nova Tarefa"}
+                  description={userRole === 'manager' ? "Crie um novo projeto de equipe" : "Adicionar uma nova tarefa pessoal"}
+                  href="/tasks"
+                />
+                <QuickActionButton
+                  icon={<Zap className="h-6 w-6 text-primary" />}
+                  title="Reunião Rápida"
+                  description="Iniciar reunião com IA"
+                  href="/meetings"
+                />
+                <QuickActionButton
+                  icon={<FileText className="h-6 w-6 text-primary" />}
+                  title="Nova Anotação"
+                  description="Gravar ou digitar uma nova nota"
+                  href="/notes"
+                />
+                 <QuickActionButton
+                  icon={<BrainCircuit className="h-6 w-6 text-primary" />}
+                  title="Consultar UneAI"
+                  description="Interaja com seu assistente de IA"
+                  href="/uneai"
+                />
+              </CardContent>
+            </Card>
+
+            {userRole === 'manager' ? <ManagerDashboard /> : <EmployeeDashboard />}
+
+          </div>
+
+          <div className="space-y-6">
             <Card className="bg-card border-card">
               <CardHeader>
                 <CardTitle>Agenda de Hoje</CardTitle>
-                <CardDescription>Seus compromissos para hoje.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {agendaItems.map((item) => (
@@ -360,50 +397,13 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            {userRole === 'manager' ? <ManagerDashboard /> : <EmployeeDashboard />}
-
-          </div>
-
-          <div className="space-y-6">
-            <Card className="bg-card border-card">
-              <CardHeader>
-                <CardTitle>Ações Rápidas</CardTitle>
-              </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4">
-                 <QuickActionButton
-                  icon={ userRole === 'manager' ? <Building className="h-6 w-6 text-primary" /> : <Plus className="h-6 w-6 text-primary" />}
-                  title={userRole === 'manager' ? "Novo Projeto" : "Nova Tarefa"}
-                  description={userRole === 'manager' ? "Crie um novo projeto de equipe" : "Adicionar uma nova tarefa pessoal"}
-                  href="#"
-                />
-                <QuickActionButton
-                  icon={<Zap className="h-6 w-6 text-primary" />}
-                  title="Reunião Rápida"
-                  description="Iniciar reunião com IA"
-                  href="/meetings"
-                />
-                <QuickActionButton
-                  icon={<MessageSquare className="h-6 w-6 text-primary" />}
-                  title="Chat da Equipe"
-                  description="Conversar com a equipe"
-                  href="#"
-                />
-                 <QuickActionButton
-                  icon={<Target className="h-6 w-6 text-primary" />}
-                  title={userRole === 'manager' ? "Definir Metas" : "Prioridades IA"}
-                  description={userRole === 'manager' ? "Defina metas para sua equipe" : "Organizar prioridades com IA"}
-                  href="#"
-                />
-              </CardContent>
-            </Card>
-
             <Card className="bg-card border-card">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div className="flex items-center gap-2">
                   <Target className="w-6 h-6 text-primary" />
                   <CardTitle className="text-xl">Prioridades de Hoje</CardTitle>
                 </div>
-                <Button variant="link" className="text-primary">Ver Todas</Button>
+                <Button variant="link" className="text-primary" asChild><Link href="/tasks">Ver Todas</Link></Button>
               </CardHeader>
               <CardContent className="space-y-2">
                 {priorities.map((priority) => (
