@@ -36,9 +36,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <Header />
-          <div className="pb-20 pt-16 md:pb-0">
-            {children}
-          </div>
+          <div className="pt-16 pb-20 md:pb-0">{children}</div>
           <BottomBar />
         </ThemeProvider>
       </body>
