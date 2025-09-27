@@ -205,18 +205,16 @@ export default function MeetingsPage() {
     return (
         <>
         <Header userRole="employee" setUserRole={() => {}} />
-        <div className="flex flex-col min-h-[calc(100vh-80px)] bg-background text-foreground pt-16 pb-20 md:pb-0">
-            <main className="flex-1 flex flex-col items-center justify-center text-center p-4">
-                <div className="flex flex-col items-center justify-center text-center w-full max-w-md h-auto rounded-lg bg-card p-8 shadow-lg">
-                    <Video className="h-20 w-20 mb-6 text-primary" />
-                    <h2 className="text-3xl font-bold mb-3">Sua sala de reunião virtual</h2>
-                    <p className="max-w-md text-muted-foreground mb-8">Inicie uma nova reunião para ativar sua câmera e começar a colaborar com sua equipe em tempo real.</p>
-                     <Button size="lg" onClick={handleStartMeeting} className="w-full max-w-xs text-lg py-6">
-                        <Video className="mr-2" /> Iniciar Reunião
-                    </Button>
-                </div>
-            </main>
-        </div>
+        <main className="flex-1 flex flex-col items-center justify-center text-center p-4">
+            <div className="flex flex-col items-center justify-center text-center w-full max-w-md h-auto rounded-lg bg-card p-8 shadow-lg">
+                <Video className="h-20 w-20 mb-6 text-primary" />
+                <h2 className="text-3xl font-bold mb-3">Sua sala de reunião virtual</h2>
+                <p className="max-w-md text-muted-foreground mb-8">Inicie uma nova reunião para ativar sua câmera e começar a colaborar com sua equipe em tempo real.</p>
+                 <Button size="lg" onClick={handleStartMeeting} className="w-full max-w-xs text-lg py-6">
+                    <Video className="mr-2" /> Iniciar Reunião
+                </Button>
+            </div>
+        </main>
         </>
     )
   }
@@ -225,7 +223,7 @@ export default function MeetingsPage() {
     return (
         <>
         <Header userRole="employee" setUserRole={() => {}} />
-        <div className="flex flex-col min-h-[calc(100vh-80px)] bg-background text-foreground pt-16 pb-20 md:pb-0">
+        <>
              <header className="flex items-center justify-between p-4 border-b">
                 <div className="flex items-center gap-4">
                     <h1 className="text-xl font-semibold">Resumo da Reunião</h1>
@@ -259,7 +257,7 @@ export default function MeetingsPage() {
                     </CardContent>
                 </Card>
             </main>
-        </div>
+        </>
         </>
     )
   }
@@ -268,7 +266,7 @@ export default function MeetingsPage() {
     <>
     <Header userRole="employee" setUserRole={() => {}} />
     <TooltipProvider>
-    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground p-2 sm:p-4 gap-4 pt-16 pb-20 md:pb-4">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground p-2 sm:p-4 gap-4">
         {/* Main content: Video Grid + Controls */}
         <div className="flex-1 flex flex-col gap-4">
             <main className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">

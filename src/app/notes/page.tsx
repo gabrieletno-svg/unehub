@@ -142,8 +142,7 @@ export default function NotesPage() {
   return (
     <>
     <Header userRole="employee" setUserRole={() => {}} />
-    <div className="flex flex-col min-h-screen bg-background text-foreground pt-16 pb-20 md:pb-0">
-      <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
+    <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
         {/* Input Section */}
         <div className="md:col-span-1 flex flex-col gap-6">
           <Card>
@@ -232,8 +231,7 @@ export default function NotesPage() {
             )}
           </div>
         </div>
-      </main>
-    </div>
+    </main>
     </>
   );
 }

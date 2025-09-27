@@ -34,7 +34,9 @@ export default function RootLayout({
           defaultTheme="dark"
           disableTransitionOnChange
         >
-          {children}
+          <div className="flex flex-col min-h-screen bg-background text-foreground pt-16 pb-20 md:pb-0">
+            {children}
+          </div>
           <BottomBar />
         </ThemeProvider>
         <Toaster />

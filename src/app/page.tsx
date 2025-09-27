@@ -201,8 +201,7 @@ export default function HomePage() {
   return (
     <>
     <Header userRole={userRole} setUserRole={setUserRole} />
-    <div className="bg-background text-foreground min-h-screen">
-      <main className="p-4 md:p-6 lg:p-8 space-y-6 pt-20 pb-24 md:pb-8">
+    <main className="p-4 md:p-6 lg:p-8 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
               <h1 className="text-4xl font-bold leading-tight">Bem-vindo de volta, <br/> João!</h1>
@@ -342,8 +341,7 @@ export default function HomePage() {
             </Card>
           </div>
         </div>
-      </main>
-    </div>
+    </main>
     </>
   );
 }

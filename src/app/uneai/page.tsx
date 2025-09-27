@@ -59,8 +59,7 @@ export default function UneaiPage() {
   return (
     <>
     <Header userRole="employee" setUserRole={() => {}} />
-    <div className="flex flex-col h-screen bg-background text-foreground pt-16 pb-20 md:pb-0">
-      <main className="flex-1 flex flex-col items-center justify-center p-4">
+    <main className="flex-1 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border">
           <ScrollArea className="flex-1 p-6" ref={scrollAreaRef}>
             <div className="space-y-6">
@@ -157,8 +156,7 @@ export default function UneaiPage() {
             </div>
           </div>
         </div>
-      </main>
-    </div>
+    </main>
     </>
   );
 }
