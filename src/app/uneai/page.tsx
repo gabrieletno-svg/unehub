@@ -58,17 +58,7 @@ export default function UneaiPage() {
   ]
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground">
-      <header className="flex items-center justify-between p-4 px-6 border-b">
-        <div className="flex items-center gap-3">
-          <BrainCircuit className="h-7 w-7 text-primary" />
-          <div>
-            <h1 className="text-xl font-bold">UneAI</h1>
-            <p className="text-sm text-muted-foreground">Seu assistente de IA pessoal</p>
-          </div>
-        </div>
-      </header>
-
+    <div className="flex flex-col h-[calc(100vh-80px)] bg-background text-foreground">
       <main className="flex-1 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border">
           <ScrollArea className="flex-1 p-6" ref={scrollAreaRef}>

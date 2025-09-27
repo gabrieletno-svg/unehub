@@ -140,17 +140,7 @@ export default function NotesPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground">
-      <header className="flex items-center justify-between p-4 px-6 border-b">
-        <div className="flex items-center gap-3">
-          <FilePlus className="h-7 w-7 text-primary" />
-          <div>
-            <h1 className="text-xl font-bold">Bloco de Notas com IA</h1>
-            <p className="text-sm text-muted-foreground">Capture, organize e transcreva suas ideias</p>
-          </div>
-        </div>
-      </header>
-      
+    <div className="flex flex-col min-h-[calc(100vh-80px)] bg-background text-foreground">
       <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
         {/* Input Section */}
         <div className="md:col-span-1 flex flex-col gap-6">

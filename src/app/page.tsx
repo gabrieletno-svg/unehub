@@ -10,15 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import {
   BrainCircuit,
-  Folder,
-  Home as HomeIcon,
   LineChart,
-  Menu,
-  MessageSquare,
-  Plus,
-  Settings,
-  Users,
-  Video,
   ChevronRight,
   Zap,
   Target,
@@ -28,23 +20,14 @@ import {
   BarChart,
   ClipboardList,
   Building,
-  Repeat,
   FileText,
   CheckCircle,
   Lightbulb,
+  Plus,
 } from 'lucide-react';
-import { ThemeSwitcher } from '@/components/theme-switcher';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { LanguageSwitcher } from '@/components/language-switcher';
 import { Progress } from '@/components/ui/progress';
 
 type UserRole = 'manager' | 'employee';
@@ -213,67 +196,8 @@ export default function HomePage() {
     );
   };
   
-  const toggleRole = () => {
-    setUserRole(prevRole => prevRole === 'manager' ? 'employee' : 'manager');
-  };
-
   return (
     <div className="bg-background text-foreground min-h-screen">
-       <header className="flex justify-between items-center p-4 border-b border-border">
-        <div className="flex items-center gap-2">
-            <ThemeSwitcher />
-        </div>
-
-        <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <Menu className="h-6 w-6" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link href="#">
-                    <Folder className="mr-2 h-4 w-4" />
-                    Projetos
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="#">
-                    <Users className="mr-2 h-4 w-4" />
-                    Equipe
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="#">
-                    <LineChart className="mr-2 h-4 w-4" />
-                    Análises
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="#">
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    Comunidades
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={toggleRole}>
-                    <Repeat className="mr-2 h-4 w-4" />
-                    Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="#">
-                    <Settings className="mr-2 h-4 w-4" />
-                    Configurações
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
-      </header>
-
       <main className="p-4 md:p-6 lg:p-8 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>

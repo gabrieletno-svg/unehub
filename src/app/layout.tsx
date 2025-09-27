@@ -3,6 +3,7 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
 import { BottomBar } from '@/components/bottom-bar';
+import { Header } from '@/components/header';
 
 export const metadata: Metadata = {
   title: 'My App',
@@ -34,7 +35,8 @@ export default function RootLayout({
           defaultTheme="dark"
           disableTransitionOnChange
         >
-          <div className="pb-20 md:pb-0">
+          <Header />
+          <div className="pb-20 pt-16 md:pb-0">
             {children}
           </div>
           <BottomBar />

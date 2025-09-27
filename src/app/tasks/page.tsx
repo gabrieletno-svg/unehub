@@ -234,7 +234,7 @@ export default function TasksPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground">
+    <div className="flex flex-col min-h-[calc(100vh-80px)] bg-background text-foreground">
         <header className="flex items-center justify-between p-4 px-6 border-b">
             <div className="flex items-center gap-3">
                 <CheckCircle className="h-7 w-7 text-primary" />

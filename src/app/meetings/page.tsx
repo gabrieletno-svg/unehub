@@ -203,12 +203,7 @@ export default function MeetingsPage() {
 
   if (!isMeetingActive && !summary && !isGenerating) {
     return (
-        <div className="flex flex-col min-h-screen bg-background text-foreground">
-            <header className="flex items-center justify-between p-4 border-b">
-                <div className="flex items-center gap-4">
-                    <h1 className="text-xl font-semibold">Reuniões</h1>
-                </div>
-            </header>
+        <div className="flex flex-col min-h-[calc(100vh-80px)] bg-background text-foreground">
             <main className="flex-1 flex flex-col items-center justify-center text-center p-4">
                 <div className="flex flex-col items-center justify-center text-center w-full max-w-md h-auto rounded-lg bg-card p-8 shadow-lg">
                     <Video className="h-20 w-20 mb-6 text-primary" />
@@ -225,7 +220,7 @@ export default function MeetingsPage() {
 
   if (summary || isGenerating) {
     return (
-        <div className="flex flex-col min-h-screen bg-background text-foreground">
+        <div className="flex flex-col min-h-[calc(100vh-80px)] bg-background text-foreground">
              <header className="flex items-center justify-between p-4 border-b">
                 <div className="flex items-center gap-4">
                     <h1 className="text-xl font-semibold">Resumo da Reunião</h1>
@@ -265,7 +260,7 @@ export default function MeetingsPage() {
 
   return (
     <TooltipProvider>
-    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground p-2 sm:p-4 gap-4">
+    <div className="flex flex-col md:flex-row min-h-[calc(100vh-80px)] bg-background text-foreground p-2 sm:p-4 gap-4">
         {/* Main content: Video Grid + Controls */}
         <div className="flex-1 flex flex-col gap-4">
             <main className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
