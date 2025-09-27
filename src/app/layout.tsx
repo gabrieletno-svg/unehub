@@ -3,8 +3,6 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
 import { BottomBar } from '@/components/bottom-bar';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { MobileWrapper } from '@/components/mobile-wrapper';
 
 export const metadata: Metadata = {
   title: 'My App',
@@ -36,12 +34,10 @@ export default function RootLayout({
           defaultTheme="dark"
           disableTransitionOnChange
         >
-          <div className="md:pb-0 pb-20">
+          <div className="pb-20 md:pb-0">
             {children}
           </div>
-          <MobileWrapper>
-              <BottomBar />
-          </MobileWrapper>
+          <BottomBar />
         </ThemeProvider>
       </body>
       <Toaster />

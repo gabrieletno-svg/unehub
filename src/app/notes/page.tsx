@@ -140,7 +140,7 @@ export default function NotesPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground">
+    <div className="flex flex-col min-h-screen bg-background text-foreground">
       <header className="flex items-center justify-between p-4 px-6 border-b">
         <div className="flex items-center gap-3">
           <FilePlus className="h-7 w-7 text-primary" />
@@ -149,9 +149,6 @@ export default function NotesPage() {
             <p className="text-sm text-muted-foreground">Capture, organize e transcreva suas ideias</p>
           </div>
         </div>
-        <Link href="/">
-          <Button variant="outline">Voltar para o Início</Button>
-        </Link>
       </header>
       
       <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">

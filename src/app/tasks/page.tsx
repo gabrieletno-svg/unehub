@@ -234,16 +234,14 @@ export default function TasksPage() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground">
+    <div className="flex flex-col min-h-screen bg-background text-foreground">
         <header className="flex items-center justify-between p-4 px-6 border-b">
-            <div className="flex items-center gap-4">
-                <Link href="/" className="flex items-center gap-3">
-                    <CheckCircle className="h-7 w-7 text-primary" />
-                    <div>
-                        <h1 className="text-xl font-bold">Painel de Tarefas</h1>
-                        <p className="text-sm text-muted-foreground">Organize seu fluxo de trabalho com gestão visual</p>
-                    </div>
-                </Link>
+            <div className="flex items-center gap-3">
+                <CheckCircle className="h-7 w-7 text-primary" />
+                <div>
+                    <h1 className="text-xl font-bold">Painel de Tarefas</h1>
+                    <p className="text-sm text-muted-foreground">Organize seu fluxo de trabalho com gestão visual</p>
+                </div>
             </div>
             <div className="flex items-center gap-2">
                 <div className="relative">

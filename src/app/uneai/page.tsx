@@ -67,9 +67,6 @@ export default function UneaiPage() {
             <p className="text-sm text-muted-foreground">Seu assistente de IA pessoal</p>
           </div>
         </div>
-        <Link href="/">
-          <Button variant="outline">Voltar para o Início</Button>
-        </Link>
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-center p-4">
