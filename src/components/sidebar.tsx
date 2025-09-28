@@ -25,9 +25,9 @@ export function Sidebar() {
         <div className="flex flex-col items-center gap-4 px-2 sm:py-5 bg-background border-r">
           <Link
             href="/"
-            className="flex items-center justify-center"
+            className="flex items-center justify-center mb-4"
           >
-            <UneHubLogo className="text-primary transition-all group-hover:scale-110" />
+            <UneHubLogo className="text-primary" />
             <span className="sr-only">Une Hub</span>
           </Link>
 
