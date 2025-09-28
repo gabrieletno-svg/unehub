@@ -25,6 +25,9 @@ import {
   Lightbulb,
   Plus,
   Circle,
+  Bell,
+  CalendarDays,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
@@ -89,6 +92,36 @@ const myTasks = [
     { id: 'task-1', text: 'Desenvolver o componente de login', project: 'App Mobile OneHub' },
     { id: 'task-2', text: 'Corrigir bug na página de preços', project: 'Website Institucional' },
     { id: 'task-3', text: 'Preparar slides para a reunião de vendas', project: 'Dashboard de Vendas' },
+];
+
+const notifications = [
+    {
+        id: 1,
+        icon: Bell,
+        title: 'Nova política home office',
+        description: 'Flexibilidade total para trabalho remoto.',
+        time: '2 h atrás',
+        color: 'border-green-500',
+        iconColor: 'text-green-500',
+    },
+    {
+        id: 2,
+        icon: CalendarDays,
+        title: 'Reunião geral - Sexta 14h',
+        description: 'Apresentação dos resultados do Q2.',
+        time: '1 dia atrás',
+        color: 'border-blue-500',
+        iconColor: 'text-blue-500',
+    },
+    {
+        id: 3,
+        icon: Users,
+        title: 'Novo membro da equipe',
+        description: 'Patricia se juntou à equipe como UX Designer.',
+        time: '2 dias atrás',
+        color: 'border-purple-500',
+        iconColor: 'text-purple-500',
+    },
 ];
 
 const QuickActionButton = ({
@@ -265,6 +298,34 @@ export default function HomePage() {
           </div>
 
           <div className="space-y-6">
+             <Card className="bg-card border-card">
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <Bell className="w-6 h-6 text-primary" />
+                        <CardTitle>Notificações</CardTitle>
+                    </div>
+                    <div className="w-2 h-2 rounded-full bg-red-500"></div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {notifications.map((item) => (
+                    <div
+                        key={item.id}
+                        className={cn(
+                        'flex items-start space-x-4 p-3 rounded-lg bg-card/50 border-l-4',
+                        item.color
+                        )}
+                    >
+                        <item.icon className={cn('w-5 h-5 mt-1 flex-shrink-0', item.iconColor)} />
+                        <div className="flex-grow">
+                        <p className="font-semibold text-sm">{item.title}</p>
+                        <p className="text-xs text-muted-foreground">{item.description}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{item.time}</p>
+                        </div>
+                    </div>
+                    ))}
+                </CardContent>
+             </Card>
+
             <Card className="bg-card border-card">
               <CardHeader>
                 <CardTitle>Agenda de Hoje</CardTitle>
