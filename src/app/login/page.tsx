@@ -66,8 +66,9 @@ export default function LoginPage() {
               description: 'Bem-vindo(a) de volta.',
             });
           } catch (error: any) {
+            // This error code can mean "user not found" or "wrong password".
+            // For the demo user, we assume it's "user not found" and create it.
             if (error.code === 'auth/invalid-credential') {
-              // User doesn't exist, so create it
               try {
                 await signup(email, password);
                 toast({
