@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -87,7 +88,7 @@ export default function LoginPage() {
               description: 'Bem-vindo(a) de volta.',
             });
           } catch (error: any) {
-            if (error.code === 'auth/invalid-credential') {
+            if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found') {
               try {
                 await signup(email, password);
                 toast({
