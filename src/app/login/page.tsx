@@ -43,6 +43,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [isSigningUp, setIsSigningUp] = useState(false);
   const { login, signup, loginWithGoogle } = useAuth();
   const { toast } = useToast();
@@ -72,17 +73,13 @@ export default function LoginPage() {
 
     try {
       if (isSigningUp) {
-        // --- SIGN UP ---
         await signup(email, password);
         toast({
           title: 'Sucesso!',
           description: 'Sua conta foi criada. Você foi logado automaticamente.',
         });
-        // onAuthStateChanged in AuthProvider will handle redirect
       } else {
-        // --- LOGIN ---
         if (email === 'test@test.com' && password === 'password') {
-          // --- Special Demo User Logic ---
           try {
             await login(email, password);
              toast({
@@ -105,7 +102,6 @@ export default function LoginPage() {
             }
           }
         } else {
-          // --- Regular User Login ---
           await login(email, password);
           toast({
             title: 'Login bem-sucedido!',
@@ -121,7 +117,7 @@ export default function LoginPage() {
   };
 
   const handleGoogleLogin = async () => {
-    setIsSubmitting(true);
+    setIsGoogleSubmitting(true);
     try {
       await loginWithGoogle();
       toast({
@@ -131,7 +127,7 @@ export default function LoginPage() {
     } catch (error: any) {
       handleAuthError(error);
     } finally {
-      setIsSubmitting(false);
+      setIsGoogleSubmitting(false);
     }
   };
 
@@ -162,7 +158,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isGoogleSubmitting}
               />
             </div>
             <div className="space-y-2">
@@ -175,10 +171,10 @@ export default function LoginPage() {
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isGoogleSubmitting}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
+            <Button type="submit" className="w-full" disabled={isSubmitting || isGoogleSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isSigningUp ? 'Criar Conta' : 'Entrar'}
             </Button>
@@ -193,8 +189,8 @@ export default function LoginPage() {
             </div>
           </div>
           
-          <Button variant="outline" className="w-full" onClick={handleGoogleLogin} disabled={isSubmitting}>
-             {isSubmitting ? (
+          <Button variant="outline" className="w-full" onClick={handleGoogleLogin} disabled={isSubmitting || isGoogleSubmitting}>
+             {isGoogleSubmitting ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
              ) : (
                 <GoogleIcon className="mr-2 h-5 w-5" />
@@ -207,7 +203,7 @@ export default function LoginPage() {
             <Button
               variant="link"
               onClick={() => setIsSigningUp(!isSigningUp)}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isGoogleSubmitting}
               className="pl-1"
             >
               {isSigningUp ? 'Faça Login' : 'Crie uma conta'}
