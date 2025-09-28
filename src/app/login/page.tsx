@@ -44,7 +44,7 @@ export default function LoginPage() {
             // which then redirects to the home page.
             toast({
               title: 'Conta de demonstração criada!',
-              description: 'Bem-vindo(a) ao Une Hub.',
+              description: 'Bem-vindo(a) ao One Hub.',
             });
           } catch (signupError: any) {
              console.error("Test user signup failed:", signupError);
@@ -112,7 +112,7 @@ export default function LoginPage() {
         </div>
         <Card className="w-full max-w-sm">
             <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Une Hub</CardTitle>
+            <CardTitle className="text-2xl">One Hub</CardTitle>
             <CardDescription>
                 {isSigningUp ? 'Crie uma conta para começar a colaborar' : 'Faça login para acessar sua conta'}
             </CardDescription>
