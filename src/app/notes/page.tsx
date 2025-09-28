@@ -1,17 +1,20 @@
 
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Mic, BrainCircuit, FilePlus, Trash2, MicOff, Loader2 } from 'lucide-react';
+import { Mic, FilePlus, Trash2, MicOff, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { transcribeAndOrganizeNote } from '@/ai/flows/transcribe-and-organize-note-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
-import { Header } from '@/components/header';
+import { useAuth } from '@/context/auth-context';
+import { db } from '@/lib/firebase';
+import { collection, addDoc, query, where, getDocs, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente';
 
@@ -19,7 +22,8 @@ type Note = {
   id: string;
   content: string;
   category: Category;
-  timestamp: string;
+  createdAt: Timestamp;
+  uid: string;
 };
 
 const categoryStyles: Record<Category, string> = {
@@ -37,11 +41,42 @@ export default function NotesPage() {
 
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isLoadingNotes, setIsLoadingNotes] = useState(true);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const { currentUser } = useAuth();
 
-  const handleSaveNote = () => {
-    if (currentNote.trim() === '') {
+
+  const fetchNotes = useCallback(async () => {
+    if (!currentUser) return;
+    setIsLoadingNotes(true);
+    try {
+      const q = query(
+        collection(db, 'notes'), 
+        where('uid', '==', currentUser.uid),
+        orderBy('createdAt', 'desc')
+      );
+      const querySnapshot = await getDocs(q);
+      const userNotes = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Note));
+      setNotes(userNotes);
+    } catch (error) {
+      console.error("Error fetching notes: ", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao buscar notas",
+        description: "Não foi possível carregar suas notas.",
+      });
+    } finally {
+      setIsLoadingNotes(false);
+    }
+  }, [currentUser, toast]);
+
+  useEffect(() => {
+    fetchNotes();
+  }, [fetchNotes]);
+
+  const handleSaveNote = async () => {
+    if (currentNote.trim() === '' || !currentUser) {
       toast({
         variant: 'destructive',
         title: 'Nota Vazia',
@@ -50,26 +85,46 @@ export default function NotesPage() {
       return;
     }
 
-    const newNote: Note = {
-      id: `note-${Date.now()}`,
-      content: currentNote,
-      category: selectedCategory,
-      timestamp: new Date().toLocaleString('pt-BR'),
-    };
+    try {
+      await addDoc(collection(db, "notes"), {
+        uid: currentUser.uid,
+        content: currentNote,
+        category: selectedCategory,
+        createdAt: Timestamp.now(),
+      });
 
-    setNotes(prev => [newNote, ...prev]);
-    setCurrentNote('');
-    toast({
-      title: 'Nota Salva!',
-      description: `Sua nota foi salva na categoria "${selectedCategory}".`,
-    });
+      setCurrentNote('');
+      fetchNotes(); // Re-fetch notes to show the new one
+      toast({
+        title: 'Nota Salva!',
+        description: `Sua nota foi salva na categoria "${selectedCategory}".`,
+      });
+    } catch (error) {
+       console.error("Error saving note: ", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao Salvar",
+        description: "Não foi possível salvar sua nota.",
+      });
+    }
   };
 
-  const handleDeleteNote = (id: string) => {
-    setNotes(prev => prev.filter(note => note.id !== id));
-    toast({
-      title: 'Nota Excluída',
-    });
+  const handleDeleteNote = async (id: string) => {
+    if (!confirm('Tem certeza que deseja excluir esta nota?')) return;
+    try {
+        await deleteDoc(doc(db, "notes", id));
+        fetchNotes(); // Re-fetch notes to update list
+        toast({
+            title: 'Nota Excluída',
+        });
+    } catch (error) {
+        console.error("Error deleting note: ", error);
+        toast({
+            variant: "destructive",
+            title: "Erro ao Excluir",
+            description: "Não foi possível excluir a nota.",
+        });
+    }
   };
 
   const startRecording = async () => {
@@ -77,13 +132,18 @@ export default function NotesPage() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       setIsRecording(true);
       audioChunksRef.current = [];
-      mediaRecorderRef.current = new MediaRecorder(stream);
+      
+      const options = { mimeType: 'audio/webm;codecs=opus' };
+      const recorder = new MediaRecorder(stream, options);
+      mediaRecorderRef.current = recorder;
 
-      mediaRecorderRef.current.ondataavailable = (event) => {
-        audioChunksRef.current.push(event.data);
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
       };
 
-      mediaRecorderRef.current.onstop = async () => {
+      recorder.onstop = async () => {
         setIsProcessing(true);
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         const reader = new FileReader();
@@ -110,7 +170,7 @@ export default function NotesPage() {
         };
       };
 
-      mediaRecorderRef.current.start();
+      recorder.start();
       toast({
         title: 'Gravação Iniciada',
         description: 'Fale agora para gravar sua nota.',
@@ -129,7 +189,6 @@ export default function NotesPage() {
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
-      // Get the tracks from the stream and stop them to turn off the mic indicator
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       toast({
@@ -140,12 +199,10 @@ export default function NotesPage() {
   };
 
   return (
-    <>
-    <Header />
     <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
         {/* Input Section */}
         <div className="md:col-span-1 flex flex-col gap-6">
-          <Card>
+          <Card className="shadow-md">
             <CardHeader>
               <CardTitle>Nova Nota</CardTitle>
               <CardDescription>Escreva ou grave uma nota. A IA pode transcrever e organizar para você.</CardDescription>
@@ -157,6 +214,7 @@ export default function NotesPage() {
                 onChange={(e) => setCurrentNote(e.target.value)}
                 rows={10}
                 className="bg-input border-border"
+                disabled={isProcessing}
               />
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">Categoria:</span>
@@ -164,7 +222,7 @@ export default function NotesPage() {
                   {(Object.keys(categoryStyles) as Category[]).map(cat => (
                     <Badge
                       key={cat}
-                      onClick={() => setSelectedCategory(cat)}
+                      onClick={() => !isProcessing && setSelectedCategory(cat)}
                       className={cn(
                         'cursor-pointer',
                         selectedCategory === cat ? categoryStyles[cat] : 'bg-accent text-muted-foreground hover:bg-accent/80'
@@ -176,7 +234,7 @@ export default function NotesPage() {
                 </div>
               </div>
               <div className="flex gap-2">
-                <Button onClick={handleSaveNote} className="flex-1">
+                <Button onClick={handleSaveNote} className="flex-1" disabled={isProcessing || !currentNote.trim()}>
                   <FilePlus className="mr-2" /> Salvar Nota
                 </Button>
                 {isRecording ? (
@@ -185,14 +243,14 @@ export default function NotesPage() {
                     {isProcessing ? 'Processando...' : 'Parar'}
                   </Button>
                 ) : (
-                  <Button onClick={startRecording} variant="outline" className="flex-1">
+                  <Button onClick={startRecording} variant="outline" className="flex-1" disabled={isProcessing}>
                     <Mic className="mr-2" /> Gravar
                   </Button>
                 )}
               </div>
               {isProcessing && (
                 <Alert>
-                  <BrainCircuit className="h-4 w-4" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                   <AlertTitle>IA trabalhando!</AlertTitle>
                   <AlertDescription>
                     Aguarde enquanto transcrevemos e organizamos sua nota.
@@ -207,7 +265,13 @@ export default function NotesPage() {
         <div className="md:col-span-2 flex flex-col">
           <h2 className="text-xl font-semibold mb-4 px-1">Notas Salvas</h2>
           <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-4">
-            {notes.length === 0 ? (
+            {isLoadingNotes ? (
+              <div className="space-y-4">
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+              </div>
+            ) : notes.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
                 <FilePlus className="h-12 w-12 mb-4" />
                 <h3 className="text-lg font-semibold">Nenhuma nota ainda</h3>
@@ -224,7 +288,7 @@ export default function NotesPage() {
                   </CardHeader>
                   <CardContent>
                     <p className="whitespace-pre-wrap text-sm text-card-foreground/90">{note.content}</p>
-                    <p className="text-xs text-muted-foreground mt-4">{note.timestamp}</p>
+                    <p className="text-xs text-muted-foreground mt-4">{note.createdAt.toDate().toLocaleString('pt-BR')}</p>
                   </CardContent>
                 </Card>
               ))
@@ -232,6 +296,7 @@ export default function NotesPage() {
           </div>
         </div>
     </main>
-    </>
   );
 }
+
+    

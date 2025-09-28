@@ -1,3 +1,4 @@
+
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
@@ -9,8 +10,8 @@ import { AuthProvider } from '@/context/auth-context';
 import { Header } from '@/components/header';
 
 export const metadata: Metadata = {
-  title: 'My App',
-  description: 'My App: productivity, AI and collaboration.',
+  title: 'Une Hub',
+  description: 'Une Hub: productivity, AI and collaboration.',
 };
 
 export default function RootLayout({
@@ -56,3 +57,5 @@ export default function RootLayout({
     </html>
   );
 }
+
+    

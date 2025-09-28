@@ -7,7 +7,6 @@ import {
     LineChart,
     Menu,
     MessageSquare,
-    Repeat,
     Settings,
     Users,
     LogOut,
@@ -28,7 +27,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 
 export function Header() {
-    const { logout } = useAuth();
+    const { logout, currentUser } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
 
@@ -56,59 +55,62 @@ export function Header() {
                 href="/"
                 className="flex items-center gap-2 font-bold text-lg"
             >
-                 <Activity className="h-6 w-6 text-primary" />
-                Une Hub
+                 Une Hub
             </Link>
             <div className="flex items-center gap-2">
                 <LanguageSwitcher />
                 <ThemeSwitcher />
-                <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon">
-                    <Menu className="h-6 w-6" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild>
-                    <Link href="#">
-                        <Folder className="mr-2 h-4 w-4" />
-                        Projetos
-                    </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                    <Link href="#">
-                        <Users className="mr-2 h-4 w-4" />
-                        Equipe
-                    </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                    <Link href="#">
-                        <LineChart className="mr-2 h-4 w-4" />
-                        Análises
-                    </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                    <Link href="#">
-                        <MessageSquare className="mr-2 h-4 w-4" />
-                        Comunidades
-                    </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                    <Link href="#">
-                        <Settings className="mr-2 h-4 w-4" />
-                        Configurações
-                    </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                     <DropdownMenuItem onClick={handleLogout}>
-                        <LogOut className="mr-2 h-4 w-4" />
-                        Sair
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-                </DropdownMenu>
+                {currentUser && (
+                    <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                        <Menu className="h-6 w-6" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem asChild>
+                        <Link href="#">
+                            <Folder className="mr-2 h-4 w-4" />
+                            Projetos
+                        </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                        <Link href="#">
+                            <Users className="mr-2 h-4 w-4" />
+                            Equipe
+                        </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                        <Link href="#">
+                            <LineChart className="mr-2 h-4 w-4" />
+                            Análises
+                        </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                        <Link href="#">
+                            <MessageSquare className="mr-2 h-4 w-4" />
+                            Comunidades
+                        </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                        <Link href="#">
+                            <Settings className="mr-2 h-4 w-4" />
+                            Configurações
+                        </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                         <DropdownMenuItem onClick={handleLogout}>
+                            <LogOut className="mr-2 h-4 w-4" />
+                            Sair
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
             </div>
         </header>
     )
 }
+
+    
