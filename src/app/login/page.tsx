@@ -34,10 +34,13 @@ export default function LoginPage() {
           description: 'Bem-vindo(a) de volta.',
         });
       } catch (loginError: any) {
-        if (loginError.code === 'auth/user-not-found' || loginError.code === 'auth/invalid-credential') {
+        // This error can mean user not found or wrong password.
+        // For the test user, we assume it means user not found and we should create it.
+        if (loginError.code === 'auth/invalid-credential') {
           try {
             await signup(email, password);
-            // Login will be handled automatically by onAuthStateChanged after signup
+            // Login will be handled automatically by onAuthStateChanged after signup,
+            // which then redirects to the home page.
             toast({
               title: 'Conta de demonstração criada!',
               description: 'Bem-vindo(a) ao Une Hub.',
@@ -51,7 +54,7 @@ export default function LoginPage() {
              });
           }
         } else {
-          console.error(loginError);
+          console.error("Demo login failed with an unexpected error:", loginError);
           toast({
             variant: 'destructive',
             title: 'Erro no Login de Demonstração',
@@ -80,11 +83,19 @@ export default function LoginPage() {
         });
       }
     } catch (error: any) {
-      console.error(error);
+      console.error("Regular auth error:", error);
+      
+      let description = 'Ocorreu um erro. Verifique suas credenciais e tente novamente.';
+      if (error.code === 'auth/invalid-credential') {
+        description = 'Email ou senha incorretos. Por favor, tente novamente.'
+      } else if (error.code === 'auth/email-already-in-use') {
+        description = 'Este email já está em uso. Por favor, faça login ou use um email diferente.'
+      }
+
       toast({
         variant: 'destructive',
         title: 'Erro de Autenticação',
-        description: error.message || 'Ocorreu um erro. Verifique suas credenciais e tente novamente.',
+        description: description,
       });
     } finally {
       setIsSubmitting(false);
