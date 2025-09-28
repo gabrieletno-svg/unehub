@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
@@ -45,17 +44,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setCurrentUser(user);
       setLoading(false);
     });
-
     return () => unsubscribe();
   }, []);
 
-   useEffect(() => {
-    if (!loading) {
-      if (!currentUser && pathname !== '/login') {
-        router.push('/login');
-      } else if (currentUser && pathname === '/login') {
-        router.push('/');
-      }
+  useEffect(() => {
+    if (loading) return; // Wait until auth state is confirmed
+
+    const isAuthPage = pathname === '/login';
+
+    if (!currentUser && !isAuthPage) {
+      // If not logged in and not on login page, redirect to login
+      router.push('/login');
+    } else if (currentUser && isAuthPage) {
+      // If logged in and on login page, redirect to home
+      router.push('/');
     }
   }, [currentUser, loading, pathname, router]);
 
@@ -66,23 +68,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signup: (email, password) => createUserWithEmailAndPassword(auth, email, password),
     logout: () => signOut(auth),
   };
-  
-   if (loading) {
+
+  // While loading, or if redirecting, show a spinner to prevent flicker
+  if (loading || (!currentUser && pathname !== '/login') || (currentUser && pathname === '/login')) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <Spinner size="large" />
       </div>
     );
   }
-
-  if (!currentUser && pathname !== '/login') {
-     return (
-      <div className="flex h-screen w-screen items-center justify-center">
-        <Spinner size="large" />
-      </div>
-    );
-  }
-
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
