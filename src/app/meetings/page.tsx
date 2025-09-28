@@ -23,7 +23,6 @@ import {
 } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Header } from '@/components/header';
 
 
 interface Message {
@@ -203,8 +202,6 @@ export default function MeetingsPage() {
 
   if (!isMeetingActive && !summary && !isGenerating) {
     return (
-        <>
-        <Header userRole="employee" setUserRole={() => {}} />
         <main className="flex-1 flex flex-col items-center justify-center text-center p-4">
             <div className="flex flex-col items-center justify-center text-center w-full max-w-md h-auto rounded-lg bg-card p-8 shadow-lg">
                 <Video className="h-20 w-20 mb-6 text-primary" />
@@ -215,14 +212,11 @@ export default function MeetingsPage() {
                 </Button>
             </div>
         </main>
-        </>
     )
   }
 
   if (summary || isGenerating) {
     return (
-        <>
-        <Header userRole="employee" setUserRole={() => {}} />
         <>
              <header className="flex items-center justify-between p-4 border-b">
                 <div className="flex items-center gap-4">
@@ -258,15 +252,12 @@ export default function MeetingsPage() {
                 </Card>
             </main>
         </>
-        </>
     )
   }
 
   return (
-    <>
-    <Header userRole="employee" setUserRole={() => {}} />
     <TooltipProvider>
-    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground p-2 sm:p-4 gap-4">
+    <div className="flex flex-col md:flex-row h-full bg-background text-foreground p-2 sm:p-4 gap-4">
         {/* Main content: Video Grid + Controls */}
         <div className="flex-1 flex flex-col gap-4">
             <main className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -408,6 +399,5 @@ export default function MeetingsPage() {
         </aside>
     </div>
     </TooltipProvider>
-    </>
   );
 }

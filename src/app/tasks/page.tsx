@@ -17,7 +17,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Header } from '@/components/header';
 
 
 type Task = {
@@ -235,8 +234,6 @@ export default function TasksPage() {
 
   return (
     <>
-    <Header userRole="employee" setUserRole={() => {}} />
-    <>
         <header className="flex items-center justify-between p-4 px-6 border-b">
             <div className="flex items-center gap-3">
                 <CheckCircle className="h-7 w-7 text-primary" />
@@ -331,7 +328,6 @@ export default function TasksPage() {
             </div>
             ))}
       </main>
-    </>
     </>
   );
 }

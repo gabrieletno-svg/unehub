@@ -9,7 +9,6 @@ import { BrainCircuit, Send, Loader2, User, Sparkles } from 'lucide-react';
 import { chat } from '@/ai/flows/chat-flow';
 import type { ChatMessage } from '@/ai/types';
 import { cn } from '@/lib/utils';
-import { Header } from '@/components/header';
 
 export default function UneaiPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -57,8 +56,6 @@ export default function UneaiPage() {
   ]
 
   return (
-    <>
-    <Header userRole="employee" setUserRole={() => {}} />
     <main className="flex-1 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border">
           <ScrollArea className="flex-1 p-6" ref={scrollAreaRef}>
@@ -157,6 +154,5 @@ export default function UneaiPage() {
           </div>
         </div>
     </main>
-    </>
   );
 }

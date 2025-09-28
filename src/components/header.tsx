@@ -39,13 +39,11 @@ export function Header({ userRole, setUserRole }: HeaderProps) {
     };
 
     return (
-        <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center p-4 border-b border-border bg-background/95 backdrop-blur-sm">
-            <div className="flex items-center gap-2">
-                <ThemeSwitcher />
-            </div>
+        <header className="fixed top-0 left-0 z-40 w-full flex justify-end items-center p-4 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
 
             <div className="flex items-center gap-2">
                 <LanguageSwitcher />
+                <ThemeSwitcher />
                 <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon">

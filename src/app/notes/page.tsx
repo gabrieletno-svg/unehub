@@ -11,7 +11,6 @@ import { useToast } from '@/hooks/use-toast';
 import { transcribeAndOrganizeNote } from '@/ai/flows/transcribe-and-organize-note-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
-import { Header } from '@/components/header';
 
 type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente';
 
@@ -140,8 +139,6 @@ export default function NotesPage() {
   };
 
   return (
-    <>
-    <Header userRole="employee" setUserRole={() => {}} />
     <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
         {/* Input Section */}
         <div className="md:col-span-1 flex flex-col gap-6">
@@ -232,6 +229,5 @@ export default function NotesPage() {
           </div>
         </div>
     </main>
-    </>
   );
 }

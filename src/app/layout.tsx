@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { BottomBar } from '@/components/bottom-bar';
 import { Header } from '@/components/header';
 import React from 'react';
+import { Sidebar } from '@/components/sidebar';
 
 export const metadata: Metadata = {
   title: 'My App',
@@ -36,12 +37,16 @@ export default function RootLayout({
           defaultTheme="dark"
           disableTransitionOnChange
         >
-          {/* The Header no longer receives props here */}
-          <Header />
-          <main className="flex flex-col min-h-screen bg-background text-foreground pt-16 pb-20 md:pb-0">
-            {children}
-          </main>
-          <BottomBar />
+          <div className="flex min-h-screen w-full">
+            <Sidebar />
+            <div className="flex flex-col w-full">
+              <Header />
+              <main className="flex flex-col flex-1 bg-background text-foreground pt-16 pb-20 md:pb-0 md:pl-20">
+                {children}
+              </main>
+              <BottomBar />
+            </div>
+          </div>
         </ThemeProvider>
         <Toaster />
       </body>
