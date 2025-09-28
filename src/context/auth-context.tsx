@@ -8,12 +8,15 @@ import {
   signInWithEmailAndPassword,
   signOut,
   User,
+  GoogleAuthProvider,
+  signInWithPopup,
 } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Spinner } from '@/components/ui/spinner';
 
 const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
 
 interface AuthContextType {
   currentUser: User | null;
@@ -21,6 +24,7 @@ interface AuthContextType {
   login: typeof signInWithEmailAndPassword;
   signup: typeof createUserWithEmailAndPassword;
   logout: typeof signOut;
+  loginWithGoogle: () => Promise<any>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -67,6 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login: (email, password) => signInWithEmailAndPassword(auth, email, password),
     signup: (email, password) => createUserWithEmailAndPassword(auth, email, password),
     logout: () => signOut(auth),
+    loginWithGoogle: () => signInWithPopup(auth, googleProvider),
   };
 
   // While loading, or if redirecting, show a spinner to prevent flicker
