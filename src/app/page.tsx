@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -200,7 +201,6 @@ export default function HomePage() {
   
   return (
     <>
-    <Header userRole={userRole} setUserRole={setUserRole} />
     <main className="p-4 md:p-6 lg:p-8 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
@@ -345,3 +345,5 @@ export default function HomePage() {
     </>
   );
 }
+
+    
