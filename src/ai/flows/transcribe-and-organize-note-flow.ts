@@ -33,9 +33,9 @@ const prompt = ai.definePrompt({
   name: 'transcribeAndOrganizeNotePrompt',
   input: {schema: TranscribeAndOrganizeNoteInputSchema},
   output: {schema: TranscribeAndOrganizeNoteOutputSchema},
-  prompt: `You are an expert note-taking assistant. Your task is to transcribe the provided audio and then organize the content into a clear, structured, and easy-to-read note.
+  prompt: `You are an expert note-taking assistant. Your primary task is to accurately transcribe the provided audio recording. The audio may contain multiple languages, and you must detect them automatically and transcribe them faithfully.
 
-Use formatting like titles, headings, bullet points, and bold text to make the note as organized as possible.
+Once transcribed, organize the content into a clear, structured, and easy-to-read note. Use formatting like titles, headings, bullet points, and bold text to enhance readability and structure.
 
 Audio to process:
 {{media url=audioDataUri}}
