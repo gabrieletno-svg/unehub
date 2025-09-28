@@ -33,6 +33,7 @@ export default function LoginPage() {
           title: 'Login de demonstração bem-sucedido!',
           description: 'Bem-vindo(a) de volta.',
         });
+        // Successful login will trigger redirect via AuthProvider
       } catch (loginError: any) {
         // This error can mean user not found or wrong password.
         // For the test user, we assume it means user not found and we should create it.
@@ -68,6 +69,7 @@ export default function LoginPage() {
     }
 
 
+    // Regular user login/signup
     try {
       if (isSigningUp) {
         await signup(email, password);
