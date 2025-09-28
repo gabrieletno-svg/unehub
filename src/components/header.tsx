@@ -21,15 +21,21 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import type { UserRole } from '@/lib/types';
+import { usePathname } from 'next/navigation';
 
 interface HeaderProps {
-    userRole: UserRole;
-    setUserRole: (role: UserRole) => void;
+    userRole?: UserRole;
+    setUserRole?: (role: UserRole) => void;
 }
 
 export function Header({ userRole, setUserRole }: HeaderProps) {
+    const pathname = usePathname();
+    const isHomePage = pathname === '/';
+
     const toggleRole = () => {
-        setUserRole(userRole === 'manager' ? 'employee' : 'manager');
+        if (setUserRole && userRole) {
+            setUserRole(userRole === 'manager' ? 'employee' : 'manager');
+        }
     };
 
     return (
@@ -73,10 +79,12 @@ export function Header({ userRole, setUserRole }: HeaderProps) {
                     </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={toggleRole}>
-                        <Repeat className="mr-2 h-4 w-4" />
-                        Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
-                    </DropdownMenuItem>
+                    {isHomePage && setUserRole && (
+                      <DropdownMenuItem onClick={toggleRole}>
+                          <Repeat className="mr-2 h-4 w-4" />
+                          Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem asChild>
                     <Link href="#">
                         <Settings className="mr-2 h-4 w-4" />

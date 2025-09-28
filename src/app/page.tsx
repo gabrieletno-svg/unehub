@@ -17,7 +17,6 @@ import {
   Target,
   Briefcase,
   Phone,
-  Circle,
   BarChart,
   ClipboardList,
   Building,
@@ -30,8 +29,8 @@ import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
-import { Header } from '@/components/header';
 import type { UserRole } from '@/lib/types';
+import { Header } from '@/components/header';
 
 const agendaItems = [
   {
