@@ -1,6 +1,7 @@
 'use client';
 
 import {
+    BotMessageSquare,
     Folder,
     LineChart,
     Menu,
@@ -39,8 +40,14 @@ export function Header({ userRole, setUserRole }: HeaderProps) {
     };
 
     return (
-        <header className="fixed top-0 left-0 z-40 w-full flex justify-end items-center p-4 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
-
+        <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center p-4 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
+            <Link
+                href="#"
+                className="group flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
+            >
+                <BotMessageSquare className="h-4 w-4 transition-all group-hover:scale-110" />
+                <span className="sr-only">One Hub Replicator</span>
+            </Link>
             <div className="flex items-center gap-2">
                 <LanguageSwitcher />
                 <ThemeSwitcher />
