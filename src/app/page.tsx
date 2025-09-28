@@ -31,6 +31,8 @@ import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
+import { Header } from '@/components/header';
+
 
 const agendaItems = [
   {
@@ -199,6 +201,8 @@ export default function HomePage() {
   };
   
   return (
+    <>
+    <Header userRole={userRole} setUserRole={setUserRole} />
     <main className="p-4 md:p-6 lg:p-8 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
@@ -340,5 +344,6 @@ export default function HomePage() {
           </div>
         </div>
     </main>
+    </>
   );
 }

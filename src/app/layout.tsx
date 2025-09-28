@@ -3,7 +3,6 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
 import { BottomBar } from '@/components/bottom-bar';
-import { Header } from '@/components/header';
 import React from 'react';
 import { Sidebar } from '@/components/sidebar';
 
@@ -39,9 +38,8 @@ export default function RootLayout({
         >
           <div className="flex min-h-screen w-full">
             <Sidebar />
-            <div className="flex flex-col w-full">
-              <Header />
-              <main className="flex flex-col flex-1 bg-background text-foreground pt-16 pb-20 md:pb-0 md:pl-20">
+            <div className="flex flex-col w-full md:pl-20">
+              <main className="flex flex-col flex-1 bg-background text-foreground pb-20 md:pb-0">
                 {children}
               </main>
               <BottomBar />

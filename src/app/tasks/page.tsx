@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Header } from '@/components/header';
 
 
 type Task = {
@@ -234,79 +235,7 @@ export default function TasksPage() {
 
   return (
     <>
-        <header className="flex items-center justify-between p-4 px-6 border-b">
-            <div className="flex items-center gap-3">
-                <CheckCircle className="h-7 w-7 text-primary" />
-                <div>
-                    <h1 className="text-xl font-bold">Painel de Tarefas</h1>
-                    <p className="text-sm text-muted-foreground">Organize seu fluxo de trabalho com gestão visual</p>
-                </div>
-            </div>
-            <div className="flex items-center gap-2">
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                    <Input placeholder="Buscar tarefas..." className="pl-10 w-64 bg-input" />
-                </div>
-                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                    <DialogTrigger asChild>
-                        <Button className="bg-green-600 hover:bg-green-700 text-white">
-                            <Plus className="mr-2 h-5 w-5" />
-                            Nova Tarefa
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[480px]" onPointerDownOutside={(e) => e.preventDefault()}>
-                        <DialogHeader>
-                            <DialogTitle>Criar Nova Tarefa</DialogTitle>
-                            <DialogDescription>
-                                Preencha os detalhes abaixo para adicionar uma nova tarefa ao painel.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <div className="grid gap-4 py-4">
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="title" className="text-right">Título</Label>
-                                <Input id="title" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} className="col-span-3" placeholder="Ex: Desenvolver página de login" />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="description" className="text-right">Descrição</Label>
-                                <Textarea id="description" value={newTaskDescription} onChange={(e) => setNewTaskDescription(e.target.value)} className="col-span-3" placeholder="Ex: Implementar a interface e a lógica de autenticação..." />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="tag" className="text-right">Tag</Label>
-                                 <Select onValueChange={setNewTaskTag} value={newTaskTag}>
-                                    <SelectTrigger className="col-span-3">
-                                        <SelectValue placeholder="Selecione uma tag" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Marketing">Marketing</SelectItem>
-                                        <SelectItem value="Desenvolvimento">Desenvolvimento</SelectItem>
-                                        <SelectItem value="Design">Design</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                             <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="assignee" className="text-right">Responsável</Label>
-                                <Select onValueChange={setNewTaskAssignee} value={newTaskAssignee}>
-                                    <SelectTrigger className="col-span-3">
-                                        <SelectValue placeholder="Selecione um responsável" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="marketing">Equipe de Marketing</SelectItem>
-                                        <SelectItem value="desenvolvedor">Desenvolvedor(a)</SelectItem>
-                                        <SelectItem value="designer">Designer</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
-                        <DialogFooter>
-                            <DialogClose asChild>
-                                <Button type="button" variant="secondary" onClick={resetAndCloseDialog}>Cancelar</Button>
-                            </DialogClose>
-                            <Button type="submit" onClick={handleAddNewTask} className="bg-green-600 hover:bg-green-700">Salvar Tarefa</Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
-            </div>
-        </header>
+        <Header />
         <main className="flex-1 p-6 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-auto">
             {columns.map((col) => (
             <div key={col.id} className="bg-card rounded-xl flex flex-col p-1">
@@ -328,6 +257,63 @@ export default function TasksPage() {
             </div>
             ))}
       </main>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+                <Button className="fixed bottom-24 right-6 bg-green-600 hover:bg-green-700 text-white rounded-full w-16 h-16 shadow-lg">
+                    <Plus className="h-8 w-8" />
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[480px]" onPointerDownOutside={(e) => e.preventDefault()}>
+                <DialogHeader>
+                    <DialogTitle>Criar Nova Tarefa</DialogTitle>
+                    <DialogDescription>
+                        Preencha os detalhes abaixo para adicionar uma nova tarefa ao painel.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="title" className="text-right">Título</Label>
+                        <Input id="title" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} className="col-span-3" placeholder="Ex: Desenvolver página de login" />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="description" className="text-right">Descrição</Label>
+                        <Textarea id="description" value={newTaskDescription} onChange={(e) => setNewTaskDescription(e.target.value)} className="col-span-3" placeholder="Ex: Implementar a interface e a lógica de autenticação..." />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="tag" className="text-right">Tag</Label>
+                            <Select onValueChange={setNewTaskTag} value={newTaskTag}>
+                            <SelectTrigger className="col-span-3">
+                                <SelectValue placeholder="Selecione uma tag" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Marketing">Marketing</SelectItem>
+                                <SelectItem value="Desenvolvimento">Desenvolvimento</SelectItem>
+                                <SelectItem value="Design">Design</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                        <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="assignee" className="text-right">Responsável</Label>
+                        <Select onValueChange={setNewTaskAssignee} value={newTaskAssignee}>
+                            <SelectTrigger className="col-span-3">
+                                <SelectValue placeholder="Selecione um responsável" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="marketing">Equipe de Marketing</SelectItem>
+                                <SelectItem value="desenvolvedor">Desenvolvedor(a)</SelectItem>
+                                <SelectItem value="designer">Designer</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="secondary" onClick={resetAndCloseDialog}>Cancelar</Button>
+                    </DialogClose>
+                    <Button type="submit" onClick={handleAddNewTask} className="bg-green-600 hover:bg-green-700">Salvar Tarefa</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </>
   );
 }
