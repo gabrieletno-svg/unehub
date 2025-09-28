@@ -1,10 +1,11 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { Home, Video, FileText, CheckCircle, BrainCircuit, BotMessageSquare } from 'lucide-react';
+import { Home, Video, FileText, CheckCircle, BrainCircuit } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { UneHubLogo } from './une-hub-logo';
 
 const navItems = [
   { href: '/', label: 'Inicial', icon: Home },
@@ -22,11 +23,11 @@ export function Sidebar() {
       <TooltipProvider>
         <div className="flex flex-col items-center gap-4 px-2 sm:py-5 bg-background border-r">
           <Link
-            href="#"
-            className="group flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
+            href="/"
+            className="flex items-center justify-center"
           >
-            <BotMessageSquare className="h-4 w-4 transition-all group-hover:scale-110" />
-            <span className="sr-only">One Hub Replicator</span>
+            <UneHubLogo className="h-8 w-8 text-primary transition-all group-hover:scale-110" />
+            <span className="sr-only">Une Hub</span>
           </Link>
 
           {navItems.map(({ href, label, icon: Icon }) => (
