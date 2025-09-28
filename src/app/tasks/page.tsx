@@ -1,101 +1,54 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle, Search, Plus, Calendar, User, MoreHorizontal } from 'lucide-react';
+import { Calendar, User, MoreHorizontal, Trash2, Loader2, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Header } from '@/components/header';
+import { useAuth } from '@/context/auth-context';
+import { db } from '@/lib/firebase';
+import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
-type Task = {
+export type Task = {
   id: string;
   title: string;
   description: string;
   tag: string;
-  dueDate: string | null;
+  dueDate: Timestamp | null;
   assignee: string;
+  column: ColumnId;
+  uid: string;
 };
 
-type ColumnId = 'todo' | 'in-progress' | 'done';
+export type ColumnId = 'todo' | 'in-progress' | 'done';
 
-type Column = {
+export type Column = {
   id: ColumnId;
   title: string;
   tasks: Task[];
 };
 
-const initialColumns: Column[] = [
-  {
-    id: 'todo',
-    title: 'A Fazer',
-    tasks: [
-      {
-        id: 'task-1',
-        title: 'Escrever copy para anúncios',
-        description: 'Criar textos persuasivos para anúncios do Facebook e Google',
-        tag: 'Marketing',
-        dueDate: null,
-        assignee: 'marketing',
-      },
-      {
-        id: 'task-2',
-        title: 'Definir personas da campanha',
-        description: 'Pesquisar e definir o público-alvo para os anúncios',
-        tag: 'Marketing',
-        dueDate: null,
-        assignee: 'marketing',
-      },
-    ],
-  },
-  {
-    id: 'in-progress',
-    title: 'Em Progresso',
-    tasks: [
-      {
-        id: 'task-3',
-        title: 'Configurar a base de dados',
-        description: 'Preparar esquemas e tabelas para o projeto',
-        tag: 'Desenvolvimento',
-        dueDate: null,
-        assignee: 'desenvolvedor',
-      },
-      {
-        id: 'task-4',
-        title: 'Desenvolver API de autenticação',
-        description: 'Implementar o endpoint de login e registro de usuários',
-        tag: 'Desenvolvimento',
-        dueDate: null,
-        assignee: 'desenvolvedor',
-      },
-    ],
-  },
-  {
-    id: 'done',
-    title: 'Concluído',
-    tasks: [
-      {
-        id: 'task-5',
-        title: 'Criar wireframes da homepage',
-        description: 'Definir a estrutura e layout da nova homepage',
-        tag: 'Design',
-        dueDate: null,
-        assignee: 'designer',
-      },
-    ],
-  },
+const initialColumns: Omit<Column, 'tasks'>[] = [
+  { id: 'todo', title: 'A Fazer' },
+  { id: 'in-progress', title: 'Em Progresso' },
+  { id: 'done', title: 'Concluído' },
 ];
 
 const tagColors: {[key: string]: string} = {
@@ -105,7 +58,7 @@ const tagColors: {[key: string]: string} = {
 }
 
 
-const TaskCard = ({ task, onMoveTask }: { task: Task, onMoveTask: (taskId: string, targetColumn: ColumnId) => void }) => {
+const TaskCard = ({ task, onMoveTask, onDeleteTask }: { task: Task, onMoveTask: (taskId: string, targetColumn: ColumnId) => void, onDeleteTask: (taskId: string) => void }) => {
   return (
     <Card className="mb-4 bg-card-foreground/5 p-4 rounded-lg border-border/60 hover:shadow-lg transition-shadow">
       <CardContent className="p-0">
@@ -127,6 +80,11 @@ const TaskCard = ({ task, onMoveTask }: { task: Task, onMoveTask: (taskId: strin
               <DropdownMenuItem onClick={() => onMoveTask(task.id, 'done')}>
                 Mover para Concluído
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+               <DropdownMenuItem onClick={() => onDeleteTask(task.id)} className="text-destructive focus:text-destructive">
+                <Trash2 className="mr-2 h-4 w-4" />
+                Excluir
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -135,7 +93,7 @@ const TaskCard = ({ task, onMoveTask }: { task: Task, onMoveTask: (taskId: strin
         <div className="flex justify-between items-center text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <Calendar className="w-3.5 h-3.5" />
-            <span>{task.dueDate || 'Sem prazo'}</span>
+            <span>{task.dueDate ? task.dueDate.toDate().toLocaleDateString('pt-BR') : 'Sem prazo'}</span>
           </div>
           <div className="flex items-center gap-2">
             <User className="w-3.5 h-3.5" />
@@ -149,81 +107,121 @@ const TaskCard = ({ task, onMoveTask }: { task: Task, onMoveTask: (taskId: strin
 
 
 export default function TasksPage() {
-  const [columns, setColumns] = useState<Column[]>(initialColumns);
+  const [columns, setColumns] = useState<Column[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDescription, setNewTaskDescription] = useState('');
   const [newTaskTag, setNewTaskTag] = useState('');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
 
-  const handleMoveTask = (taskId: string, targetColumnId: ColumnId) => {
-    let taskToMove: Task | undefined;
-    let sourceColumnId: ColumnId | undefined;
+  const { currentUser } = useAuth();
+  const { toast } = useToast();
 
-    for (const column of columns) {
-        const taskIndex = column.tasks.findIndex(t => t.id === taskId);
-        if (taskIndex > -1) {
-            taskToMove = column.tasks[taskIndex];
-            sourceColumnId = column.id;
-            break;
-        }
-    }
+  const fetchTasks = useCallback(async () => {
+    if (!currentUser) return;
+    setIsLoading(true);
+    try {
+        const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
+        const querySnapshot = await getDocs(q);
+        const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
 
-    if (!taskToMove || !sourceColumnId || sourceColumnId === targetColumnId) {
-        return;
-    }
-
-    setColumns(prevColumns => {
-        const newColumns = prevColumns.map(col => ({
+        const newColumns = initialColumns.map(col => ({
             ...col,
-            tasks: [...col.tasks]
+            tasks: userTasks.filter(task => task.column === col.id)
         }));
-
-        const sourceCol = newColumns.find(c => c.id === sourceColumnId);
-        if (sourceCol) {
-            sourceCol.tasks = sourceCol.tasks.filter(t => t.id !== taskId);
-        }
-
-        const targetCol = newColumns.find(c => c.id === targetColumnId);
-        if (targetCol && taskToMove) {
-            targetCol.tasks.push(taskToMove);
-        }
         
-        return newColumns;
-    });
+        setColumns(newColumns);
+    } catch (error) {
+        console.error("Error fetching tasks: ", error);
+        toast({
+            variant: "destructive",
+            title: "Erro ao buscar tarefas",
+            description: "Não foi possível carregar suas tarefas do banco de dados.",
+        });
+    } finally {
+        setIsLoading(false);
+    }
+  }, [currentUser, toast]);
+
+  useEffect(() => {
+    fetchTasks();
+  }, [fetchTasks]);
+
+  const handleMoveTask = async (taskId: string, targetColumnId: ColumnId) => {
+    const taskRef = doc(db, 'tasks', taskId);
+    try {
+        await updateDoc(taskRef, { column: targetColumnId });
+        fetchTasks(); // Re-fetch to update UI
+        toast({
+            title: "Tarefa movida!",
+            description: `A tarefa foi movida para "${columns.find(c => c.id === targetColumnId)?.title}".`
+        });
+    } catch (error) {
+        console.error("Error moving task: ", error);
+        toast({
+            variant: "destructive",
+            title: "Erro ao mover tarefa",
+        });
+    }
   };
 
-  const handleAddNewTask = () => {
-    if (!newTaskTitle || !newTaskTag || !newTaskAssignee) {
-      alert("Por favor, preencha o título, a tag e o responsável.");
+  const handleAddNewTask = async () => {
+    if (!currentUser || !newTaskTitle || !newTaskTag || !newTaskAssignee) {
+      toast({
+          variant: "destructive",
+          title: "Campos obrigatórios",
+          description: "Por favor, preencha o título, a tag e o responsável."
+      });
       return;
     }
 
-    const newTask: Task = {
-        id: `task-${Date.now()}`,
-        title: newTaskTitle,
-        description: newTaskDescription,
-        tag: newTaskTag,
-        assignee: newTaskAssignee,
-        dueDate: null,
-    };
-
-    setColumns(prevColumns => {
-        const newColumns = prevColumns.map(col => ({
-            ...col,
-            tasks: [...col.tasks]
-        }));
+    try {
+        await addDoc(collection(db, "tasks"), {
+            uid: currentUser.uid,
+            title: newTaskTitle,
+            description: newTaskDescription,
+            tag: newTaskTag,
+            assignee: newTaskAssignee,
+            dueDate: null,
+            column: 'todo',
+        });
         
-        const todoColumn = newColumns.find(c => c.id === 'todo');
-        if (todoColumn) {
-            todoColumn.tasks.unshift(newTask);
-        }
+        fetchTasks();
+        resetAndCloseDialog();
+        toast({
+            title: "Tarefa Adicionada!",
+            description: "Sua nova tarefa foi salva com sucesso.",
+        });
 
-        return newColumns;
-    });
-    
-    resetAndCloseDialog();
+    } catch (error) {
+        console.error("Error adding new task: ", error);
+        toast({
+            variant: "destructive",
+            title: "Erro ao adicionar tarefa",
+        });
+    }
   }
+
+  const handleDeleteTask = async (taskId: string) => {
+      if (!confirm("Tem certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.")) {
+          return;
+      }
+      try {
+          await deleteDoc(doc(db, "tasks", taskId));
+          fetchTasks();
+          toast({
+              title: "Tarefa Excluída",
+          });
+      } catch (error) {
+          console.error("Error deleting task: ", error);
+          toast({
+              variant: "destructive",
+              title: "Erro ao excluir tarefa",
+          });
+      }
+  };
 
   const resetAndCloseDialog = () => {
     setNewTaskTitle('');
@@ -237,29 +235,49 @@ export default function TasksPage() {
     <>
         <Header />
         <main className="flex-1 p-6 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-auto">
-            {columns.map((col) => (
-            <div key={col.id} className="bg-card rounded-xl flex flex-col p-1">
-                <div className="flex items-center justify-between p-4">
-                    <div className="flex items-center gap-2">
-                        <div className={`w-2.5 h-2.5 rounded-full ${
-                            col.id === 'todo' ? 'bg-gray-400' : 
-                            col.id === 'in-progress' ? 'bg-blue-500' : 'bg-green-500'
-                        }`}></div>
-                        <h2 className="font-semibold">{col.title}</h2>
+            {isLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="bg-card rounded-xl flex flex-col p-1">
+                        <div className="p-4 space-y-2">
+                            <Skeleton className="h-6 w-1/2" />
+                            <Skeleton className="h-4 w-1/4" />
+                        </div>
+                        <div className="flex-1 px-4 pb-4 space-y-4">
+                           <Skeleton className="h-24 w-full" />
+                           <Skeleton className="h-24 w-full" />
+                        </div>
                     </div>
-                    <Badge variant="secondary" className="text-muted-foreground">{col.tasks.length}</Badge>
-                </div>
-                <div className="flex-1 px-4 pb-4 overflow-y-auto">
-                    {col.tasks.map((task) => (
-                        <TaskCard key={task.id} task={task} onMoveTask={handleMoveTask} />
-                    ))}
-                </div>
-            </div>
-            ))}
+                ))
+            ) : (
+                columns.map((col) => (
+                    <div key={col.id} className="bg-card rounded-xl flex flex-col p-1">
+                        <div className="flex items-center justify-between p-4">
+                            <div className="flex items-center gap-2">
+                                <div className={`w-2.5 h-2.5 rounded-full ${
+                                    col.id === 'todo' ? 'bg-gray-400' : 
+                                    col.id === 'in-progress' ? 'bg-blue-500' : 'bg-green-500'
+                                }`}></div>
+                                <h2 className="font-semibold">{col.title}</h2>
+                            </div>
+                            <Badge variant="secondary" className="text-muted-foreground">{col.tasks.length}</Badge>
+                        </div>
+                        <div className="flex-1 px-4 pb-4 overflow-y-auto">
+                            {col.tasks.map((task) => (
+                                <TaskCard key={task.id} task={task} onMoveTask={handleMoveTask} onDeleteTask={handleDeleteTask}/>
+                            ))}
+                             {col.tasks.length === 0 && (
+                                <div className="text-center text-sm text-muted-foreground py-10">
+                                    Nenhuma tarefa aqui.
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                ))
+            )}
       </main>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-                <Button className="fixed bottom-24 right-6 bg-green-600 hover:bg-green-700 text-white rounded-full w-16 h-16 shadow-lg">
+                <Button className="fixed bottom-24 right-6 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full w-16 h-16 shadow-lg z-30">
                     <Plus className="h-8 w-8" />
                 </Button>
             </DialogTrigger>
@@ -302,6 +320,7 @@ export default function TasksPage() {
                                 <SelectItem value="marketing">Equipe de Marketing</SelectItem>
                                 <SelectItem value="desenvolvedor">Desenvolvedor(a)</SelectItem>
                                 <SelectItem value="designer">Designer</SelectItem>
+                                <SelectItem value="eu">Eu</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -310,7 +329,7 @@ export default function TasksPage() {
                     <DialogClose asChild>
                         <Button type="button" variant="secondary" onClick={resetAndCloseDialog}>Cancelar</Button>
                     </DialogClose>
-                    <Button type="submit" onClick={handleAddNewTask} className="bg-green-600 hover:bg-green-700">Salvar Tarefa</Button>
+                    <Button type="submit" onClick={handleAddNewTask}>Salvar Tarefa</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
