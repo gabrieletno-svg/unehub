@@ -28,35 +28,40 @@ export default function LoginPage() {
     // Hardcoded test user for demonstration
     if (!isSigningUp && email === 'test@test.com' && password === 'password') {
       try {
-        // Try to sign up the test user if they don't exist.
-        // This will fail silently if the user already exists.
-        try {
-          await signup(email, password);
-        } catch (signupError) {
-          // Ignore if user already exists, but log other signup errors
-           if ((signupError as any)?.code !== 'auth/email-already-in-use') {
-             console.error("Test user signup check failed:", signupError);
-           }
-        }
-        
-        // Log the test user in
         await login(email, password);
         toast({
           title: 'Login de demonstração bem-sucedido!',
           description: 'Bem-vindo(a) de volta.',
         });
-        setIsSubmitting(false);
-        return;
-      } catch (error: any) {
-         console.error(error);
+      } catch (loginError: any) {
+        if (loginError.code === 'auth/user-not-found' || loginError.code === 'auth/invalid-credential') {
+          try {
+            await signup(email, password);
+            // Login will be handled automatically by onAuthStateChanged after signup
+            toast({
+              title: 'Conta de demonstração criada!',
+              description: 'Bem-vindo(a) ao Une Hub.',
+            });
+          } catch (signupError: any) {
+             console.error("Test user signup failed:", signupError);
+             toast({
+                variant: 'destructive',
+                title: 'Erro no Login de Demonstração',
+                description: 'Não foi possível criar o usuário de teste.',
+             });
+          }
+        } else {
+          console.error(loginError);
           toast({
             variant: 'destructive',
             title: 'Erro no Login de Demonstração',
             description: 'Não foi possível fazer login com o usuário de teste.',
           });
-         setIsSubmitting(false);
-         return;
+        }
+      } finally {
+        setIsSubmitting(false);
       }
+      return;
     }
 
 
