@@ -25,6 +25,41 @@ export default function LoginPage() {
     e.preventDefault();
     setIsSubmitting(true);
 
+    // Hardcoded test user for demonstration
+    if (!isSigningUp && email === 'test@test.com' && password === 'password') {
+      try {
+        // Try to sign up the test user if they don't exist.
+        // This will fail silently if the user already exists.
+        try {
+          await signup(email, password);
+        } catch (signupError) {
+          // Ignore if user already exists, but log other signup errors
+           if ((signupError as any)?.code !== 'auth/email-already-in-use') {
+             console.error("Test user signup check failed:", signupError);
+           }
+        }
+        
+        // Log the test user in
+        await login(email, password);
+        toast({
+          title: 'Login de demonstração bem-sucedido!',
+          description: 'Bem-vindo(a) de volta.',
+        });
+        setIsSubmitting(false);
+        return;
+      } catch (error: any) {
+         console.error(error);
+          toast({
+            variant: 'destructive',
+            title: 'Erro no Login de Demonstração',
+            description: 'Não foi possível fazer login com o usuário de teste.',
+          });
+         setIsSubmitting(false);
+         return;
+      }
+    }
+
+
     try {
       if (isSigningUp) {
         await signup(email, password);
