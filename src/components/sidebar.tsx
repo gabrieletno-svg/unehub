@@ -1,3 +1,4 @@
+
 'use client';
 
 import { cn } from '@/lib/utils';
@@ -26,7 +27,7 @@ export function Sidebar() {
             href="/"
             className="flex items-center justify-center"
           >
-            <UneHubLogo className="h-8 w-8 text-primary transition-all group-hover:scale-110" />
+            <UneHubLogo className="text-primary transition-all group-hover:scale-110" />
             <span className="sr-only">Une Hub</span>
           </Link>
 

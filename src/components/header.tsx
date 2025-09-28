@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -45,7 +46,7 @@ export function Header({ userRole, setUserRole }: HeaderProps) {
                 href="/"
                 className="flex items-center gap-2"
             >
-                <UneHubLogo className="h-7 w-7 text-primary" />
+                <UneHubLogo className="text-primary" />
                 <span className="sr-only">Une Hub</span>
             </Link>
             <div className="flex items-center gap-2">
