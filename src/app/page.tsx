@@ -31,7 +31,6 @@ import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
-import { Header } from '@/components/header';
 
 
 const agendaItems = [
@@ -174,8 +173,9 @@ const EmployeeDashboard = () => (
 
 export default function HomePage() {
   const [priorities, setPriorities] = useState(initialPriorities);
-  const [userRole, setUserRole] = useState<UserRole>('employee');
   const [currentDate, setCurrentDate] = useState('');
+  const [userRole, setUserRole] = useState<UserRole>('employee');
+
 
   const completedTasks = priorities.filter(p => p.completed).length;
   const totalTasks = priorities.length;
@@ -201,12 +201,11 @@ export default function HomePage() {
   };
   
   return (
-    <>
-    <Header userRole={userRole} setUserRole={setUserRole} />
+    
     <main className="p-4 md:p-6 lg:p-8 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
-              <h1 className="text-4xl font-bold leading-tight">Bem-vindo de volta, <br/> João!</h1>
+              <h1 className="text-4xl font-bold leading-tight">Bem-vindo de volta!</h1>
               <p className="text-muted-foreground mt-2">{currentDate} • Vamos ser produtivos hoje</p>
             </div>
              <div className="text-right">
@@ -344,6 +343,5 @@ export default function HomePage() {
           </div>
         </div>
     </main>
-    </>
   );
 }

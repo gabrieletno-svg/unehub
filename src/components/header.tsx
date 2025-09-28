@@ -2,6 +2,7 @@
 'use client';
 
 import {
+    Activity,
     Folder,
     LineChart,
     Menu,
@@ -9,6 +10,7 @@ import {
     Repeat,
     Settings,
     Users,
+    LogOut,
   } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import {
@@ -21,23 +23,32 @@ import {
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher } from '@/components/language-switcher';
-import type { UserRole } from '@/lib/types';
-import { usePathname } from 'next/navigation';
+import { useAuth } from '@/context/auth-context';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
-interface HeaderProps {
-    userRole?: UserRole;
-    setUserRole?: (role: UserRole) => void;
-}
+export function Header() {
+    const { logout } = useAuth();
+    const { toast } = useToast();
+    const router = useRouter();
 
-export function Header({ userRole, setUserRole }: HeaderProps) {
-    const pathname = usePathname();
-    const isHomePage = pathname === '/';
-
-    const toggleRole = () => {
-        if (setUserRole && userRole) {
-            setUserRole(userRole === 'manager' ? 'employee' : 'manager');
+    const handleLogout = async () => {
+        try {
+            await logout();
+            router.push('/login');
+            toast({
+                title: 'Logout bem-sucedido',
+                description: 'Você foi desconectado com segurança.',
+            });
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Erro ao Fazer Logout',
+                description: error.message || 'Não foi possível fazer logout. Tente novamente.',
+            });
         }
     };
+
 
     return (
         <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center p-4 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
@@ -45,6 +56,7 @@ export function Header({ userRole, setUserRole }: HeaderProps) {
                 href="/"
                 className="flex items-center gap-2 font-bold text-lg"
             >
+                 <Activity className="h-6 w-6 text-primary" />
                 Une Hub
             </Link>
             <div className="flex items-center gap-2">
@@ -83,17 +95,16 @@ export function Header({ userRole, setUserRole }: HeaderProps) {
                     </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    {isHomePage && setUserRole && (
-                      <DropdownMenuItem onClick={toggleRole}>
-                          <Repeat className="mr-2 h-4 w-4" />
-                          Mudar para {userRole === 'employee' ? 'Gestor' : 'Colaborador'}
-                      </DropdownMenuItem>
-                    )}
                     <DropdownMenuItem asChild>
                     <Link href="#">
                         <Settings className="mr-2 h-4 w-4" />
                         Configurações
                     </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                     <DropdownMenuItem onClick={handleLogout}>
+                        <LogOut className="mr-2 h-4 w-4" />
+                        Sair
                     </DropdownMenuItem>
                 </DropdownMenuContent>
                 </DropdownMenu>

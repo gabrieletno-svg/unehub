@@ -5,6 +5,8 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { BottomBar } from '@/components/bottom-bar';
 import React from 'react';
 import { Sidebar } from '@/components/sidebar';
+import { AuthProvider } from '@/context/auth-context';
+import { Header } from '@/components/header';
 
 export const metadata: Metadata = {
   title: 'My App',
@@ -36,15 +38,18 @@ export default function RootLayout({
           defaultTheme="dark"
           disableTransitionOnChange
         >
-          <div className="flex min-h-screen w-full">
-            <Sidebar />
-            <div className="flex flex-col w-full md:pl-20">
-              <main className="flex flex-col flex-1 bg-background text-foreground pb-20 md:pb-0">
-                {children}
-              </main>
-              <BottomBar />
+          <AuthProvider>
+            <div className="flex min-h-screen w-full">
+                <Sidebar />
+                <div className="flex flex-col w-full md:pl-20">
+                  <Header />
+                  <main className="flex flex-col flex-1 bg-background text-foreground pb-20 md:pb-0 pt-16">
+                    {children}
+                  </main>
+                  <BottomBar />
+                </div>
             </div>
-          </div>
+          </AuthProvider>
         </ThemeProvider>
         <Toaster />
       </body>
