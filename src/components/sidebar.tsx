@@ -2,11 +2,10 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { Home, Video, FileText, CheckCircle, BrainCircuit } from 'lucide-react';
+import { Home, Video, FileText, CheckCircle, BrainCircuit, Activity } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
-import { UneHubLogo } from './une-hub-logo';
 
 const navItems = [
   { href: '/', label: 'Inicial', icon: Home },
@@ -25,9 +24,9 @@ export function Sidebar() {
         <div className="flex flex-col items-center gap-4 px-2 sm:py-5 bg-background border-r">
           <Link
             href="/"
-            className="flex items-center justify-center mb-4"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground mb-4"
           >
-            <UneHubLogo className="text-primary" />
+            <Activity className="h-5 w-5" />
             <span className="sr-only">Une Hub</span>
           </Link>
 
