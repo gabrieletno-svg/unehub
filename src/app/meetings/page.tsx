@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Header } from '@/components/header';
 
 
 interface Message {
@@ -204,8 +203,6 @@ export default function MeetingsPage() {
 
   if (!isMeetingActive && !summary && !isGenerating) {
     return (
-        <>
-        <Header />
         <main className="flex-1 flex flex-col items-center justify-center text-center p-4">
             <div className="flex flex-col items-center justify-center text-center w-full max-w-md h-auto rounded-lg bg-card p-8 shadow-lg">
                 <Video className="h-20 w-20 mb-6 text-primary" />
@@ -216,49 +213,43 @@ export default function MeetingsPage() {
                 </Button>
             </div>
         </main>
-        </>
     )
   }
 
   if (summary || isGenerating) {
     return (
-        <>
-            <Header />
-            <main className="flex-1 flex items-center justify-center p-4 mt-16">
-                <Card className="w-full max-w-3xl">
-                    <CardHeader>
-                        <div className="flex items-center gap-3">
-                           <BrainCircuit className="w-8 h-8 text-primary"/>
-                            <h2 className="text-2xl font-bold">Resumo da Reunião Gerado por IA</h2>
+        <main className="flex-1 flex flex-col items-center justify-center p-4">
+            <Card className="w-full max-w-3xl">
+                <CardHeader>
+                    <div className="flex items-center gap-3">
+                       <BrainCircuit className="w-8 h-8 text-primary"/>
+                        <h2 className="text-2xl font-bold">Resumo da Reunião Gerado por IA</h2>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    {isGenerating ? (
+                        <div className="space-y-4">
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-3/4" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-1/2" />
                         </div>
-                    </CardHeader>
-                    <CardContent>
-                        {isGenerating ? (
-                            <div className="space-y-4">
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-3/4" />
-                                <Skeleton className="h-4 w-full" />
-                                <Skeleton className="h-4 w-1/2" />
-                            </div>
-                        ) : (
-                            <div className="prose prose-sm dark:prose-invert max-w-none">
-                                <p>{summary}</p>
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
-            </main>
-             <div className='flex justify-center p-4'>
+                    ) : (
+                        <div className="prose prose-sm dark:prose-invert max-w-none">
+                            <p>{summary}</p>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+             <div className='flex justify-center p-4 mt-4'>
                 <Button variant="outline" onClick={() => { setSummary(''); setIsGenerating(false); }}>Nova Reunião</Button>
             </div>
-        </>
+        </main>
     )
   }
 
   return (
-    <>
-    <Header />
     <TooltipProvider>
     <div className="flex flex-col md:flex-row h-full bg-background text-foreground p-2 sm:p-4 gap-4">
         {/* Main content: Video Grid + Controls */}
@@ -402,6 +393,7 @@ export default function MeetingsPage() {
         </aside>
     </div>
     </TooltipProvider>
-    </>
   );
 }
+
+    
