@@ -1,3 +1,4 @@
+
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
@@ -30,8 +31,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  serverRuntimeConfig: {
-    // Will only be available on the server side
+  publicRuntimeConfig: {
     firebaseConfig: {
       projectId: 'studio-4756361283-9cf8c',
       appId: '1:796467256305:web:e187c13525a68b12b7c250',
@@ -40,11 +40,14 @@ const nextConfig: NextConfig = {
       measurementId: '',
       messagingSenderId: '796467256305',
     },
+  },
+  serverRuntimeConfig: {
+    // Will only be available on the server side
     livekitApiKey: 'APItfc5J58Adyhg',
     livekitApiSecret: 'OOTK1s4pFu40L3WjbAdKIAuiXqDNa1rI3Zr80ESVsmC',
+    GEMINI_API_KEY: 'AIzaSyDWL079V-9JmDT0Z_T-31bX-Ww01lL47pI',
   },
   env: {
-    GEMINI_API_KEY: 'AIzaSyDWL079V-9JmDT0Z_T-31bX-Ww01lL47pI',
     NEXT_PUBLIC_LIVEKIT_URL: 'wss://unehub-o3guuxrr.livekit.cloud',
   },
 };

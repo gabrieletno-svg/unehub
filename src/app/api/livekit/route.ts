@@ -12,9 +12,9 @@ export async function POST(req: NextRequest) {
   }
   
   const { serverRuntimeConfig } = getConfig();
-  const apiKey = serverRuntimeConfig.livekitApiKey as string;
-  const apiSecret = serverRuntimeConfig.livekitApiSecret as string;
-  const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL as string;
+  const apiKey = serverRuntimeConfig.livekitApiKey;
+  const apiSecret = serverRuntimeConfig.livekitApiSecret;
+  const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
 
 
   if (!apiKey || !apiSecret || !wsUrl) {
