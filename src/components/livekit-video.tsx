@@ -1,17 +1,16 @@
-
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { 
-    LiveKitRoom, 
-    useChat, 
-    useRoomContext, 
-    useTracks,
-    GridLayout,
-    ParticipantTile,
-    RoomAudioRenderer,
-    ControlBar,
-    Chat
+import {
+  LiveKitRoom,
+  useChat,
+  useRoomContext,
+  useTracks,
+  GridLayout,
+  ParticipantTile,
+  RoomAudioRenderer,
+  ControlBar,
+  Chat,
 } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, PanelRightOpen, PanelRightClose } from 'lucide-react';
@@ -24,111 +23,94 @@ import { Track } from 'livekit-client';
 import { Button } from './ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 
-
 interface LiveKitVideoProps {
   roomName: string;
   userName: string;
   onLeave?: () => void;
 }
 
-// Dummy recorder to avoid breaking the logic while we refactor.
+// Dummy recorder para simular a gravação de áudio sem quebrar a lógica.
+// A gravação real de áudio do lado do cliente a partir de múltiplos participantes é complexa.
 const createDummyRecorder = () => ({
-  start: () => {},
-  stop: () => {},
+  start: () => console.log('Dummy recorder started.'),
+  stop: () => console.log('Dummy recorder stopped.'),
   addEventListener: (event: string, listener: () => void) => {
+    // Para o fluxo de sumarização, precisamos que o evento 'stop' seja disparado.
+    // Vamos chamá-lo imediatamente quando 'stop' for chamado.
     if (event === 'stop') {
-        // Immediately call the stop listener to proceed with summarization flow
-        // This will likely fail without real audio, but prevents the app from crashing.
-        setTimeout(listener, 0);
+      setTimeout(listener, 0);
     }
   },
   removeEventListener: () => {},
   ondataavailable: null,
 });
 
-
 const CustomVideoConference = () => {
-    const [isChatOpen, setIsChatOpen] = useState(true);
-    const isMobile = useIsMobile();
-    const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
+  const [isChatOpen, setIsChatOpen] = useState(true);
+  const isMobile = useIsMobile();
+  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
 
-     useEffect(() => {
-        if (isMobile) {
-            setIsChatOpen(false);
-        }
-    }, [isMobile]);
+  useEffect(() => {
+    if (isMobile) {
+      setIsChatOpen(false);
+    }
+  }, [isMobile]);
 
-    return (
-        <div className="flex h-full w-full bg-card text-foreground">
-            <div className="flex-1 flex flex-col p-4 gap-4">
-                <GridLayout tracks={tracks}>
-                    <ParticipantTile />
-                </GridLayout>
-                 <ControlBar
-                    controls={{
-                        microphone: true,
-                        camera: true,
-                        screenShare: true,
-                        chat: false, // We use a custom chat toggle
-                        leave: true,
-                    }}
-                    variation='minimal'
-                    className="!bg-transparent !justify-center"
-                 />
-            </div>
-            {isChatOpen && (
-                <div className="w-full md:w-80 lg:w-96 flex flex-col bg-accent/30 border-l border-border h-full">
-                     <Chat />
-                </div>
-            )}
-             <Button 
-                onClick={() => setIsChatOpen(!isChatOpen)}
-                variant="ghost"
-                size="icon"
-                className="absolute top-4 right-4 z-10 text-foreground"
-            >
-                {isChatOpen ? <PanelRightClose /> : <PanelRightOpen />}
-            </Button>
+  return (
+    <div className="flex h-full w-full bg-card text-foreground">
+      <div className="flex-1 flex flex-col p-4 gap-4">
+        <GridLayout tracks={tracks} style={{ height: 'calc(100% - 80px)' }}>
+          <ParticipantTile />
+        </GridLayout>
+        <ControlBar
+          controls={{
+            microphone: true,
+            camera: true,
+            screenShare: true,
+            chat: false, // Usamos nosso próprio botão de chat
+            leave: true,
+          }}
+          variation="minimal"
+          className="!bg-transparent !justify-center"
+        />
+      </div>
+      {isChatOpen && (
+        <div className="w-full md:w-80 lg:w-96 flex flex-col bg-accent/30 border-l border-border h-full">
+          <Chat />
         </div>
-    );
+      )}
+      <Button
+        onClick={() => setIsChatOpen(!isChatOpen)}
+        variant="ghost"
+        size="icon"
+        className="absolute top-4 right-4 z-10 text-foreground"
+      >
+        {isChatOpen ? <PanelRightClose /> : <PanelRightOpen />}
+      </Button>
+    </div>
+  );
 };
 
-const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => void }) => {
+const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => void }) => {
   const { toast } = useToast();
-  const [isRecording, setIsRecording] = useState(false);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const mediaRecorderRef = useRef<any | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const { currentUser } = useAuth();
   const { chatMessages } = useChat();
   const room = useRoomContext();
+  const isRecordingRef = useRef(false);
 
-  const startRecording = useCallback(async () => {
-    if (isRecording) return;
-    try {
-        mediaRecorderRef.current = createDummyRecorder();
-        audioChunksRef.current = [];
+  const stopRecordingAndSummarize = useCallback(async () => {
+    if (!mediaRecorderRef.current || !isRecordingRef.current) return;
 
-        mediaRecorderRef.current.addEventListener('dataavailable', (event: any) => {
-             if (event.data.size > 0) audioChunksRef.current.push(event.data);
-        });
+    const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
 
-        mediaRecorderRef.current.start();
-        setIsRecording(true);
-        toast({ title: 'Gravação da IA iniciada', description: 'A IA está ouvindo para gerar o resumo.' });
-    } catch (error) {
-      console.error('Error starting recording:', error);
-      toast({ variant: 'destructive', title: 'Erro na Gravação', description: 'Não foi possível iniciar a gravação de áudio.' });
-    }
-  }, [isRecording, toast]);
-
-  const stopRecordingAndSummarize = useCallback(async (chatTranscript: string) => {
-    if (!mediaRecorderRef.current || !isRecording) return;
-    
     const stopListener = async () => {
       setIsSummarizing(true);
       toast({ title: 'Processando Resumo da IA...', description: 'Aguarde um momento.' });
-      
+
+      // O áudio dummy não tem dados reais, então passamos uma string vazia.
       const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/ogg' });
       const base64Audio = 'data:audio/ogg;base64,';
 
@@ -155,40 +137,53 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => 
         toast({
           variant: 'destructive',
           title: 'Erro no Resumo',
-          description: 'Não foi possível gerar o resumo com a IA.',
+          description: 'A IA não conseguiu gerar o resumo. A transcrição do chat foi usada como contexto.',
         });
       } finally {
         setIsSummarizing(false);
         audioChunksRef.current = [];
+        mediaRecorderRef.current.removeEventListener('stop', stopListener);
       }
     };
-    
+
     mediaRecorderRef.current.addEventListener('stop', stopListener);
     mediaRecorderRef.current.stop();
-    setIsRecording(false);
-  }, [isRecording, roomName, currentUser, toast]);
+    isRecordingRef.current = false;
+  }, [roomName, currentUser, toast, chatMessages]);
 
-  const handleDisconnected = useCallback(() => {
-    if (isRecording) {
-      const chatTranscript = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
-      stopRecordingAndSummarize(chatTranscript);
-    }
-    onLeave?.();
-  }, [isRecording, chatMessages, stopRecordingAndSummarize, onLeave]);
 
   useEffect(() => {
-    startRecording();
-    // This was the source of the error. The `ControlBar`'s leave button handles the disconnect.
-    // room.on('disconnected', handleDisconnected);
+    if (!isRecordingRef.current) {
+        mediaRecorderRef.current = createDummyRecorder();
+        audioChunksRef.current = [];
+
+        mediaRecorderRef.current.addEventListener('dataavailable', (event: any) => {
+             if (event.data.size > 0) audioChunksRef.current.push(event.data);
+        });
+
+        mediaRecorderRef.current.start();
+        isRecordingRef.current = true;
+        toast({ title: 'Gravação da IA iniciada', description: 'A IA está ouvindo para gerar o resumo.' });
+    }
+
+    const handleLeave = () => {
+      if (isRecordingRef.current) {
+        stopRecordingAndSummarize();
+      }
+      onLeave?.();
+    };
+
+    room.on('disconnected', handleLeave);
 
     return () => {
-        // room.off('disconnected', handleDisconnected);
-        // Ensure recording is stopped if component unmounts unexpectedly
-        if(isRecording && room.state !== 'disconnected') {
-            handleDisconnected();
-        }
-    }
-  }, [room, startRecording, handleDisconnected, isRecording]);
+      room.off('disconnected', handleLeave);
+      // Garante que a sumarização aconteça se o componente for desmontado
+      if (room.state !== 'disconnected' && isRecordingRef.current) {
+        stopRecordingAndSummarize();
+      }
+    };
+  }, [room, onLeave, stopRecordingAndSummarize]);
+
 
   return (
     <>
@@ -196,16 +191,15 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => 
       <RoomAudioRenderer />
       {isSummarizing && (
         <div className="absolute top-0 left-0 w-full h-full bg-black/50 flex items-center justify-center z-50">
-           <div className="flex flex-col items-center gap-4 text-white">
-             <Loader2 className="w-10 h-10 animate-spin" />
-             <p className="text-lg font-semibold">A IA está gerando o resumo da reunião...</p>
-           </div>
+          <div className="flex flex-col items-center gap-4 text-white">
+            <Loader2 className="w-10 h-10 animate-spin" />
+            <p className="text-lg font-semibold">A IA está gerando o resumo da reunião...</p>
+          </div>
         </div>
       )}
     </>
   );
 };
-
 
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
@@ -221,8 +215,11 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ room: roomName, username: userName }),
         });
+        if (!response.ok) {
+           const data = await response.json();
+           throw new Error(data.error || 'Falha ao buscar o token de acesso.');
+        }
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Falha ao buscar o token de acesso.');
         setToken(data.token);
       } catch (error: any) {
         console.error('Error fetching LiveKit token:', error);
@@ -256,9 +253,8 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       data-lk-theme="default"
       style={{ height: '100%' }}
       connectOptions={{ autoSubscribe: true }}
-      onDisconnected={onLeave}
     >
-       <RoomManager roomName={roomName} onLeave={onLeave} />
+      <RoomManager roomName={roomName} onLeave={onLeave} />
     </LiveKitRoom>
   );
 }
