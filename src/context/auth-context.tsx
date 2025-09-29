@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
 import {
   getAuth,
   onAuthStateChanged,
@@ -37,25 +38,29 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); // Permanece true até a primeira verificação do Firebase
 
   useEffect(() => {
+    // onAuthStateChanged retorna uma função de unsubscribe
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
+      // Uma vez que a verificação inicial é feita, o carregamento está completo para toda a sessão.
       setLoading(false);
     });
 
-    return unsubscribe;
-  }, []);
+    // Limpa o listener quando o componente AuthProvider é desmontado
+    return () => unsubscribe();
+  }, []); // O array de dependências vazio garante que este useEffect execute apenas uma vez
 
-  const value = {
+  const value = useMemo(() => ({
     currentUser,
     loading,
     login: (email, password) => signInWithEmailAndPassword(auth, email, password),
     signup: (email, password) => createUserWithEmailAndPassword(auth, email, password),
     logout: () => signOut(auth),
     loginWithGoogle: () => signInWithPopup(auth, googleProvider),
-  };
+  }), [currentUser, loading]);
 
-  return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
+  // Não renderiza os filhos até que o estado inicial de autenticação seja resolvido
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

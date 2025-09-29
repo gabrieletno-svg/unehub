@@ -22,18 +22,23 @@ const AppContent = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
 
   useEffect(() => {
+    // Não executa a lógica de redirecionamento enquanto o estado inicial não for resolvido.
     if (loading) return;
 
     const isAuthPage = pathname === '/login' || pathname === '/signup';
 
+    // Se não há usuário logado e a página não é de autenticação, redireciona para o login.
     if (!currentUser && !isAuthPage) {
       router.push('/login');
     }
+    // Se há um usuário logado e ele tenta acessar uma página de autenticação, redireciona para o início.
     if (currentUser && isAuthPage) {
       router.push('/');
     }
   }, [currentUser, loading, pathname, router]);
 
+  // Exibe o loader em tela cheia APENAS na primeira carga do app,
+  // enquanto o estado de autenticação do Firebase está sendo verificado.
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -44,6 +49,13 @@ const AppContent = ({ children }: { children: React.ReactNode }) => {
   
   const isAuthPage = pathname === '/login' || pathname === '/signup';
 
+  // Se o usuário não está logado, só renderiza as páginas de autenticação.
+  // Isso evita um flash de conteúdo protegido antes do redirecionamento.
+  if (!currentUser && !isAuthPage) {
+      return null; // ou um loader menor se preferir
+  }
+  
+  // Renderiza apenas o filho (página de login/signup) se for uma página de autenticação.
   if (isAuthPage) {
       return <>{children}</>;
   }
