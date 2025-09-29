@@ -30,11 +30,18 @@ import {
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
+import { useAuth } from '@/context/auth-context';
+import { db } from '@/lib/firebase';
+import { collection, query, where, getDocs, doc, updateDoc, onSnapshot } from 'firebase/firestore';
+import type { Task } from '@/app/tasks/page';
+import { Skeleton } from '@/components/ui/skeleton';
 
+// NOTE: Agenda, Projects, and Notifications are still using mock data.
+// A real implementation would require creating, fetching, and managing this data in Firestore.
 
 const agendaItems = [
   {
@@ -59,39 +66,11 @@ const agendaItems = [
   },
 ];
 
-const initialPriorities = [
-  {
-    id: 1,
-    icon: Target,
-    text: 'Finalizar apresentação do projeto',
-    completed: false,
-  },
-  {
-    id: 2,
-    icon: Briefcase,
-    text: 'Revisar propostas da equipe de design',
-    completed: true,
-  },
-  { id: 3, icon: Phone, text: 'Ligue com cliente às 15h', completed: false },
-  {
-    id: 4,
-    icon: LineChart,
-    text: 'Analisar métricas de desempenho',
-    completed: false,
-  },
-];
-
 const teamProjects = [
     { name: 'Dashboard de Vendas', progress: 75, status: 'Em Andamento' },
     { name: 'App Mobile OneHub', progress: 40, status: 'Iniciado' },
     { name: 'Website Institucional', progress: 95, status: 'Finalizando' },
     { name: 'Migração de Servidor', progress: 20, status: 'Atrasado' },
-];
-  
-const myTasks = [
-    { id: 'task-1', text: 'Desenvolver o componente de login', project: 'App Mobile OneHub' },
-    { id: 'task-2', text: 'Corrigir bug na página de preços', project: 'Website Institucional' },
-    { id: 'task-3', text: 'Preparar slides para a reunião de vendas', project: 'Dashboard de Vendas' },
 ];
 
 const notifications = [
@@ -180,38 +159,130 @@ const ManagerDashboard = () => (
     </Card>
 );
 
-const EmployeeDashboard = () => (
+const EmployeeDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => (
     <Card className="bg-card border-card">
         <CardHeader>
             <CardTitle>Minhas Tarefas</CardTitle>
             <CardDescription>Suas tarefas atribuídas nos projetos.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-            {myTasks.map((task) => (
-                <div key={task.id} className="flex items-center space-x-4 p-3 rounded-md bg-accent/50 hover:bg-accent">
-                    <ClipboardList className="w-5 h-5 text-primary" />
-                    <div className="flex-grow">
-                        <p className="font-semibold text-sm">{task.text}</p>
-                        <p className="text-xs text-muted-foreground">{task.project}</p>
-                    </div>
-                     <Button variant="ghost" size="sm" asChild>
-                        <Link href="/tasks">Ver</Link>
-                    </Button>
+            {isLoading ? (
+                 <div className="space-y-3">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
                 </div>
-            ))}
+            ) : tasks.length === 0 ? (
+                 <div className="text-center text-muted-foreground py-4">Nenhuma tarefa atribuída.</div>
+            ) : (
+                tasks.slice(0, 3).map((task) => ( // Show top 3 tasks
+                    <div key={task.id} className="flex items-center space-x-4 p-3 rounded-md bg-accent/50 hover:bg-accent">
+                        <ClipboardList className="w-5 h-5 text-primary" />
+                        <div className="flex-grow">
+                            <p className="font-semibold text-sm">{task.title}</p>
+                            <p className="text-xs text-muted-foreground">{task.tag}</p>
+                        </div>
+                        <Button variant="ghost" size="sm" asChild>
+                            <Link href="/tasks">Ver</Link>
+                        </Button>
+                    </div>
+                ))
+            )}
         </CardContent>
     </Card>
 );
 
+const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoading: boolean, onToggle: (id: string, currentStatus: 'done' | 'todo') => void }) => {
+    const priorities = tasks.filter(t => t.column === 'todo' || t.column === 'in-progress');
+
+    return (
+        <Card className="bg-card border-card">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div className="flex items-center gap-2">
+                    <Target className="w-6 h-6 text-primary" />
+                    <CardTitle className="text-xl">Prioridades de Hoje</CardTitle>
+                </div>
+                <Button variant="link" className="text-primary" asChild><Link href="/tasks">Ver Todas</Link></Button>
+            </CardHeader>
+            <CardContent className="space-y-2">
+                {isLoading ? (
+                    <div className="space-y-2">
+                        <Skeleton className="h-12 w-full" />
+                        <Skeleton className="h-12 w-full" />
+                        <Skeleton className="h-12 w-full" />
+                    </div>
+                ) : priorities.length === 0 ? (
+                    <div className="text-center text-muted-foreground py-4">Nenhuma prioridade definida.</div>
+                ) : (
+                    priorities.slice(0, 4).map((task) => ( // Show top 4 priorities
+                        <div
+                            key={task.id}
+                            onClick={() => onToggle(task.id, task.column === 'done' ? 'todo' : 'done')}
+                            className={cn(
+                                'flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors',
+                                task.column === 'done'
+                                    ? 'bg-primary/20 hover:bg-primary/30'
+                                    : 'bg-accent/50 hover:bg-accent'
+                            )}
+                        >
+                            <Target
+                                className={cn(
+                                    'w-6 h-6 flex-shrink-0',
+                                    task.column === 'done' ? 'text-primary' : 'text-muted-foreground'
+                                )}
+                            />
+                            <p
+                                className={cn(
+                                    'font-medium text-sm flex-grow',
+                                    task.column === 'done' && 'line-through text-muted-foreground'
+                                )}
+                            >
+                                {task.title}
+                            </p>
+                            <div className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary/50">
+                                {task.column === 'done' ? (
+                                    <CheckCircle className="w-5 h-5 text-primary" />
+                                ) : (
+                                    <Circle className="w-3 h-3 text-transparent" />
+                                )}
+                            </div>
+                        </div>
+                    ))
+                )}
+            </CardContent>
+        </Card>
+    );
+};
+
 
 export default function HomePage() {
-  const [priorities, setPriorities] = useState(initialPriorities);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState('');
   const [userRole, setUserRole] = useState<UserRole>('employee');
+  const { currentUser } = useAuth();
+  
+  useEffect(() => {
+    if (!currentUser) return;
+    setIsLoading(true);
 
+    const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
+    
+    // Use onSnapshot for real-time updates
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
+        setTasks(userTasks);
+        setIsLoading(false);
+    }, (error) => {
+        console.error("Error fetching tasks in real-time: ", error);
+        setIsLoading(false);
+    });
 
-  const completedTasks = priorities.filter(p => p.completed).length;
-  const totalTasks = priorities.length;
+    return () => unsubscribe(); // Cleanup listener on component unmount
+  }, [currentUser]);
+
+  const completedTasks = tasks.filter(t => t.column === 'done').length;
+  const totalTasks = tasks.length;
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
 
@@ -225,12 +296,20 @@ export default function HomePage() {
     updateDate();
   }, []);
 
-  const handlePriorityToggle = (id: number) => {
-    setPriorities(
-      priorities.map((p) =>
-        p.id === id ? { ...p, completed: !p.completed } : p
-      )
-    );
+  const handleTaskToggle = async (id: string, newStatus: 'done' | 'todo') => {
+    const originalTasks = [...tasks];
+    
+    // Optimistically update UI
+    setTasks(prevTasks => prevTasks.map(t => t.id === id ? { ...t, column: newStatus } : t));
+
+    try {
+        const taskRef = doc(db, 'tasks', id);
+        await updateDoc(taskRef, { column: newStatus });
+    } catch (error) {
+        console.error("Error updating task status:", error);
+        // Revert UI on error
+        setTasks(originalTasks);
+    }
   };
   
   return (
@@ -242,7 +321,11 @@ export default function HomePage() {
               <p className="text-muted-foreground mt-2">{currentDate} • Vamos ser produtivos hoje</p>
             </div>
              <div className="text-right">
-                <p className="text-4xl font-bold text-primary">{completedTasks}/{totalTasks}</p>
+                {isLoading ? (
+                    <Skeleton className="h-10 w-24 ml-auto" />
+                ) : (
+                    <p className="text-4xl font-bold text-primary">{completedTasks}/{totalTasks}</p>
+                )}
                 <p className="text-muted-foreground">tarefas concluídas</p>
             </div>
         </div>
@@ -293,7 +376,7 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            {userRole === 'manager' ? <ManagerDashboard /> : <EmployeeDashboard />}
+            {userRole === 'manager' ? <ManagerDashboard /> : <EmployeeDashboard tasks={tasks} isLoading={isLoading} />}
 
           </div>
 
@@ -355,54 +438,13 @@ export default function HomePage() {
                 ))}
               </CardContent>
             </Card>
-
-            <Card className="bg-card border-card">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <div className="flex items-center gap-2">
-                  <Target className="w-6 h-6 text-primary" />
-                  <CardTitle className="text-xl">Prioridades de Hoje</CardTitle>
-                </div>
-                <Button variant="link" className="text-primary" asChild><Link href="/tasks">Ver Todas</Link></Button>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {priorities.map((priority) => (
-                  <div
-                    key={priority.id}
-                    onClick={() => handlePriorityToggle(priority.id)}
-                    className={cn(
-                      'flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors',
-                      priority.completed
-                        ? 'bg-primary/20 hover:bg-primary/30'
-                        : 'bg-accent/50 hover:bg-accent'
-                    )}
-                  >
-                    <priority.icon
-                      className={cn(
-                        'w-6 h-6 flex-shrink-0',
-                        priority.completed ? 'text-primary' : 'text-muted-foreground'
-                      )}
-                    />
-                    <p
-                      className={cn(
-                        'font-medium text-sm flex-grow',
-                        priority.completed && 'line-through text-muted-foreground'
-                      )}
-                    >
-                      {priority.text}
-                    </p>
-                    <div className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary/50">
-                      {priority.completed ? (
-                         <CheckCircle className="w-5 h-5 text-primary" />
-                      ) : (
-                        <Circle className="w-3 h-3 text-transparent" />
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+            
+            <PrioritiesCard tasks={tasks} isLoading={isLoading} onToggle={handleTaskToggle} />
+            
           </div>
         </div>
     </main>
   );
 }
+
+    
