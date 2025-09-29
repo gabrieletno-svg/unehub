@@ -24,9 +24,9 @@ export function Sidebar() {
         <div className="flex flex-col items-center gap-4 px-2 sm:py-5 bg-background border-r">
           <Link
             href="/"
-            className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground mb-4"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-primary-foreground mb-4"
           >
-            <Activity className="h-5 w-5" />
+            <img src="/logo.png" alt="Une Hub Logo" className="h-8 w-auto" />
             <span className="sr-only">Une Hub</span>
           </Link>
 

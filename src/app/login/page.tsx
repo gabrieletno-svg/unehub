@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -83,7 +84,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
             <div className="flex justify-center mb-4">
-              <Activity className="h-8 w-8 text-primary" />
+              <img src="/logo.png" alt="Une Hub Logo" className="h-10 w-auto" />
             </div>
           <CardTitle className="text-2xl">Bem-vindo ao Une Hub</CardTitle>
           <CardDescription>Entre com sua conta para continuar</CardDescription>
