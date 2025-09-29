@@ -8,6 +8,7 @@ import {
   VideoConference,
   useChatCore,
   RoomContext,
+  useRoomContext,
 } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -23,72 +24,12 @@ interface LiveKitVideoProps {
   onLeave?: () => void;
 }
 
-const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave: () => void }) => {
-    const { chatMessages } = useChatCore();
-    const { toast } = useToast();
-    const { currentUser } = useAuth();
-  
-    const handleDisconnect = useCallback(async () => {
-      if (!currentUser) {
-        onLeave();
-        return;
-      }
-      
-      const chatHistory = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\\n');
-  
-      if (chatHistory.trim() !== '') {
-        toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
-        try {
-          const result = await summarizeTranscriptAndAudio({
-            transcript: chatHistory,
-            audioDataUri: '', // Audio recording is not implemented in this version
-          });
-  
-          if (result.summary) {
-            await addDoc(collection(db, 'summaries'), {
-              uid: currentUser.uid,
-              roomName: roomName,
-              summary: result.summary,
-              createdAt: Timestamp.now(),
-            });
-            toast({
-              title: 'Resumo da IA Salvo!',
-              description: 'Você pode encontrá-lo na página de Reuniões.',
-            });
-          } else {
-            throw new Error('O resumo da IA veio vazio.');
-          }
-        } catch (error) {
-          console.error('Erro ao sumarizar a conversa:', error);
-          toast({
-            variant: 'destructive',
-            title: 'Erro no Resumo',
-            description: 'A IA não conseguiu gerar o resumo da conversa.',
-          });
-        }
-      }
-      
-      onLeave();
-    }, [currentUser, onLeave, roomName, toast, chatMessages]);
-    
-    // This hook is used to get the room object and attach the disconnect handler
-    useEffect(() => {
-        // Dummy effect to show this component is inside the Room context
-    }, [handleDisconnect]);
-  
-    return null; // This component does not render anything itself
-};
-
-
 export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
-  
+  const { currentUser } = useAuth();
+
   const handleDisconnect = useCallback(async (chatHistory: string) => {
-    // This function will be passed to onDisconnected and is responsible for AI summary
-    // The onLeave call is now separate.
-    const { currentUser } = useAuth(); // We can't use useAuth at top level for this
-    
     if (!currentUser) {
         return;
     }
@@ -124,7 +65,9 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
             });
         }
     }
-  }, [roomName, toast]);
+    // Finally, leave the page
+    onLeave();
+  }, [roomName, toast, currentUser, onLeave]);
 
   useEffect(() => {
     if (!userName || !roomName) return;
@@ -155,7 +98,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
 
     fetchToken();
   }, [userName, roomName, toast, onLeave]);
-  
+
   if (token === '') {
     return (
       <div className="flex flex-col items-center justify-center h-full w-full bg-card">
@@ -173,16 +116,24 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100dvh' }}
-      onDisconnected={() => {
-        // The main onDisconnected only handles leaving the page
-        onLeave();
+      onDisconnected={(room) => {
+        // Here we can get the chat history before calling our disconnect handler
+        const chatMessages = room.chats.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\\n');
+        handleDisconnect(chatMessages);
       }}
     >
-        {/* Pass onLeave to the context provider */}
-        <RoomContext.Provider value={{ onLeave }}>
-            <VideoConference />
-        </RoomContext.Provider>
-        <RoomAudioRenderer />
+      <CustomVideoConference onLeave={onLeave} />
+      <RoomAudioRenderer />
     </LiveKitRoom>
   );
+}
+
+// A new component that uses the room context correctly
+const CustomVideoConference = ({ onLeave }: { onLeave: () => void }) => {
+    const roomContext = useRoomContext();
+    return (
+        <RoomContext.Provider value={{ ...roomContext, onLeave }}>
+            <VideoConference />
+        </RoomContext.Provider>
+    );
 }
