@@ -26,68 +26,29 @@ import {
   ClipboardList,
 } from 'lucide-react';
 import Link from 'next/link';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { Task } from '@/app/tasks/page';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
 
-const agendaItems = [
-  {
-    time: '09:00',
-    title: 'Reunião de Planejamento',
-    category: 'Reunião',
-  },
-  {
-    time: '11:30',
-    title: 'Revisão de Projeto',
-    category: 'Revisão',
-  },
-  {
-    time: '14:00',
-    title: 'Brainstorming IA',
-    category: 'Criativo',
-  },
-  {
-    time: '16:00',
-    title: 'Check-in da Equipe',
-    category: 'Reunião',
-  },
-];
+type AgendaItem = {
+    id: string;
+    uid: string;
+    title: string;
+    category: string;
+    time: string;
+    createdAt: Timestamp;
+};
 
-const notifications = [
-    {
-        id: 1,
-        icon: Bell,
-        title: 'Nova política home office',
-        description: 'Flexibilidade total para trabalho remoto.',
-        time: '2 h atrás',
-        color: 'border-green-500',
-        iconColor: 'text-green-500',
-    },
-    {
-        id: 2,
-        icon: CalendarDays,
-        title: 'Reunião geral - Sexta 14h',
-        description: 'Apresentação dos resultados do Q2.',
-        time: '1 dia atrás',
-        color: 'border-blue-500',
-        iconColor: 'text-blue-500',
-    },
-    {
-        id: 3,
-        icon: Users,
-        title: 'Novo membro da equipe',
-        description: 'Patricia se juntou à equipe como UX Designer.',
-        time: '2 dias atrás',
-        color: 'border-purple-500',
-        iconColor: 'text-purple-500',
-    },
-];
 
 const QuickActionButton = ({
   icon,
@@ -183,39 +144,6 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
 };
 
 
-const EmployeeDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => (
-    <Card className="bg-card border-card">
-        <CardHeader>
-            <CardTitle>Minhas Tarefas Recentes</CardTitle>
-            <CardDescription>Suas 3 tarefas mais recentes.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-            {isLoading ? (
-                 <div className="space-y-3">
-                    <Skeleton className="h-12 w-full" />
-                    <Skeleton className="h-12 w-full" />
-                    <Skeleton className="h-12 w-full" />
-                </div>
-            ) : tasks.length === 0 ? (
-                 <div className="text-center text-muted-foreground py-4">Nenhuma tarefa atribuída.</div>
-            ) : (
-                tasks.slice(0, 3).map((task) => (
-                    <div key={task.id} className="flex items-center space-x-4 p-3 rounded-md bg-accent/50 hover:bg-accent">
-                        <ClipboardList className="w-5 h-5 text-primary" />
-                        <div className="flex-grow">
-                            <p className="font-semibold text-sm">{task.title}</p>
-                            <p className="text-xs text-muted-foreground">{task.tag}</p>
-                        </div>
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href="/tasks">Ver</Link>
-                        </Button>
-                    </div>
-                ))
-            )}
-        </CardContent>
-    </Card>
-);
-
 const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoading: boolean, onToggle: (id: string, currentStatus: 'done' | 'todo') => void }) => {
     const priorities = tasks.filter(t => t.column === 'todo' || t.column === 'in-progress');
 
@@ -273,30 +201,175 @@ const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoadi
     );
 };
 
+const AgendaCard = () => {
+    const { currentUser } = useAuth();
+    const { toast } = useToast();
+    const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+    const [newEventTitle, setNewEventTitle] = useState('');
+    const [newEventTime, setNewEventTime] = useState('');
+    const [newEventCategory, setNewEventCategory] = useState('');
+
+    const fetchAgenda = useCallback(() => {
+        if (!currentUser) {
+            setIsLoading(false);
+            return;
+        }
+        setIsLoading(true);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+
+        const q = query(
+            collection(db, "agenda"),
+            where("uid", "==", currentUser.uid),
+            // where("date", ">=", Timestamp.fromDate(today)), // This would be for real date filtering
+            // where("date", "<", Timestamp.fromDate(tomorrow)),
+            orderBy("createdAt", "asc")
+        );
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
+            setAgendaItems(items);
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching agenda:", error);
+            setIsLoading(false);
+        });
+
+        return unsubscribe;
+    }, [currentUser]);
+
+    useEffect(() => {
+        const unsubscribe = fetchAgenda();
+        return () => {
+            if (unsubscribe) unsubscribe();
+        };
+    }, [fetchAgenda]);
+
+    const handleAddEvent = async () => {
+        if (!currentUser || !newEventTitle || !newEventTime) {
+            toast({
+                variant: 'destructive',
+                title: 'Campos Obrigatórios',
+                description: 'Título e hora são necessários.'
+            });
+            return;
+        }
+        try {
+            await addDoc(collection(db, "agenda"), {
+                uid: currentUser.uid,
+                title: newEventTitle,
+                time: newEventTime,
+                category: newEventCategory || 'Geral',
+                createdAt: Timestamp.now(),
+            });
+            toast({ title: 'Evento Adicionado!' });
+            resetAndCloseDialog();
+        } catch (error) {
+            console.error("Error adding event:", error);
+            toast({ variant: 'destructive', title: 'Erro ao salvar evento' });
+        }
+    };
+
+    const resetAndCloseDialog = () => {
+        setNewEventTitle('');
+        setNewEventTime('');
+        setNewEventCategory('');
+        setIsDialogOpen(false);
+    };
+
+    return (
+        <Card className="bg-card border-card">
+            <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Agenda de Hoje</CardTitle>
+                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button variant="outline" size="sm"><Plus className="w-4 h-4 mr-2"/> Adicionar</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Adicionar Evento na Agenda</DialogTitle>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4">
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="event-title" className="text-right">Título</Label>
+                                <Input id="event-title" value={newEventTitle} onChange={e => setNewEventTitle(e.target.value)} className="col-span-3" />
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="event-time" className="text-right">Hora</Label>
+                                <Input id="event-time" type="time" value={newEventTime} onChange={e => setNewEventTime(e.target.value)} className="col-span-3" />
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="event-category" className="text-right">Categoria</Label>
+                                <Input id="event-category" value={newEventCategory} onChange={e => setNewEventCategory(e.target.value)} className="col-span-3" placeholder="Ex: Reunião, Pessoal"/>
+                            </div>
+                        </div>
+                        <DialogFooter>
+                            <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
+                            <Button onClick={handleAddEvent}>Salvar</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {isLoading ? <Skeleton className="h-20 w-full"/> : agendaItems.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-4">Nenhum evento para hoje.</p>
+                ) : (
+                    agendaItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent"
+                      >
+                        <div className="flex items-center space-x-3">
+                          <div className="w-1 h-8 bg-primary rounded-full"></div>
+                          <span className="text-sm font-medium text-muted-foreground w-12 text-center">
+                            {item.time}
+                          </span>
+                        </div>
+                        <div className="flex-grow">
+                          <p className="font-semibold">{item.title}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {item.category}
+                          </p>
+                        </div>
+                        <Button variant="link" className="text-muted-foreground" size="sm">
+                          Detalhes
+                        </Button>
+                      </div>
+                    ))
+                )}
+            </CardContent>
+        </Card>
+    );
+}
 
 export default function HomePage() {
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingTasks, setIsLoadingTasks] = useState(true);
   const [currentDate, setCurrentDate] = useState('');
   const [userRole, setUserRole] = useState<UserRole>('employee');
   const { currentUser } = useAuth();
   
   useEffect(() => {
     if (!currentUser) {
-        setIsLoading(false);
+        setIsLoadingTasks(false);
         return;
     }
     
-    setIsLoading(true);
+    setIsLoadingTasks(true);
     const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
     
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
         const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
         setTasks(userTasks);
-        setIsLoading(false);
+        setIsLoadingTasks(false);
     }, (error) => {
         console.error("Error fetching real-time tasks: ", error);
-        setIsLoading(false);
+        setIsLoadingTasks(false);
     });
 
     return () => unsubscribe();
@@ -323,8 +396,6 @@ export default function HomePage() {
         await updateDoc(taskRef, { column: newStatus });
     } catch (error) {
         console.error("Error updating task status:", error);
-        // O onSnapshot cuidará de reverter a UI em caso de falha,
-        // então não precisamos de um estado `originalTasks` aqui.
     }
   };
   
@@ -337,7 +408,7 @@ export default function HomePage() {
               <p className="text-muted-foreground mt-2">{currentDate} • Vamos ser produtivos hoje</p>
             </div>
              <div className="text-right">
-                {isLoading ? (
+                {isLoadingTasks ? (
                     <Skeleton className="h-10 w-24 ml-auto" />
                 ) : (
                     <p className="text-4xl font-bold text-primary">{completedTasks}/{totalTasks}</p>
@@ -392,7 +463,7 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            <ManagerDashboard tasks={tasks} isLoading={isLoading} />
+            <ManagerDashboard tasks={tasks} isLoading={isLoadingTasks} />
 
           </div>
 
@@ -403,59 +474,15 @@ export default function HomePage() {
                         <Bell className="w-6 h-6 text-primary" />
                         <CardTitle>Notificações</CardTitle>
                     </div>
-                    <div className="w-2 h-2 rounded-full bg-red-500"></div>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    {notifications.map((item) => (
-                    <div
-                        key={item.id}
-                        className={cn(
-                        'flex items-start space-x-4 p-3 rounded-lg bg-card/50 border-l-4',
-                        item.color
-                        )}
-                    >
-                        <item.icon className={cn('w-5 h-5 mt-1 flex-shrink-0', item.iconColor)} />
-                        <div className="flex-grow">
-                        <p className="font-semibold text-sm">{item.title}</p>
-                        <p className="text-xs text-muted-foreground">{item.description}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{item.time}</p>
-                        </div>
-                    </div>
-                    ))}
+                <CardContent>
+                    <div className="text-center text-muted-foreground py-4">Nenhuma notificação nova.</div>
                 </CardContent>
              </Card>
 
-            <Card className="bg-card border-card">
-              <CardHeader>
-                <CardTitle>Agenda de Hoje</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {agendaItems.map((item) => (
-                  <div
-                    key={item.title}
-                    className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div className="w-1 h-8 bg-primary rounded-full"></div>
-                      <span className="text-sm font-medium text-muted-foreground w-12 text-center">
-                        {item.time}
-                      </span>
-                    </div>
-                    <div className="flex-grow">
-                      <p className="font-semibold">{item.title}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {item.category}
-                      </p>
-                    </div>
-                    <Button variant="link" className="text-muted-foreground">
-                      Detalhes
-                    </Button>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+            <AgendaCard />
             
-            <PrioritiesCard tasks={tasks} isLoading={isLoading} onToggle={handleTaskToggle} />
+            <PrioritiesCard tasks={tasks} isLoading={isLoadingTasks} onToggle={handleTaskToggle} />
             
           </div>
         </div>
