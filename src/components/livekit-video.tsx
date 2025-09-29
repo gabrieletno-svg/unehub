@@ -9,71 +9,22 @@ import {
   ParticipantTile,
   RoomAudioRenderer,
   ControlBar,
-  Chat,
   useChat,
 } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PanelRightOpen, PanelRightClose } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import '@livekit/components-styles';
 import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-audio-flow';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { Track } from 'livekit-client';
-import { Button } from './ui/button';
-import { useIsMobile } from '@/hooks/use-mobile';
 
 interface LiveKitVideoProps {
   roomName: string;
   userName: string;
   onLeave?: () => void;
 }
-
-const CustomVideoConference = () => {
-  const [isChatOpen, setIsChatOpen] = useState(true);
-  const isMobile = useIsMobile();
-  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
-
-  useEffect(() => {
-    if (isMobile) {
-      setIsChatOpen(false);
-    }
-  }, [isMobile]);
-
-  return (
-    <div className="flex h-full w-full bg-card text-foreground">
-      <div className="flex-1 flex flex-col p-4 gap-4">
-        <GridLayout tracks={tracks} style={{ height: 'calc(100% - 80px)' }}>
-          <ParticipantTile />
-        </GridLayout>
-        <ControlBar
-          controls={{
-            microphone: true,
-            camera: true,
-            screenShare: true,
-            leave: true,
-            chat: false, 
-            fullscreen: true,
-          }}
-        />
-      </div>
-      {isChatOpen && (
-        <div className="w-full md:w-80 lg:w-96 flex flex-col bg-accent/30 border-l border-border h-full">
-          <Chat />
-        </div>
-      )}
-      <Button
-        onClick={() => setIsChatOpen(!isChatOpen)}
-        variant="ghost"
-        size="icon"
-        className="absolute top-4 right-4 z-10 text-foreground"
-      >
-        {isChatOpen ? <PanelRightClose /> : <PanelRightOpen />}
-      </Button>
-    </div>
-  );
-};
-
 
 const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => void }) => {
     const { toast } = useToast();
@@ -87,10 +38,13 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => 
         }
 
         const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-
+        
+        // Apenas tenta gerar resumo se houver alguma mensagem no chat
         if (chatTranscript.trim() !== '') {
             toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
             try {
+                // A versão atual da sumarização não usa o áudio, então passamos uma string vazia.
+                // Isso pode ser expandido no futuro para gravar o áudio da sala.
                 const result = await summarizeTranscriptAndAudio({
                     transcript: chatTranscript,
                     audioDataUri: '',
@@ -120,25 +74,41 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => 
             }
         }
         
+        // Chama a função onLeave para redirecionar o usuário
         onLeave?.();
     }, [roomName, currentUser, toast, chatMessages, onLeave]);
 
-    useEffect(() => {
-        return () => {
-          // A lógica principal será chamada pelo onDisconnected do LiveKitRoom
-        };
-    }, []);
+    // O onDisconnected no LiveKitRoom chamará esta função.
+    // O retorno deste componente agora só precisa ser a UI.
+    const tracks = useTracks(
+        [Track.Source.Camera, Track.Source.ScreenShare],
+        { onlySubscribed: false }
+    );
 
-    // Este componente agora renderiza a UI, mas a lógica de desconexão é passada para o LiveKitRoom
-    return <CustomVideoConference />;
+    return (
+        <div className="flex flex-col h-full w-full">
+            <GridLayout tracks={tracks} style={{ height: 'calc(100% - 100px)'}}>
+                <ParticipantTile />
+            </GridLayout>
+            <ControlBar 
+                variation="minimal"
+                controls={{ 
+                    microphone: true, 
+                    camera: true, 
+                    screenShare: true, 
+                    chat: true, 
+                    leave: () => handleDisconnect(),
+                    fullscreen: true,
+                }} 
+            />
+        </div>
+    );
 };
 
 
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
-  const { currentUser } = useAuth();
-  // O hook useChat não pode ser usado aqui, ele precisa estar dentro do LiveKitRoom
   
   useEffect(() => {
     if (!userName || !roomName) return;
@@ -169,18 +139,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
 
     fetchToken();
   }, [userName, roomName, toast, onLeave]);
-
-  // A função de desconexão precisa ser definida aqui para ter acesso ao `onLeave`,
-  // mas a lógica que depende do chat precisa estar dentro do RoomManager.
-  // A solução é usar o `onDisconnected` para chamar a função de saída.
-  const handleDisconnected = () => {
-    // A sumarização será tratada dentro do RoomManager quando ele for desmontado
-    // como consequência da desconexão. Mas para garantir, acionamos a saída aqui.
-    if(onLeave) {
-        onLeave();
-    }
-  }
-
+  
   if (token === '') {
     return (
       <div className="flex flex-col items-center justify-center h-full w-full bg-card">
@@ -197,11 +156,12 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       token={token}
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
-      style={{ height: '100%' }}
-      onDisconnected={handleDisconnected}
+      style={{ height: '100%', width: '100%' }}
+      // A lógica de desconexão é agora tratada pelo controle de 'leave' dentro do RoomManager
     >
         <RoomManager roomName={roomName} onLeave={onLeave} />
         <RoomAudioRenderer />
     </LiveKitRoom>
   );
 }
+
