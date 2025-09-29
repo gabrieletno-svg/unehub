@@ -19,15 +19,21 @@ export default function MeetingsPage() {
   const [user, setUser] = useState('');
   const [isJoining, setIsJoining] = useState(false);
 
-  // If room and user are set, we are in a meeting
-  if (room && user) {
+  // Se o room e user já foram definidos via estado, estamos em uma chamada
+  if (isJoining && room && user) {
     return (
       <main className="h-full w-full">
-        <LiveKitVideo roomName={room} userName={user} onLeave={() => {
+        <LiveKitVideo 
+          roomName={room} 
+          userName={user} 
+          onLeave={() => {
+            // Volta para a tela inicial de reuniões
             router.push('/meetings');
             setRoom('');
             setUser('');
-        }} />
+            setIsJoining(false);
+          }} 
+        />
       </main>
     );
   }
@@ -36,7 +42,7 @@ export default function MeetingsPage() {
     e.preventDefault();
     if (!user || !room) return;
     setIsJoining(true);
-    // The component will re-render into the meeting room
+    // A página irá re-renderizar para o componente LiveKitVideo
   };
 
 
@@ -46,7 +52,7 @@ export default function MeetingsPage() {
         <Video className="h-16 w-16 mb-4 text-primary" />
         <h2 className="text-3xl font-bold mb-2">Entrar na Sala de Reunião</h2>
         <p className="max-w-md text-muted-foreground mb-8">
-          Digite seu nome e o nome da sala para iniciar ou entrar em uma videochamada.
+          Digite seu nome e o nome da sala para iniciar ou entrar em uma videochamada em grupo.
         </p>
 
         <form onSubmit={handleJoinMeeting} className="w-full space-y-6">
@@ -72,8 +78,8 @@ export default function MeetingsPage() {
               className="bg-input border-border"
             />
           </div>
-          <Button size="lg" type="submit" className="w-full text-lg py-6" disabled={isJoining}>
-            <Users className="mr-2" /> {isJoining ? 'Entrando...' : 'Entrar na Reunião'}
+          <Button size="lg" type="submit" className="w-full text-lg py-6" disabled={!user || !room}>
+            <Users className="mr-2" /> Entrar na Reunião
           </Button>
         </form>
       </div>

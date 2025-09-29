@@ -5,15 +5,10 @@ import { useEffect, useState } from 'react';
 import {
   LiveKitRoom,
   VideoConference,
-  GridLayout,
-  ParticipantTile,
-  RoomAudioRenderer,
-  ControlBar,
-  useTracks,
 } from '@livekit/components-react';
-import type { Track } from 'livekit-client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import '@livekit/components-styles';
 
 interface LiveKitVideoProps {
   roomName: string;
@@ -22,35 +17,35 @@ interface LiveKitVideoProps {
 }
 
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
     if (!userName || !roomName) return;
 
-    const fetchToken = async () => {
+    // Função auto-executável para buscar o token
+    (async () => {
       try {
         const response = await fetch(`/api/livekit?room=${roomName}&user=${userName}`);
         if (!response.ok) {
-          throw new Error('Failed to fetch token');
+          throw new Error('Falha ao buscar o token de acesso.');
         }
         const data = await response.json();
         setToken(data.token);
-      } catch (error) {
-        console.error('Error fetching token:', error);
+      } catch (error: any) {
+        console.error('Error fetching LiveKit token:', error);
         toast({
           variant: 'destructive',
           title: 'Erro de Conexão',
-          description: 'Não foi possível se conectar à sala. Tente novamente.',
+          description: error.message || 'Não foi possível se conectar à sala. Tente novamente.',
         });
+        // Se falhar, chama a função para sair e voltar à tela anterior.
         onLeave?.();
       }
-    };
-
-    fetchToken();
+    })();
   }, [userName, roomName, toast, onLeave]);
 
-  if (!token) {
+  if (token === '') {
     return (
         <div className="flex flex-col items-center justify-center h-full w-full bg-card">
             <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
@@ -66,14 +61,13 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       token={token}
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
-      style={{ height: '100%' }}
+      style={{ height: '100dvh' }}
       onDisconnected={onLeave}
       connectOptions={{
         autoSubscribe: true,
       }}
     >
       <VideoConference />
-      <RoomAudioRenderer />
     </LiveKitRoom>
   );
 }
