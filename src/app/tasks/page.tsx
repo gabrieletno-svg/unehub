@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, User, MoreHorizontal, Trash2, Loader2, Plus } from 'lucide-react';
+import { Calendar, User, MoreHorizontal, Trash2, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -186,6 +186,7 @@ export default function TasksPage() {
     }
 
     try {
+        // Add the task
         await addDoc(collection(db, "tasks"), {
             uid: currentUser.uid,
             title: newTaskTitle,
@@ -194,6 +195,15 @@ export default function TasksPage() {
             assignee: newTaskAssignee,
             dueDate: null,
             column: 'todo',
+        });
+        
+        // Add a notification for the new task
+        await addDoc(collection(db, "notifications"), {
+            uid: currentUser.uid,
+            message: `Nova tarefa adicionada: "${newTaskTitle}"`,
+            href: "/tasks",
+            read: false,
+            createdAt: Timestamp.now(),
         });
         
         resetAndCloseDialog();
@@ -341,5 +351,3 @@ export default function TasksPage() {
     </>
   );
 }
-
-    

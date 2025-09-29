@@ -13,7 +13,6 @@ import {
   BrainCircuit,
   ChevronRight,
   Zap,
-  Target,
   Building,
   FileText,
   CheckCircle,
@@ -21,9 +20,6 @@ import {
   Plus,
   Circle,
   Bell,
-  CalendarDays,
-  Users,
-  ClipboardList,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -32,13 +28,14 @@ import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, Timestamp, orderBy, deleteDoc } from 'firebase/firestore';
 import type { Task } from '@/app/tasks/page';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 type AgendaItem = {
     id: string;
@@ -46,6 +43,15 @@ type AgendaItem = {
     title: string;
     category: string;
     time: string;
+    createdAt: Timestamp;
+};
+
+type Notification = {
+    id: string;
+    uid: string;
+    message: string;
+    href: string;
+    read: boolean;
     createdAt: Timestamp;
 };
 
@@ -218,16 +224,10 @@ const AgendaCard = () => {
             return;
         }
         setIsLoading(true);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-
+        
         const q = query(
             collection(db, "agenda"),
             where("uid", "==", currentUser.uid),
-            // where("date", ">=", Timestamp.fromDate(today)), // This would be for real date filtering
-            // where("date", "<", Timestamp.fromDate(tomorrow)),
             orderBy("createdAt", "asc")
         );
 
@@ -260,6 +260,7 @@ const AgendaCard = () => {
             return;
         }
         try {
+            // Add to agenda
             await addDoc(collection(db, "agenda"), {
                 uid: currentUser.uid,
                 title: newEventTitle,
@@ -267,6 +268,17 @@ const AgendaCard = () => {
                 category: newEventCategory || 'Geral',
                 createdAt: Timestamp.now(),
             });
+
+            // Add notification
+            await addDoc(collection(db, "notifications"), {
+                uid: currentUser.uid,
+                message: `Novo evento na agenda: "${newEventTitle}" às ${newEventTime}.`,
+                href: "/",
+                read: false,
+                createdAt: Timestamp.now(),
+            });
+
+
             toast({ title: 'Evento Adicionado!' });
             resetAndCloseDialog();
         } catch (error) {
@@ -274,6 +286,15 @@ const AgendaCard = () => {
             toast({ variant: 'destructive', title: 'Erro ao salvar evento' });
         }
     };
+
+    const handleDeleteEvent = async (id: string) => {
+        try {
+            await deleteDoc(doc(db, "agenda", id));
+            toast({ title: 'Evento removido.' });
+        } catch (error) {
+             toast({ variant: 'destructive', title: 'Erro ao remover evento' });
+        }
+    }
 
     const resetAndCloseDialog = () => {
         setNewEventTitle('');
@@ -322,7 +343,7 @@ const AgendaCard = () => {
                     agendaItems.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent"
+                        className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent group"
                       >
                         <div className="flex items-center space-x-3">
                           <div className="w-1 h-8 bg-primary rounded-full"></div>
@@ -336,8 +357,8 @@ const AgendaCard = () => {
                             {item.category}
                           </p>
                         </div>
-                        <Button variant="link" className="text-muted-foreground" size="sm">
-                          Detalhes
+                        <Button variant="ghost" size="icon" className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleDeleteEvent(item.id)}>
+                            <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
                     ))
@@ -346,6 +367,90 @@ const AgendaCard = () => {
         </Card>
     );
 }
+
+const NotificationsCard = () => {
+    const { currentUser } = useAuth();
+    const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const router = useRouter();
+
+    const fetchNotifications = useCallback(() => {
+        if (!currentUser) {
+            setIsLoading(false);
+            return;
+        }
+        setIsLoading(true);
+        const q = query(
+            collection(db, "notifications"),
+            where("uid", "==", currentUser.uid),
+            where("read", "==", false),
+            orderBy("createdAt", "desc")
+        );
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+            setNotifications(items);
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching notifications:", error);
+            setIsLoading(false);
+        });
+
+        return unsubscribe;
+    }, [currentUser]);
+
+    useEffect(() => {
+        const unsubscribe = fetchNotifications();
+        return () => {
+            if (unsubscribe) unsubscribe();
+        };
+    }, [fetchNotifications]);
+
+    const handleNotificationClick = async (notification: Notification) => {
+        const notifRef = doc(db, 'notifications', notification.id);
+        try {
+            await updateDoc(notifRef, { read: true });
+            router.push(notification.href);
+        } catch (error) {
+            console.error("Error marking notification as read:", error);
+        }
+    }
+
+    return (
+        <Card className="bg-card border-card">
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <Bell className="w-6 h-6 text-primary" />
+                    <CardTitle>Notificações</CardTitle>
+                </div>
+            </CardHeader>
+            <CardContent>
+                {isLoading ? (
+                    <div className="space-y-3">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                ) : notifications.length === 0 ? (
+                    <div className="text-center text-muted-foreground py-4">Nenhuma notificação nova.</div>
+                ) : (
+                     <div className="space-y-2">
+                        {notifications.map(notif => (
+                            <div 
+                                key={notif.id}
+                                onClick={() => handleNotificationClick(notif)}
+                                className="flex items-start gap-3 p-3 rounded-lg cursor-pointer hover:bg-accent"
+                            >
+                                <div className="w-2 h-2 mt-1.5 rounded-full bg-primary flex-shrink-0"></div>
+                                <p className="text-sm text-foreground">{notif.message}</p>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </CardContent>
+         </Card>
+    );
+};
+
 
 export default function HomePage() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -390,9 +495,11 @@ export default function HomePage() {
     updateDate();
   }, []);
 
-  const handleTaskToggle = async (id: string, newStatus: 'done' | 'todo') => {
+  const handleTaskToggle = async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
     try {
         const taskRef = doc(db, 'tasks', id);
+        // This simple toggle marks a task as done, or moves it back to todo.
+        const newStatus = currentStatus === 'done' ? 'todo' : 'done';
         await updateDoc(taskRef, { column: newStatus });
     } catch (error) {
         console.error("Error updating task status:", error);
@@ -468,26 +575,11 @@ export default function HomePage() {
           </div>
 
           <div className="space-y-6">
-             <Card className="bg-card border-card">
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <Bell className="w-6 h-6 text-primary" />
-                        <CardTitle>Notificações</CardTitle>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <div className="text-center text-muted-foreground py-4">Nenhuma notificação nova.</div>
-                </CardContent>
-             </Card>
-
+            <NotificationsCard />
             <AgendaCard />
-            
             <PrioritiesCard tasks={tasks} isLoading={isLoadingTasks} onToggle={handleTaskToggle} />
-            
           </div>
         </div>
     </main>
   );
 }
-
-    
