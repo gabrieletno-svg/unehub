@@ -1,14 +1,12 @@
 
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
   VideoConference,
-  useChatCore,
-  RoomContext,
-  useRoomContext,
+  useChat,
 } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -24,13 +22,32 @@ interface LiveKitVideoProps {
   onLeave?: () => void;
 }
 
+// Este componente existe apenas para obter as mensagens do chat de dentro do contexto da sala
+// e passá-las para a função de desconexão. Ele não renderiza nada.
+const ChatSummaryHandler = ({ onMessagesFetched }: { onMessagesFetched: (messages: string) => void }) => {
+  const { chatMessages } = useChat();
+  const messagesRef = useRef<string>('');
+
+  useEffect(() => {
+    messagesRef.current = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
+    onMessagesFetched(messagesRef.current);
+  }, [chatMessages, onMessagesFetched]);
+
+  return null;
+};
+
+
 export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
   const { currentUser } = useAuth();
+  const chatHistoryRef = useRef<string>('');
 
-  const handleDisconnect = useCallback(async (chatHistory: string) => {
+  const handleDisconnect = useCallback(async () => {
+    const chatHistory = chatHistoryRef.current;
+    
     if (!currentUser) {
+        onLeave();
         return;
     }
 
@@ -39,7 +56,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
         try {
             const result = await summarizeTranscriptAndAudio({
                 transcript: chatHistory,
-                audioDataUri: '', // Audio recording is not implemented in this version
+                audioDataUri: '', // Audio is not being recorded in this version
             });
 
             if (result.summary) {
@@ -116,24 +133,13 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100dvh' }}
-      onDisconnected={(room) => {
-        // Here we can get the chat history before calling our disconnect handler
-        const chatMessages = room.chats.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\\n');
-        handleDisconnect(chatMessages);
-      }}
+      onDisconnected={handleDisconnect}
     >
-      <CustomVideoConference onLeave={onLeave} />
-      <RoomAudioRenderer />
+        <VideoConference />
+        <RoomAudioRenderer />
+        <ChatSummaryHandler onMessagesFetched={(messages) => {
+            chatHistoryRef.current = messages;
+        }}/>
     </LiveKitRoom>
   );
-}
-
-// A new component that uses the room context correctly
-const CustomVideoConference = ({ onLeave }: { onLeave: () => void }) => {
-    const roomContext = useRoomContext();
-    return (
-        <RoomContext.Provider value={{ ...roomContext, onLeave }}>
-            <VideoConference />
-        </RoomContext.Provider>
-    );
 }
