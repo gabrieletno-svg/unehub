@@ -14,7 +14,7 @@ import {
     Chat
 } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PanelRightOpen, PanelRightClose, Users, Mic, Video, PhoneOff } from 'lucide-react';
+import { Loader2, PanelRightOpen, PanelRightClose } from 'lucide-react';
 import '@livekit/components-styles';
 import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-audio-flow';
 import { useAuth } from '@/context/auth-context';
@@ -22,7 +22,6 @@ import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { Track } from 'livekit-client';
 import { Button } from './ui/button';
-import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 
@@ -31,7 +30,6 @@ interface LiveKitVideoProps {
   userName: string;
   onLeave?: () => void;
 }
-
 
 // Dummy recorder to avoid breaking the logic while we refactor.
 const createDummyRecorder = () => ({
@@ -51,7 +49,6 @@ const createDummyRecorder = () => ({
 
 const CustomVideoConference = () => {
     const [isChatOpen, setIsChatOpen] = useState(true);
-    const room = useRoomContext();
     const isMobile = useIsMobile();
     const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
 
@@ -96,48 +93,19 @@ const CustomVideoConference = () => {
     );
 };
 
-
-export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
-  const [token, setToken] = useState<string>('');
+const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => void }) => {
   const { toast } = useToast();
   const [isRecording, setIsRecording] = useState(false);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const mediaRecorderRef = useRef<any | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const { currentUser } = useAuth();
-  const { chatMessages } = useChat(); // Get chat messages
-
-  useEffect(() => {
-    if (!userName || !roomName) return;
-
-    const fetchToken = async () => {
-      try {
-        const response = await fetch(`/api/livekit`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ room: roomName, username: userName }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Falha ao buscar o token de acesso.');
-        setToken(data.token);
-      } catch (error: any) {
-        console.error('Error fetching LiveKit token:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Erro de Conexão',
-          description: error.message || 'Não foi possível se conectar à sala.',
-        });
-        onLeave?.();
-      }
-    };
-
-    fetchToken();
-  }, [userName, roomName, toast, onLeave]);
+  const { chatMessages } = useChat();
+  const room = useRoomContext();
 
   const startRecording = useCallback(async () => {
     if (isRecording) return;
     try {
-        // This is a placeholder. A real implementation would use LiveKit's track recording capabilities.
         mediaRecorderRef.current = createDummyRecorder();
         audioChunksRef.current = [];
 
@@ -162,9 +130,6 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       toast({ title: 'Processando Resumo da IA...', description: 'Aguarde um momento.' });
       
       const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/ogg' });
-      
-      // Since the dummy recorder produces no data, we'll send an empty audio URI.
-      // The AI will have to rely solely on the transcript.
       const base64Audio = 'data:audio/ogg;base64,';
 
       try {
@@ -203,13 +168,74 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
     setIsRecording(false);
   }, [isRecording, roomName, currentUser, toast]);
 
-  const handleDisconnected = () => {
+  const handleDisconnected = useCallback(() => {
     if (isRecording) {
       const chatTranscript = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
       stopRecordingAndSummarize(chatTranscript);
     }
     onLeave?.();
-  };
+  }, [isRecording, chatMessages, stopRecordingAndSummarize, onLeave]);
+
+  useEffect(() => {
+    startRecording();
+    room.on('disconnected', handleDisconnected);
+
+    return () => {
+        room.off('disconnected', handleDisconnected);
+        // Ensure recording is stopped if component unmounts unexpectedly
+        if(isRecording) {
+            handleDisconnected();
+        }
+    }
+  }, [room, startRecording, handleDisconnected, isRecording]);
+
+  return (
+    <>
+      <CustomVideoConference />
+      <RoomAudioRenderer />
+      {isSummarizing && (
+        <div className="absolute top-0 left-0 w-full h-full bg-black/50 flex items-center justify-center z-50">
+           <div className="flex flex-col items-center gap-4 text-white">
+             <Loader2 className="w-10 h-10 animate-spin" />
+             <p className="text-lg font-semibold">A IA está gerando o resumo da reunião...</p>
+           </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+
+export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
+  const [token, setToken] = useState<string>('');
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (!userName || !roomName) return;
+
+    const fetchToken = async () => {
+      try {
+        const response = await fetch(`/api/livekit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room: roomName, username: userName }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Falha ao buscar o token de acesso.');
+        setToken(data.token);
+      } catch (error: any) {
+        console.error('Error fetching LiveKit token:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Erro de Conexão',
+          description: error.message || 'Não foi possível se conectar à sala.',
+        });
+        onLeave?.();
+      }
+    };
+
+    fetchToken();
+  }, [userName, roomName, toast, onLeave]);
 
   if (token === '') {
     return (
@@ -228,20 +254,10 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      onConnected={startRecording}
-      onDisconnected={handleDisconnected}
       connectOptions={{ autoSubscribe: true }}
+      onDisconnected={onLeave}
     >
-       <CustomVideoConference />
-       <RoomAudioRenderer />
-      {isSummarizing && (
-        <div className="absolute top-0 left-0 w-full h-full bg-black/50 flex items-center justify-center z-50">
-           <div className="flex flex-col items-center gap-4 text-white">
-             <Loader2 className="w-10 h-10 animate-spin" />
-             <p className="text-lg font-semibold">A IA está gerando o resumo da reunião...</p>
-           </div>
-        </div>
-      )}
+       <RoomManager roomName={roomName} onLeave={onLeave} />
     </LiveKitRoom>
   );
 }
