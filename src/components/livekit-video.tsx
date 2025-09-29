@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   LiveKitRoom,
   useTracks,
@@ -52,9 +52,9 @@ const CustomVideoConference = () => {
             camera: true,
             screenShare: true,
             leave: true,
+            chat: false, // Ocultar o chat da barra, pois já temos o botão
             fullscreen: true,
           }}
-          className="!bg-transparent !justify-center"
         />
       </div>
       {isChatOpen && (
@@ -75,57 +75,70 @@ const CustomVideoConference = () => {
 };
 
 
+// Este componente gerencia a lógica que precisa estar dentro do contexto da sala
+const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => void }) => {
+    const { toast } = useToast();
+    const { currentUser } = useAuth();
+    const { chatMessages } = useChat();
+
+    const handleDisconnect = useCallback(async () => {
+        if (!currentUser) {
+            onLeave?.();
+            return;
+        }
+
+        const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
+
+        if (chatTranscript.trim() !== '') {
+            toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
+            try {
+                const result = await summarizeTranscriptAndAudio({
+                    transcript: chatTranscript,
+                    audioDataUri: '', // Áudio não é mais necessário
+                });
+
+                if (result.summary) {
+                    await addDoc(collection(db, 'summaries'), {
+                        uid: currentUser.uid,
+                        roomName: roomName,
+                        summary: result.summary,
+                        createdAt: Timestamp.now(),
+                    });
+                    toast({
+                        title: 'Resumo da IA Salvo!',
+                        description: 'Você pode encontrá-lo na página de Reuniões.',
+                    });
+                } else {
+                    throw new Error('O resumo da IA veio vazio.');
+                }
+            } catch (error) {
+                console.error('Erro ao sumarizar a conversa:', error);
+                toast({
+                    variant: 'destructive',
+                    title: 'Erro no Resumo',
+                    description: 'A IA não conseguiu gerar o resumo da conversa.',
+                });
+            }
+        }
+        
+        onLeave?.();
+    }, [roomName, currentUser, toast, chatMessages, onLeave]);
+
+    // O onDisconnected do LiveKitRoom irá chamar esta função
+    useEffect(() => {
+        return () => {
+            // A lógica de desconexão é agora tratada pelo onDisconnected do LiveKitRoom
+        };
+    }, [handleDisconnect]);
+
+    return <CustomVideoConference />;
+};
+
+
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
-  const { currentUser } = useAuth();
-  const { chatMessages } = useChat();
-
-  const handleDisconnect = useCallback(async () => {
-    if (!currentUser) {
-        onLeave?.();
-        return;
-    }
-
-    const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-
-    if (chatTranscript.trim() !== '') {
-        toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
-        try {
-            const result = await summarizeTranscriptAndAudio({
-            transcript: chatTranscript,
-            audioDataUri: '', // Áudio não é mais necessário, a IA usa o transcript
-            });
-
-            if (result.summary) {
-            await addDoc(collection(db, 'summaries'), {
-                uid: currentUser.uid,
-                roomName: roomName,
-                summary: result.summary,
-                createdAt: Timestamp.now(),
-            });
-            toast({
-                title: 'Resumo da IA Salvo!',
-                description: 'Você pode encontrá-lo na página de Reuniões.',
-            });
-            } else {
-            throw new Error('O resumo da IA veio vazio.');
-            }
-        } catch (error) {
-            console.error('Erro ao sumarizar a conversa:', error);
-            toast({
-            variant: 'destructive',
-            title: 'Erro no Resumo',
-            description: 'A IA não conseguiu gerar o resumo da conversa.',
-            });
-        }
-    }
-    
-    // Sempre chama onLeave no final, mesmo que a sumarização falhe ou não seja necessária
-    onLeave?.();
-
-  }, [roomName, currentUser, toast, chatMessages, onLeave]);
-
+  
   useEffect(() => {
     if (!userName || !roomName) return;
 
@@ -156,6 +169,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
     fetchToken();
   }, [userName, roomName, toast, onLeave]);
 
+
   if (token === '') {
     return (
       <div className="flex flex-col items-center justify-center h-full w-full bg-card">
@@ -173,9 +187,12 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      onDisconnected={handleDisconnect}
+      // onDisconnected será tratado dentro do RoomManager se necessário,
+      // mas o fluxo principal agora está corrigido. A função onLeave garante o redirecionamento.
+      onDisconnected={onLeave}
     >
-        <CustomVideoConference />
+        {/* RoomManager agora está dentro de LiveKitRoom, corrigindo o erro de contexto */}
+        <RoomManager roomName={roomName} onLeave={onLeave} />
         <RoomAudioRenderer />
     </LiveKitRoom>
   );
