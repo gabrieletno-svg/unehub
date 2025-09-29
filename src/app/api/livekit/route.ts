@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function POST(req: NextRequest) {
   const { room, username } = await req.json();
 
-  // Lê as credenciais das variáveis de ambiente no servidor
+  // As credenciais são lidas das variáveis de ambiente no servidor
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
   const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
