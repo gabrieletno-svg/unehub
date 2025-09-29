@@ -31,13 +31,39 @@ interface LiveKitVideoProps {
  * CustomVideoConference é o componente que renderiza a UI da reunião.
  * Ele vive dentro do LiveKitRoom para ter acesso ao contexto.
  */
-const CustomVideoConference = ({ onLeave }: { onLeave: () => void }) => {
+const CustomVideoConference = () => {
+  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
+
+  return (
+    <LayoutContextProvider>
+        <div className="flex flex-col h-full w-full">
+            <div className="flex-grow" style={{minHeight: 0}}>
+                <GridLayout tracks={tracks} style={{ height: '100%', width: '100%' }}>
+                    <ParticipantTile />
+                </GridLayout>
+            </div>
+            <ControlBar
+                controls={{
+                    microphone: true,
+                    camera: true,
+                    screenShare: true,
+                    chat: true,
+                    leave: true,
+                    fullscreen: true,
+                }}
+            />
+        </div>
+    </LayoutContextProvider>
+  );
+};
+
+
+export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
+  const [token, setToken] = useState<string>('');
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const { chatMessages } = useChatCore();
   
-  const roomName = useTracks([Track.Source.Camera], { onlySubscribed: false })[0]?.sid.split('_')[0] ?? '';
-
   const handleDisconnect = useCallback(async () => {
     if (!currentUser) {
       onLeave?.();
@@ -82,37 +108,6 @@ const CustomVideoConference = ({ onLeave }: { onLeave: () => void }) => {
     onLeave?.();
   }, [currentUser, onLeave, chatMessages, roomName, toast]);
 
-  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
-
-  return (
-    <LayoutContextProvider>
-        <div className="flex flex-col h-full w-full">
-            <div className="flex-grow" style={{minHeight: 0}}>
-                <GridLayout tracks={tracks} style={{ height: '100%', width: '100%' }}>
-                    <ParticipantTile />
-                </GridLayout>
-            </div>
-            <ControlBar
-                onDisconnected={handleDisconnect}
-                controls={{
-                    microphone: true,
-                    camera: true,
-                    screenShare: true,
-                    chat: true,
-                    leave: true,
-                    fullscreen: true,
-                }}
-            />
-        </div>
-    </LayoutContextProvider>
-  );
-};
-
-
-export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
-  const [token, setToken] = useState<string>('');
-  const { toast } = useToast();
-  
   useEffect(() => {
     if (!userName || !roomName) return;
 
@@ -160,9 +155,9 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%', width: '100%' }}
-      onDisconnected={onLeave} // A lógica de resumo será tratada pelo botão de sair na ControlBar
+      onDisconnected={handleDisconnect} 
     >
-        <CustomVideoConference onLeave={onLeave || (() => {})} />
+        <CustomVideoConference />
         <RoomAudioRenderer />
     </LiveKitRoom>
   );
