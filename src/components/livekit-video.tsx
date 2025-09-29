@@ -2,16 +2,29 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { LiveKitRoom, VideoConference, useChat, useRoomContext, useTracks } from '@livekit/components-react';
+import { 
+    LiveKitRoom, 
+    useChat, 
+    useRoomContext, 
+    useTracks,
+    GridLayout,
+    ParticipantTile,
+    RoomAudioRenderer,
+    ControlBar,
+    Chat
+} from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, PanelRightOpen, PanelRightClose, Users, Mic, Video, PhoneOff } from 'lucide-react';
 import '@livekit/components-styles';
 import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-audio-flow';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
-import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Track } from 'livekit-client';
+import { Button } from './ui/button';
+import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
+
 
 interface LiveKitVideoProps {
   roomName: string;
@@ -34,6 +47,53 @@ const createDummyRecorder = () => ({
   removeEventListener: () => {},
   ondataavailable: null,
 });
+
+
+const CustomVideoConference = () => {
+    const [isChatOpen, setIsChatOpen] = useState(true);
+    const room = useRoomContext();
+    const isMobile = useIsMobile();
+
+     useEffect(() => {
+        if (isMobile) {
+            setIsChatOpen(false);
+        }
+    }, [isMobile]);
+
+    return (
+        <div className="flex h-full w-full bg-card text-foreground">
+            <div className="flex-1 flex flex-col p-4 gap-4">
+                <GridLayout tracks={useTracks([Track.Source.Camera, Track.Source.ScreenShare])}>
+                    <ParticipantTile />
+                </GridLayout>
+                 <ControlBar
+                    controls={{
+                        microphone: true,
+                        camera: true,
+                        screenShare: true,
+                        chat: false, // We use a custom chat toggle
+                        leave: true,
+                    }}
+                    variation='minimal'
+                    className="!bg-transparent !justify-center"
+                 />
+            </div>
+            {isChatOpen && (
+                <div className="w-full md:w-80 lg:w-96 flex flex-col bg-accent/30 border-l border-border h-full">
+                     <Chat />
+                </div>
+            )}
+             <Button 
+                onClick={() => setIsChatOpen(!isChatOpen)}
+                variant="ghost"
+                size="icon"
+                className="absolute top-4 right-4 z-10 text-foreground"
+            >
+                {isChatOpen ? <PanelRightClose /> : <PanelRightOpen />}
+            </Button>
+        </div>
+    );
+};
 
 
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
@@ -171,7 +231,8 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       onDisconnected={handleDisconnected}
       connectOptions={{ autoSubscribe: true }}
     >
-      <VideoConference />
+       <CustomVideoConference />
+       <RoomAudioRenderer />
       {isSummarizing && (
         <div className="absolute top-0 left-0 w-full h-full bg-black/50 flex items-center justify-center z-50">
            <div className="flex flex-col items-center gap-4 text-white">

@@ -28,6 +28,28 @@ body {
     --input: 240 3.7% 15.9%;
     --ring: 142 71% 45%;
     --radius: 0.8rem;
+
+     /* LiveKit Theme */
+    --lk-border-radius: var(--radius);
+    --lk-bg: hsl(240 10% 10%);
+    --lk-bg-accent: hsl(142 71% 45% / 0.1);
+    --lk-bg-accent-hover: hsl(142 71% 45% / 0.2);
+    --lk-text-color: hsl(var(--foreground));
+    --lk-text-color-accent: hsl(var(--primary));
+    --lk-participant-bg: hsl(240 10% 15%);
+    --lk-participant-fg: hsl(var(--foreground));
+    --lk-participant-fg-accent: hsl(var(--primary));
+    --lk-border-color: hsl(var(--border));
+    --lk-button-bg: hsl(var(--card));
+    --lk-button-bg-hover: hsl(var(--accent));
+    --lk-button-fg: hsl(var(--foreground));
+    --lk-button-danger-bg: hsl(var(--destructive));
+    --lk-button-danger-bg-hover: hsl(var(--destructive) / 0.9);
+    --lk-button-danger-fg: hsl(var(--destructive-foreground));
+    --lk-chat-bubble-bg-local: hsl(142, 71%, 35%);
+    --lk-chat-bubble-bg-remote: hsl(var(--accent));
+    --lk-chat-bubble-fg-local: hsl(0, 0%, 98%);
+    --lk-chat-bubble-fg-remote: hsl(var(--foreground));
   }
 
   .dark {
