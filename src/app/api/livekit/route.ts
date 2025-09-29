@@ -11,12 +11,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Missing "room" or "user" query parameter' }, { status: 400 });
   }
 
-  const apiKey = process.env.LIVEKIT_API_KEY;
-  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  // ===================================================================
+  //           COLE SUAS CHAVES DO LIVEKIT AQUI
+  // ===================================================================
+  const apiKey = "COLE_SUA_API_KEY_AQUI";
+  const apiSecret = "COLE_SUA_API_SECRET_AQUI";
+  // O NEXT_PUBLIC_LIVEKIT_URL continua no .env, mas se não funcionar, pode colar aqui também.
   const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
+  // ===================================================================
 
-  if (!apiKey || !apiSecret || !wsUrl) {
-    return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+  if (!apiKey || !apiSecret || !wsUrl || apiKey === 'COLE_SUA_API_KEY_AQUI') {
+    return NextResponse.json({ error: 'Server misconfigured. Please add your LiveKit credentials.' }, { status: 500 });
   }
 
   const at = new AccessToken(apiKey, apiSecret, {
