@@ -53,7 +53,7 @@ export default function LoginPage() {
       toast({
         variant: 'destructive',
         title: 'Erro de Login',
-        description: 'Verifique seu e-mail e senha e tente novamente.',
+        description: 'Verifique seu e-mail e senha e tente novamente. (auth/invalid-credential)',
       });
     } finally {
       setIsLoading(false);
@@ -70,7 +70,7 @@ export default function LoginPage() {
       toast({
         variant: 'destructive',
         title: 'Erro no Login com Google',
-        description: 'Não foi possível fazer login com o Google. Tente novamente.',
+        description: `Ocorreu um erro: ${error.message}`,
       });
     } finally {
       setIsGoogleLoading(false);
