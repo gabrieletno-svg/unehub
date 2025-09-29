@@ -22,7 +22,7 @@ import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { Track, RoomEvent } from 'livekit-client';
 import { Button } from './ui/button';
-import { useIsMobile } from '@/hooks/use-is-mobile';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface LiveKitVideoProps {
   roomName: string;
@@ -81,27 +81,27 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => 
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const { chatMessages } = useChat();
-  const room = useRoomContext();
   const didSummarize = useRef(false);
 
   const handleSummarize = useCallback(async () => {
+    // Evita sumarizar múltiplas vezes
     if (didSummarize.current || !currentUser) return;
     didSummarize.current = true;
-    
+
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-    
+
+    // Não gera resumo se não houver conversa
     if (chatTranscript.trim() === '') {
-      toast({ title: 'Nenhuma conversa para resumir.', variant: 'default' });
-      onLeave?.();
+      console.log('Nenhuma conversa para resumir.');
       return;
     }
-    
+
     toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
 
     try {
       const result = await summarizeTranscriptAndAudio({
         transcript: chatTranscript,
-        audioDataUri: '', 
+        audioDataUri: '', // O modelo do Gemini não precisa do áudio se a transcrição for fornecida
       });
 
       if (result.summary) {
@@ -116,32 +116,25 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => 
           description: 'Você pode encontrá-lo na página de Reuniões.',
         });
       } else {
-         throw new Error("O resumo veio vazio.");
+        throw new Error('O resumo da IA veio vazio.');
       }
     } catch (error) {
-      console.error('Error summarizing chat:', error);
+      console.error('Erro ao sumarizar a conversa:', error);
       toast({
         variant: 'destructive',
         title: 'Erro no Resumo',
         description: 'A IA não conseguiu gerar o resumo da conversa.',
       });
-    } finally {
-        onLeave?.();
     }
-  }, [roomName, currentUser, toast, chatMessages, onLeave]);
+  }, [roomName, currentUser, toast, chatMessages]);
 
+  // useEffect para rodar a lógica de sumarização na saída
   useEffect(() => {
-    const handleDisconnected = () => {
+    // A função de limpeza do useEffect é o local perfeito para a lógica de "saída"
+    return () => {
       handleSummarize();
     };
-
-    room.on(RoomEvent.Disconnected, handleDisconnected);
-
-    return () => {
-      room.off(RoomEvent.Disconnected, handleDisconnected);
-    };
-  }, [room, handleSummarize]);
-
+  }, [handleSummarize]);
 
   return (
     <>
@@ -203,10 +196,9 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      onDisconnected={onLeave} // This will trigger the state change on the parent page
+      onDisconnected={onLeave} // Esta é a maneira correta de lidar com a desconexão
     >
       <RoomManager roomName={roomName} onLeave={onLeave}/>
     </LiveKitRoom>
   );
 }
-
