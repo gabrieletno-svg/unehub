@@ -31,18 +31,69 @@ interface LiveKitVideoProps {
  * CustomVideoConference é o componente que renderiza a UI da reunião.
  * Ele vive dentro do LiveKitRoom para ter acesso ao contexto.
  */
-const CustomVideoConference = () => {
+const CustomVideoConference = ({ onLeave }: { onLeave: () => void }) => {
+  const { toast } = useToast();
+  const { currentUser } = useAuth();
+  const { chatMessages } = useChatCore();
+  
+  const roomName = useTracks([Track.Source.Camera], { onlySubscribed: false })[0]?.sid.split('_')[0] ?? '';
+
+  const handleDisconnect = useCallback(async () => {
+    if (!currentUser) {
+      onLeave?.();
+      return;
+    }
+
+    const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
+    
+    if (chatTranscript.trim() !== '') {
+      toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
+      try {
+        // Assume que a gravação de áudio não é necessária por enquanto para simplificar
+        const result = await summarizeTranscriptAndAudio({
+          transcript: chatTranscript,
+          audioDataUri: '',
+        });
+
+        if (result.summary) {
+          await addDoc(collection(db, 'summaries'), {
+            uid: currentUser.uid,
+            roomName: roomName,
+            summary: result.summary,
+            createdAt: Timestamp.now(),
+          });
+          toast({
+            title: 'Resumo da IA Salvo!',
+            description: 'Você pode encontrá-lo na página de Reuniões.',
+          });
+        } else {
+          throw new Error('O resumo da IA veio vazio.');
+        }
+      } catch (error) {
+        console.error('Erro ao sumarizar a conversa:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Erro no Resumo',
+          description: 'A IA não conseguiu gerar o resumo da conversa.',
+        });
+      }
+    }
+    
+    onLeave?.();
+  }, [currentUser, onLeave, chatMessages, roomName, toast]);
+
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
 
   return (
     <LayoutContextProvider>
         <div className="flex flex-col h-full w-full">
-            <div className="flex-grow">
+            <div className="flex-grow" style={{minHeight: 0}}>
                 <GridLayout tracks={tracks} style={{ height: '100%', width: '100%' }}>
                     <ParticipantTile />
                 </GridLayout>
             </div>
             <ControlBar
+                onDisconnected={handleDisconnect}
                 controls={{
                     microphone: true,
                     camera: true,
@@ -61,8 +112,6 @@ const CustomVideoConference = () => {
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
-  const { currentUser } = useAuth();
-  const { chatMessages } = useChatCore();
   
   useEffect(() => {
     if (!userName || !roomName) return;
@@ -93,51 +142,6 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
 
     fetchToken();
   }, [userName, roomName, toast, onLeave]);
-
-  const handleDisconnect = useCallback(async () => {
-    if (!currentUser) {
-        onLeave?.();
-        return;
-    };
-
-    const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-    
-    if (chatTranscript.trim() !== '') {
-      toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
-      try {
-        const result = await summarizeTranscriptAndAudio({
-          transcript: chatTranscript,
-          audioDataUri: '',
-        });
-
-        if (result.summary) {
-          await addDoc(collection(db, 'summaries'), {
-            uid: currentUser.uid,
-            roomName: roomName,
-            summary: result.summary,
-            createdAt: Timestamp.now(),
-          });
-          toast({
-            title: 'Resumo da IA Salvo!',
-            description: 'Você pode encontrá-lo na página de Reuniões.',
-          });
-        } else {
-          throw new Error('O resumo da IA veio vazio.');
-        }
-      } catch (error) {
-        console.error('Erro ao sumarizar a conversa:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Erro no Resumo',
-          description: 'A IA não conseguiu gerar o resumo da conversa.',
-        });
-      }
-    }
-    
-    // Sempre chama onLeave no final para garantir o redirecionamento.
-    onLeave?.();
-
-  }, [currentUser, onLeave, chatMessages, roomName, toast]);
   
   if (token === '') {
     return (
@@ -156,9 +160,9 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%', width: '100%' }}
-      onDisconnected={handleDisconnect}
+      onDisconnected={onLeave} // A lógica de resumo será tratada pelo botão de sair na ControlBar
     >
-        <CustomVideoConference />
+        <CustomVideoConference onLeave={onLeave || (() => {})} />
         <RoomAudioRenderer />
     </LiveKitRoom>
   );
