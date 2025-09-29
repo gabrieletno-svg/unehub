@@ -1,12 +1,15 @@
-
 'use client';
 
+import {
+  useChatCore,
+  LayoutContextProvider,
+  PreJoin,
+} from '@livekit/components-react';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
   VideoConference,
-  useChat,
 } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -22,10 +25,9 @@ interface LiveKitVideoProps {
   onLeave?: () => void;
 }
 
-// Este componente existe apenas para obter as mensagens do chat de dentro do contexto da sala
-// e passá-las para a função de desconexão. Ele não renderiza nada.
+// A new component to get chat messages from within the room context
 const ChatSummaryHandler = ({ onMessagesFetched }: { onMessagesFetched: (messages: string) => void }) => {
-  const { chatMessages } = useChat();
+  const { chatMessages } = useChatCore();
   const messagesRef = useRef<string>('');
 
   useEffect(() => {
@@ -39,6 +41,7 @@ const ChatSummaryHandler = ({ onMessagesFetched }: { onMessagesFetched: (message
 
 export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
+  const [preJoin, setPreJoin] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const chatHistoryRef = useRef<string>('');
@@ -54,9 +57,11 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
     if (chatHistory.trim() !== '') {
         toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
         try {
+            // Note: In this version, audio data is not passed. 
+            // The summary is based on the chat transcript only.
             const result = await summarizeTranscriptAndAudio({
                 transcript: chatHistory,
-                audioDataUri: '', // Audio is not being recorded in this version
+                audioDataUri: '', 
             });
 
             if (result.summary) {
@@ -135,11 +140,24 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       style={{ height: '100dvh' }}
       onDisconnected={handleDisconnect}
     >
-        <VideoConference />
-        <RoomAudioRenderer />
-        <ChatSummaryHandler onMessagesFetched={(messages) => {
-            chatHistoryRef.current = messages;
-        }}/>
+       {preJoin ? (
+        <PreJoin
+          defaults={{
+            username: userName,
+            videoEnabled: true,
+            audioEnabled: true,
+          }}
+          onSubmit={() => setPreJoin(false)}
+        />
+      ) : (
+        <>
+            <VideoConference />
+            <RoomAudioRenderer />
+            <ChatSummaryHandler onMessagesFetched={(messages) => {
+                chatHistoryRef.current = messages;
+            }}/>
+        </>
+      )}
     </LiveKitRoom>
   );
 }
