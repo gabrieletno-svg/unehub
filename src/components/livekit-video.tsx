@@ -32,18 +32,23 @@ interface LiveKitVideoProps {
 
 // Dummy recorder para simular a gravação de áudio sem quebrar a lógica.
 // A gravação real de áudio do lado do cliente a partir de múltiplos participantes é complexa.
-const createDummyRecorder = () => ({
+const createDummyRecorder = (onStopCallback: () => void) => ({
   start: () => console.log('Dummy recorder started.'),
-  stop: () => console.log('Dummy recorder stopped.'),
+  stop: () => {
+    console.log('Dummy recorder stopped.');
+    // Chama o callback quando 'stop' é invocado.
+    if (onStopCallback) {
+      onStopCallback();
+    }
+  },
   addEventListener: (event: string, listener: () => void) => {
     // Para o fluxo de sumarização, precisamos que o evento 'stop' seja disparado.
-    // Vamos chamá-lo imediatamente quando 'stop' for chamado.
     if (event === 'stop') {
-      setTimeout(listener, 0);
+        // O onStopCallback já lida com a lógica
     }
   },
   removeEventListener: () => {},
-  ondataavailable: null,
+  // ondataavailable: null,
 });
 
 const CustomVideoConference = () => {
@@ -92,98 +97,78 @@ const CustomVideoConference = () => {
   );
 };
 
-const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => void }) => {
+const RoomManager = ({ roomName }: { roomName: string;}) => {
   const { toast } = useToast();
   const [isSummarizing, setIsSummarizing] = useState(false);
   const mediaRecorderRef = useRef<any | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const { currentUser } = useAuth();
   const { chatMessages } = useChat();
-  const room = useRoomContext();
   const isRecordingRef = useRef(false);
 
   const stopRecordingAndSummarize = useCallback(async () => {
-    if (!mediaRecorderRef.current || !isRecordingRef.current) return;
+    
+    // Evita múltiplas execuções
+    if (isSummarizing) return;
+
+    setIsSummarizing(true);
+    toast({ title: 'Processando Resumo da IA...', description: 'Aguarde um momento.' });
 
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
+    const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/ogg' });
+    const base64Audio = 'data:audio/ogg;base64,';
 
-    const stopListener = async () => {
-      setIsSummarizing(true);
-      toast({ title: 'Processando Resumo da IA...', description: 'Aguarde um momento.' });
+    try {
+      const result = await summarizeTranscriptAndAudio({
+        transcript: chatTranscript,
+        audioDataUri: base64Audio,
+      });
 
-      // O áudio dummy não tem dados reais, então passamos uma string vazia.
-      const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/ogg' });
-      const base64Audio = 'data:audio/ogg;base64,';
-
-      try {
-        const result = await summarizeTranscriptAndAudio({
-          transcript: chatTranscript,
-          audioDataUri: base64Audio,
+      if (result.summary && currentUser) {
+        await addDoc(collection(db, 'summaries'), {
+          uid: currentUser.uid,
+          roomName: roomName,
+          summary: result.summary,
+          createdAt: Timestamp.now(),
         });
-
-        if (result.summary && currentUser) {
-          await addDoc(collection(db, 'summaries'), {
-            uid: currentUser.uid,
-            roomName: roomName,
-            summary: result.summary,
-            createdAt: Timestamp.now(),
-          });
-          toast({
-            title: 'Resumo da IA Salvo!',
-            description: 'Você pode encontrá-lo na página de Reuniões.',
-          });
-        }
-      } catch (error) {
-        console.error('Error summarizing audio:', error);
         toast({
-          variant: 'destructive',
-          title: 'Erro no Resumo',
-          description: 'A IA não conseguiu gerar o resumo. A transcrição do chat foi usada como contexto.',
+          title: 'Resumo da IA Salvo!',
+          description: 'Você pode encontrá-lo na página de Reuniões.',
         });
-      } finally {
-        setIsSummarizing(false);
-        audioChunksRef.current = [];
-        mediaRecorderRef.current.removeEventListener('stop', stopListener);
       }
-    };
-
-    mediaRecorderRef.current.addEventListener('stop', stopListener);
-    mediaRecorderRef.current.stop();
-    isRecordingRef.current = false;
-  }, [roomName, currentUser, toast, chatMessages]);
+    } catch (error) {
+      console.error('Error summarizing audio:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Erro no Resumo',
+        description: 'A IA não conseguiu gerar o resumo.',
+      });
+    } finally {
+        // Não resetar isSummarizing aqui para evitar re-tentativas
+    }
+  }, [roomName, currentUser, toast, chatMessages, isSummarizing]);
 
 
   useEffect(() => {
+    // Inicia a "gravação" quando o componente é montado
     if (!isRecordingRef.current) {
-        mediaRecorderRef.current = createDummyRecorder();
+        mediaRecorderRef.current = createDummyRecorder(() => {});
         audioChunksRef.current = [];
-
-        mediaRecorderRef.current.addEventListener('dataavailable', (event: any) => {
-             if (event.data.size > 0) audioChunksRef.current.push(event.data);
-        });
-
         mediaRecorderRef.current.start();
         isRecordingRef.current = true;
         toast({ title: 'Gravação da IA iniciada', description: 'A IA está ouvindo para gerar o resumo.' });
     }
 
-    const handleLeave = () => {
-      if (isRecordingRef.current) {
-        stopRecordingAndSummarize();
-      }
-      onLeave?.();
-    };
-
-    room.on('disconnected', handleLeave);
-
+    // A função de limpeza do useEffect é o local correto para a lógica de "saída"
     return () => {
-      room.off('disconnected', handleLeave);
-      // Garante que a sumarização aconteça se o componente for desmontado
-      if (room.state !== 'disconnected' && isRecordingRef.current) {
-        stopRecordingAndSummarize();
+      if (isRecordingRef.current) {
+          mediaRecorderRef.current.stop();
+          isRecordingRef.current = false;
+          stopRecordingAndSummarize();
       }
     };
-  }, [room, onLeave, stopRecordingAndSummarize]);
+    // Adicionamos stopRecordingAndSummarize às dependências, pois agora está envolvido no cleanup.
+  }, [stopRecordingAndSummarize, toast]);
 
 
   return (
@@ -255,7 +240,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       style={{ height: '100%' }}
       onDisconnected={onLeave}
     >
-      <RoomManager roomName={roomName} onLeave={onLeave} />
+      <RoomManager roomName={roomName} />
     </LiveKitRoom>
   );
 }
