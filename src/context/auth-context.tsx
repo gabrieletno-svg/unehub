@@ -16,14 +16,6 @@ import { app } from '@/lib/firebase';
 const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
-// Mock user to bypass login
-const mockUser = {
-  uid: 'mock-user-uid',
-  email: 'test@test.com',
-  displayName: 'Test User',
-} as User;
-
-
 interface AuthContextType {
   currentUser: User | null;
   loading: boolean;
@@ -44,8 +36,17 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [currentUser] = useState<User | null>(mockUser);
-  const [loading] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setLoading(false);
+    });
+
+    return unsubscribe;
+  }, []);
 
   const value = {
     currentUser,
@@ -56,5 +57,5 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loginWithGoogle: () => signInWithPopup(auth, googleProvider),
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
 }
