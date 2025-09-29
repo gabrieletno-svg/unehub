@@ -27,5 +27,5 @@ export async function POST(req: NextRequest) {
 
   const token = await at.toJwt();
 
-  return NextResponse.json({ token, wsUrl });
+  return NextResponse.json({ token });
 }
