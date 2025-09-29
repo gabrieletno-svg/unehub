@@ -178,12 +178,13 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => 
 
   useEffect(() => {
     startRecording();
-    room.on('disconnected', handleDisconnected);
+    // This was the source of the error. The `ControlBar`'s leave button handles the disconnect.
+    // room.on('disconnected', handleDisconnected);
 
     return () => {
-        room.off('disconnected', handleDisconnected);
+        // room.off('disconnected', handleDisconnected);
         // Ensure recording is stopped if component unmounts unexpectedly
-        if(isRecording) {
+        if(isRecording && room.state !== 'disconnected') {
             handleDisconnected();
         }
     }
@@ -255,6 +256,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       data-lk-theme="default"
       style={{ height: '100%' }}
       connectOptions={{ autoSubscribe: true }}
+      onDisconnected={onLeave}
     >
        <RoomManager roomName={roomName} onLeave={onLeave} />
     </LiveKitRoom>
