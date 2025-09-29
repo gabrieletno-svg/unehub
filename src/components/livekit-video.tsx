@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -23,23 +22,21 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
   useEffect(() => {
     if (!userName || !roomName) return;
 
-    // Função auto-executável para buscar o token
     (async () => {
       try {
         const response = await fetch(`/api/livekit?room=${roomName}&user=${userName}`);
-        if (!response.ok) {
-          throw new Error('Falha ao buscar o token de acesso.');
-        }
         const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Falha ao buscar o token de acesso.');
+        }
         setToken(data.token);
       } catch (error: any) {
         console.error('Error fetching LiveKit token:', error);
         toast({
           variant: 'destructive',
           title: 'Erro de Conexão',
-          description: error.message || 'Não foi possível se conectar à sala. Tente novamente.',
+          description: error.message || 'Não foi possível se conectar à sala. Verifique suas chaves de API.',
         });
-        // Se falhar, chama a função para sair e voltar à tela anterior.
         onLeave?.();
       }
     })();
@@ -61,7 +58,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       token={token}
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
-      style={{ height: '100dvh' }}
+      style={{ height: '100%' }}
       onDisconnected={onLeave}
       connectOptions={{
         autoSubscribe: true,
