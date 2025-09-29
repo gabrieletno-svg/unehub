@@ -1,10 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  LiveKitRoom,
-  VideoConference,
-} from '@livekit/components-react';
+import { LiveKitRoom, VideoConference } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import '@livekit/components-styles';
@@ -12,39 +9,52 @@ import '@livekit/components-styles';
 interface LiveKitVideoProps {
   roomName: string;
   userName: string;
+  apiKey: string;
+  apiSecret: string;
+  wsUrl: string;
   onLeave?: () => void;
 }
 
-export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
+export default function LiveKitVideo({ roomName, userName, apiKey, apiSecret, wsUrl, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
-  const [wsUrl, setWsUrl] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!userName || !roomName) return;
+    if (!userName || !roomName || !apiKey || !apiSecret || !wsUrl) return;
 
     (async () => {
       try {
-        const response = await fetch(`/api/livekit?room=${roomName}&user=${userName}`);
+        const response = await fetch(`/api/livekit`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            room: roomName,
+            user: userName,
+            apiKey,
+            apiSecret,
+            wsUrl,
+          }),
+        });
         const data = await response.json();
         if (!response.ok) {
           throw new Error(data.error || 'Falha ao buscar o token de acesso.');
         }
         setToken(data.token);
-        setWsUrl(data.wsUrl);
       } catch (error: any) {
         console.error('Error fetching LiveKit token:', error);
         toast({
           variant: 'destructive',
           title: 'Erro de Conexão',
-          description: error.message || 'Não foi possível se conectar à sala. Verifique suas chaves de API.',
+          description: error.message || 'Não foi possível se conectar à sala.',
         });
         onLeave?.();
       }
     })();
-  }, [userName, roomName, toast, onLeave]);
+  }, [userName, roomName, apiKey, apiSecret, wsUrl, toast, onLeave]);
 
-  if (token === '' || wsUrl === '') {
+  if (token === '') {
     return (
         <div className="flex flex-col items-center justify-center h-full w-full bg-card">
             <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
