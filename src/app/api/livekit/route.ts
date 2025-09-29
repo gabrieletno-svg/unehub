@@ -4,14 +4,19 @@ import { AccessToken } from 'livekit-server-sdk';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(req: NextRequest) {
-  const { room, username, apiKey, apiSecret, wsUrl } = await req.json();
+  const { room, username } = await req.json();
 
-  if (!room || !username || !apiKey || !apiSecret || !wsUrl) {
-    return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
+  // Lê as credenciais das variáveis de ambiente no servidor
+  const apiKey = process.env.LIVEKIT_API_KEY;
+  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
+
+  if (!room || !username) {
+    return NextResponse.json({ error: 'Missing required parameters: room and username' }, { status: 400 });
   }
 
   if (!apiKey || !apiSecret || !wsUrl) {
-    return NextResponse.json({ error: 'Server misconfigured. LiveKit credentials are required.' }, { status: 500 });
+    return NextResponse.json({ error: 'Server misconfigured. LiveKit credentials are required in .env file.' }, { status: 500 });
   }
 
   const at = new AccessToken(apiKey, apiSecret, {

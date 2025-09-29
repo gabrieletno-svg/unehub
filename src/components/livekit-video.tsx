@@ -9,18 +9,15 @@ import '@livekit/components-styles';
 interface LiveKitVideoProps {
   roomName: string;
   userName: string;
-  apiKey: string;
-  apiSecret: string;
-  wsUrl: string;
   onLeave?: () => void;
 }
 
-export default function LiveKitVideo({ roomName, userName, apiKey, apiSecret, wsUrl, onLeave }: LiveKitVideoProps) {
+export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!userName || !roomName || !apiKey || !apiSecret || !wsUrl) return;
+    if (!userName || !roomName) return;
 
     (async () => {
       try {
@@ -31,10 +28,7 @@ export default function LiveKitVideo({ roomName, userName, apiKey, apiSecret, ws
           },
           body: JSON.stringify({
             room: roomName,
-            user: userName,
-            apiKey,
-            apiSecret,
-            wsUrl,
+            username: userName, // O corpo da requisição espera 'username'
           }),
         });
         const data = await response.json();
@@ -47,12 +41,12 @@ export default function LiveKitVideo({ roomName, userName, apiKey, apiSecret, ws
         toast({
           variant: 'destructive',
           title: 'Erro de Conexão',
-          description: error.message || 'Não foi possível se conectar à sala.',
+          description: error.message || 'Não foi possível se conectar à sala. Verifique as chaves de API no ambiente.',
         });
         onLeave?.();
       }
     })();
-  }, [userName, roomName, apiKey, apiSecret, wsUrl, toast, onLeave]);
+  }, [userName, roomName, toast, onLeave]);
 
   if (token === '') {
     return (
@@ -68,7 +62,8 @@ export default function LiveKitVideo({ roomName, userName, apiKey, apiSecret, ws
       video={true}
       audio={true}
       token={token}
-      serverUrl={wsUrl}
+      // O serverUrl é lido automaticamente do ambiente no lado do cliente
+      serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
       onDisconnected={onLeave}
