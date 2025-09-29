@@ -15,6 +15,11 @@ export default function MeetingsPage() {
   const [user, setUser] = useState('');
   const [isJoining, setIsJoining] = useState(false);
 
+  // Se o estado for para entrar, mas os dados não estiverem lá, resete
+  if (isJoining && (!room || !user)) {
+    setIsJoining(false);
+  }
+
   if (isJoining && room && user) {
     return (
       <main className="h-full w-full flex-1">
@@ -23,7 +28,7 @@ export default function MeetingsPage() {
           userName={user} 
           onLeave={() => {
             setIsJoining(false);
-            // Redireciona de volta para a página de reuniões para evitar ficar preso na sala
+            // Reseta a URL para evitar que o usuário fique preso na sala ao recarregar
             router.push('/meetings');
           }} 
         />

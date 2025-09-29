@@ -17,6 +17,7 @@ interface LiveKitVideoProps {
 
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
+  const [wsUrl, setWsUrl] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
           throw new Error(data.error || 'Falha ao buscar o token de acesso.');
         }
         setToken(data.token);
+        setWsUrl(data.wsUrl);
       } catch (error: any) {
         console.error('Error fetching LiveKit token:', error);
         toast({
@@ -42,7 +44,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
     })();
   }, [userName, roomName, toast, onLeave]);
 
-  if (token === '') {
+  if (token === '' || wsUrl === '') {
     return (
         <div className="flex flex-col items-center justify-center h-full w-full bg-card">
             <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
@@ -56,7 +58,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       video={true}
       audio={true}
       token={token}
-      serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
+      serverUrl={wsUrl}
       data-lk-theme="default"
       style={{ height: '100%' }}
       onDisconnected={onLeave}

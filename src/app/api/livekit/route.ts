@@ -32,5 +32,5 @@ export async function GET(req: NextRequest) {
 
   const token = await at.toJwt();
 
-  return NextResponse.json({ token });
+  return NextResponse.json({ token, wsUrl });
 }
