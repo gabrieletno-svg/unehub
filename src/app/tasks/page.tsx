@@ -1,12 +1,11 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, User, MoreHorizontal, Trash2, Plus } from 'lucide-react';
+import { Calendar, User, MoreHorizontal, Trash2, Plus, Check, ChevronsUpDown } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,12 +16,15 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, deleteDoc, Timestamp, orderBy } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 
 export type Task = {
@@ -43,6 +45,13 @@ export type Column = {
   title: string;
   tasks: Task[];
 };
+
+type SelectableItem = {
+    id: string;
+    name: string;
+    uid: string;
+};
+
 
 const initialColumns: Omit<Column, 'tasks'>[] = [
   { id: 'todo', title: 'A Fazer' },
@@ -87,7 +96,7 @@ const TaskCard = ({ task, onMoveTask, onDeleteTask }: { task: Task, onMoveTask: 
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-         <Badge variant="secondary" className={tagColors[task.tag] || 'bg-gray-400/20 text-gray-500 border-gray-400/30'}>{task.tag}</Badge>
+         <Badge variant="secondary" className={cn(tagColors[task.tag] || 'bg-gray-400/20 text-gray-500 border-gray-400/30', 'capitalize')}>{task.tag}</Badge>
         <p className="text-sm text-muted-foreground mt-2 mb-4">{task.description}</p>
         <div className="flex justify-between items-center text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
@@ -96,13 +105,104 @@ const TaskCard = ({ task, onMoveTask, onDeleteTask }: { task: Task, onMoveTask: 
           </div>
           <div className="flex items-center gap-2">
             <User className="w-3.5 h-3.5" />
-            <span>{task.assignee}</span>
+            <span className="capitalize">{task.assignee}</span>
           </div>
         </div>
       </CardContent>
     </Card>
   );
 };
+
+
+const Combobox = ({
+  items,
+  value,
+  onSelect,
+  onDelete,
+  placeholder,
+  notFoundMessage,
+}: {
+  items: SelectableItem[];
+  value: string;
+  onSelect: (value: string) => void;
+  onDelete: (id: string, collectionName: string) => void;
+  placeholder: string;
+  notFoundMessage: string;
+}) => {
+  const [open, setOpen] = useState(false);
+
+  const formattedItems = useMemo(() => items.map(item => ({
+    value: item.name.toLowerCase(),
+    label: item.name,
+    id: item.id
+  })), [items]);
+
+  const collectionName = placeholder === 'Selecione uma tag' ? 'tags' : 'assignees';
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="w-full justify-between"
+        >
+          <span className="capitalize">
+            {value
+              ? formattedItems.find((item) => item.value === value.toLowerCase())?.label
+              : placeholder}
+          </span>
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+        <Command
+            filter={(value, search) => {
+              if (value.includes(search)) return 1;
+              return 0;
+            }}
+        >
+          <CommandInput placeholder={placeholder} onValueChange={onSelect}/>
+          <CommandList>
+            <CommandEmpty>
+                <div className="p-2 text-sm">
+                    {notFoundMessage} <span className="font-semibold capitalize">{value}</span>
+                </div>
+            </CommandEmpty>
+            <CommandGroup>
+              {formattedItems.map((item) => (
+                <CommandItem
+                  key={item.id}
+                  value={item.value}
+                  onSelect={(currentValue) => {
+                    onSelect(currentValue === value ? '' : currentValue);
+                    setOpen(false);
+                  }}
+                  className="flex justify-between items-center"
+                >
+                  <div className="flex items-center">
+                    <Check
+                      className={cn(
+                        'mr-2 h-4 w-4',
+                        value.toLowerCase() === item.value ? 'opacity-100' : 'opacity-0'
+                      )}
+                    />
+                    <span className="capitalize">{item.label}</span>
+                  </div>
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onDelete(item.id, collectionName);}}>
+                      <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive"/>
+                  </Button>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 
 
 export default function TasksPage() {
@@ -114,9 +214,44 @@ export default function TasksPage() {
   const [newTaskDescription, setNewTaskDescription] = useState('');
   const [newTaskTag, setNewTaskTag] = useState('');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
+  
+  const [tags, setTags] = useState<SelectableItem[]>([]);
+  const [assignees, setAssignees] = useState<SelectableItem[]>([]);
 
   const { currentUser } = useAuth();
   const { toast } = useToast();
+
+  const useCollection = (collectionName: string) => {
+    const [items, setItems] = useState<SelectableItem[]>([]);
+    
+    useEffect(() => {
+        if (!currentUser) {
+            setItems([]);
+            return;
+        }
+
+        const q = query(
+            collection(db, collectionName), 
+            where("uid", "==", currentUser.uid),
+            orderBy("name", "asc")
+        );
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const fetchedItems = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SelectableItem));
+            setItems(fetchedItems);
+        });
+
+        return () => unsubscribe();
+    }, [currentUser, collectionName]);
+
+    return items;
+  };
+  
+  const fetchedTags = useCollection('tags');
+  const fetchedAssignees = useCollection('assignees');
+
+  useEffect(() => setTags(fetchedTags), [fetchedTags]);
+  useEffect(() => setAssignees(fetchedAssignees), [fetchedAssignees]);
+
 
   const fetchTasks = useCallback(() => {
     if (!currentUser) {
@@ -175,6 +310,24 @@ export default function TasksPage() {
     }
   };
 
+  const manageItem = async (collectionName: string, itemName: string) => {
+    if (!currentUser || !itemName) return;
+    
+    const itemNameLower = itemName.toLowerCase();
+    const collectionRef = collection(db, collectionName);
+    const existingItems = collectionName === 'tags' ? tags : assignees;
+
+    const existingItem = existingItems.find(item => item.name.toLowerCase() === itemNameLower);
+
+    if (!existingItem) {
+        await addDoc(collectionRef, {
+            uid: currentUser.uid,
+            name: itemName,
+            createdAt: Timestamp.now()
+        });
+    }
+  }
+
   const handleAddNewTask = async () => {
     if (!currentUser || !newTaskTitle || !newTaskTag || !newTaskAssignee) {
       toast({
@@ -186,7 +339,9 @@ export default function TasksPage() {
     }
 
     try {
-        // Add the task
+        await manageItem('tags', newTaskTag);
+        await manageItem('assignees', newTaskAssignee);
+        
         await addDoc(collection(db, "tasks"), {
             uid: currentUser.uid,
             title: newTaskTitle,
@@ -197,7 +352,6 @@ export default function TasksPage() {
             column: 'todo',
         });
         
-        // Add a notification for the new task
         await addDoc(collection(db, "notifications"), {
             uid: currentUser.uid,
             message: `Nova tarefa adicionada: "${newTaskTitle}"`,
@@ -238,6 +392,21 @@ export default function TasksPage() {
           });
       }
   };
+
+  const handleDeleteSelectableItem = async (id: string, collectionName: string) => {
+      if (!confirm(`Tem certeza que deseja excluir este item?`)) return;
+      try {
+          await deleteDoc(doc(db, collectionName, id));
+           toast({
+              title: "Item excluído!",
+          });
+      } catch (error) {
+          toast({
+              variant: "destructive",
+              title: "Erro ao excluir item",
+          });
+      }
+  }
 
   const resetAndCloseDialog = () => {
     setNewTaskTitle('');
@@ -314,30 +483,29 @@ export default function TasksPage() {
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
                         <Label htmlFor="tag" className="text-right">Tag</Label>
-                            <Select onValueChange={setNewTaskTag} value={newTaskTag}>
-                            <SelectTrigger className="col-span-3">
-                                <SelectValue placeholder="Selecione uma tag" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Marketing">Marketing</SelectItem>
-                                <SelectItem value="Desenvolvimento">Desenvolvimento</SelectItem>
-                                <SelectItem value="Design">Design</SelectItem>
-                            </SelectContent>
-                        </Select>
+                         <div className="col-span-3">
+                            <Combobox
+                                items={tags}
+                                value={newTaskTag}
+                                onSelect={setNewTaskTag}
+                                onDelete={handleDeleteSelectableItem}
+                                placeholder="Selecione uma tag"
+                                notFoundMessage="Pressione Enter para adicionar:"
+                            />
+                        </div>
                     </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
                         <Label htmlFor="assignee" className="text-right">Responsável</Label>
-                        <Select onValueChange={setNewTaskAssignee} value={newTaskAssignee}>
-                            <SelectTrigger className="col-span-3">
-                                <SelectValue placeholder="Selecione um responsável" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="marketing">Equipe de Marketing</SelectItem>
-                                <SelectItem value="desenvolvedor">Desenvolvedor(a)</SelectItem>
-                                <SelectItem value="designer">Designer</SelectItem>
-                                <SelectItem value="eu">Eu</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div className="col-span-3">
+                           <Combobox
+                                items={assignees}
+                                value={newTaskAssignee}
+                                onSelect={setNewTaskAssignee}
+                                onDelete={handleDeleteSelectableItem}
+                                placeholder="Selecione um responsável"
+                                notFoundMessage="Pressione Enter para adicionar:"
+                            />
+                        </div>
                     </div>
                 </div>
                 <DialogFooter>
@@ -351,3 +519,4 @@ export default function TasksPage() {
     </>
   );
 }
+
