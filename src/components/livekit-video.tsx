@@ -84,24 +84,18 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => 
   const didSummarize = useRef(false);
 
   const handleSummarize = useCallback(async () => {
-    // Evita sumarizar múltiplas vezes
     if (didSummarize.current || !currentUser) return;
     didSummarize.current = true;
 
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-
-    // Não gera resumo se não houver conversa
-    if (chatTranscript.trim() === '') {
-      console.log('Nenhuma conversa para resumir.');
-      return;
-    }
+    if (chatTranscript.trim() === '') return;
 
     toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
 
     try {
       const result = await summarizeTranscriptAndAudio({
         transcript: chatTranscript,
-        audioDataUri: '', // O modelo do Gemini não precisa do áudio se a transcrição for fornecida
+        audioDataUri: '', 
       });
 
       if (result.summary) {
@@ -128,9 +122,7 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => 
     }
   }, [roomName, currentUser, toast, chatMessages]);
 
-  // useEffect para rodar a lógica de sumarização na saída
   useEffect(() => {
-    // A função de limpeza do useEffect é o local perfeito para a lógica de "saída"
     return () => {
       handleSummarize();
     };
@@ -196,7 +188,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      onDisconnected={onLeave} // Esta é a maneira correta de lidar com a desconexão
+      onDisconnected={onLeave}
     >
       <RoomManager roomName={roomName} onLeave={onLeave}/>
     </LiveKitRoom>
