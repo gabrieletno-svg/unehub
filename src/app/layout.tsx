@@ -8,6 +8,7 @@ import React from 'react';
 import { Sidebar } from '@/components/sidebar';
 import { AuthProvider } from '@/context/auth-context';
 import { Header } from '@/components/header';
+import '@livekit/components-styles';
 
 export const metadata: Metadata = {
   title: 'Une Hub',
