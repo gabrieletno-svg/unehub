@@ -20,6 +20,8 @@ import {
   Plus,
   Circle,
   Bell,
+  Target,
+  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -150,7 +152,7 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
 };
 
 
-const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoading: boolean, onToggle: (id: string, currentStatus: 'done' | 'todo') => void }) => {
+const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoading: boolean, onToggle: (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => void }) => {
     const priorities = tasks.filter(t => t.column === 'todo' || t.column === 'in-progress');
 
     return (
@@ -175,7 +177,7 @@ const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoadi
                     priorities.slice(0, 4).map((task) => (
                         <div
                             key={task.id}
-                            onClick={() => onToggle(task.id, task.column === 'done' ? 'todo' : 'done')}
+                            onClick={() => onToggle(task.id, task.column as 'done' | 'todo' | 'in-progress')}
                             className="flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors bg-accent/50 hover:bg-accent"
                         >
                             <Target
@@ -583,3 +585,5 @@ export default function HomePage() {
     </main>
   );
 }
+
+    
