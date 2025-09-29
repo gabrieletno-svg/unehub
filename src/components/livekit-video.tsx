@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
@@ -252,7 +253,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      connectOptions={{ autoSubscribe: true }}
+      onDisconnected={onLeave}
     >
       <RoomManager roomName={roomName} onLeave={onLeave} />
     </LiveKitRoom>
