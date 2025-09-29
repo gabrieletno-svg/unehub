@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/auth-context';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Activity } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
 const GoogleIcon = () => (
@@ -51,10 +51,17 @@ export default function LoginPage() {
       toast({ title: 'Login bem-sucedido!' });
       router.push('/');
     } catch (error: any) {
+      let description = 'Verifique seu e-mail e senha e tente novamente.';
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+          description = 'As credenciais fornecidas estão incorretas. Verifique seu e-mail e senha.';
+      } else if (error.code === 'auth/too-many-requests') {
+          description = 'Acesso bloqueado temporariamente devido a muitas tentativas. Tente novamente mais tarde.'
+      }
+
       toast({
         variant: 'destructive',
         title: 'Erro de Login',
-        description: 'Verifique seu e-mail e senha e tente novamente. (auth/invalid-credential)',
+        description: description,
       });
     } finally {
       setIsLoading(false);

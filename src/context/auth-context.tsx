@@ -12,9 +12,8 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
 } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import { app, auth as firebaseAuth } from '@/lib/firebase'; // Import auth from your firebase config
 
-const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
 interface AuthContextType {
@@ -42,7 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // onAuthStateChanged retorna uma função de unsubscribe
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(firebaseAuth, (user) => {
       setCurrentUser(user);
       // Uma vez que a verificação inicial é feita, o carregamento está completo para toda a sessão.
       setLoading(false);
@@ -55,10 +54,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({
     currentUser,
     loading,
-    login: (email, password) => signInWithEmailAndPassword(auth, email, password),
-    signup: (email, password) => createUserWithEmailAndPassword(auth, email, password),
-    logout: () => signOut(auth),
-    loginWithGoogle: () => signInWithPopup(auth, googleProvider),
+    login: (email, password) => signInWithEmailAndPassword(firebaseAuth, email, password),
+    signup: (email, password) => createUserWithEmailAndPassword(firebaseAuth, email, password),
+    logout: () => signOut(firebaseAuth),
+    loginWithGoogle: () => signInWithPopup(firebaseAuth, googleProvider),
   }), [currentUser, loading]);
 
   // Não renderiza os filhos até que o estado inicial de autenticação seja resolvido
