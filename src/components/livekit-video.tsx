@@ -20,9 +20,9 @@ import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-aud
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
-import { Track } from 'livekit-client';
+import { Track, RoomEvent } from 'livekit-client';
 import { Button } from './ui/button';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 
 interface LiveKitVideoProps {
   roomName: string;
@@ -52,8 +52,9 @@ const CustomVideoConference = () => {
             microphone: true,
             camera: true,
             screenShare: true,
-            chat: false, // Usamos nosso próprio botão de chat
+            chat: false, 
             leave: true,
+            fullscreen: true,
           }}
           variation="minimal"
           className="!bg-transparent !justify-center"
@@ -76,35 +77,31 @@ const CustomVideoConference = () => {
   );
 };
 
-const RoomManager = ({ roomName }: { roomName: string;}) => {
+const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => void }) => {
   const { toast } = useToast();
-  const [isSummarizing, setIsSummarizing] = useState(false);
   const { currentUser } = useAuth();
   const { chatMessages } = useChat();
-  
-  // Usamos uma ref para garantir que a sumarização seja chamada apenas uma vez.
+  const room = useRoomContext();
   const didSummarize = useRef(false);
 
-  const summarize = useCallback(async () => {
+  const handleSummarize = useCallback(async () => {
     if (didSummarize.current || !currentUser) return;
     didSummarize.current = true;
-
-    setIsSummarizing(true);
-    toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
-
+    
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
     
-    // Se não houver conversa, não há o que resumir.
     if (chatTranscript.trim() === '') {
-        setIsSummarizing(false);
-        toast({ title: 'Nenhuma conversa para resumir.', variant: 'default' });
-        return;
+      toast({ title: 'Nenhuma conversa para resumir.', variant: 'default' });
+      onLeave?.();
+      return;
     }
+    
+    toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
 
     try {
       const result = await summarizeTranscriptAndAudio({
         transcript: chatTranscript,
-        audioDataUri: '', // Passamos vazio, o modelo usará a transcrição.
+        audioDataUri: '', 
       });
 
       if (result.summary) {
@@ -122,41 +119,38 @@ const RoomManager = ({ roomName }: { roomName: string;}) => {
          throw new Error("O resumo veio vazio.");
       }
     } catch (error) {
-      console.error('Error summarizing audio:', error);
+      console.error('Error summarizing chat:', error);
       toast({
         variant: 'destructive',
         title: 'Erro no Resumo',
-        description: 'A IA não conseguiu gerar o resumo.',
+        description: 'A IA não conseguiu gerar o resumo da conversa.',
       });
     } finally {
-      setIsSummarizing(false);
+        onLeave?.();
     }
-  }, [roomName, currentUser, toast, chatMessages]);
+  }, [roomName, currentUser, toast, chatMessages, onLeave]);
 
   useEffect(() => {
-    // A função de limpeza do useEffect é o local perfeito para executar
-    // uma ação quando o componente é desmontado (ou seja, quando o usuário sai da sala).
-    return () => {
-      summarize();
+    const handleDisconnected = () => {
+      handleSummarize();
     };
-  }, [summarize]);
+
+    room.on(RoomEvent.Disconnected, handleDisconnected);
+
+    return () => {
+      room.off(RoomEvent.Disconnected, handleDisconnected);
+    };
+  }, [room, handleSummarize]);
 
 
   return (
     <>
       <CustomVideoConference />
       <RoomAudioRenderer />
-      {isSummarizing && (
-        <div className="absolute top-0 left-0 w-full h-full bg-black/50 flex items-center justify-center z-50">
-          <div className="flex flex-col items-center gap-4 text-white">
-            <Loader2 className="w-10 h-10 animate-spin" />
-            <p className="text-lg font-semibold">A IA está finalizando o resumo...</p>
-          </div>
-        </div>
-      )}
     </>
   );
 };
+
 
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
@@ -209,9 +203,10 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      onDisconnected={onLeave}
+      onDisconnected={onLeave} // This will trigger the state change on the parent page
     >
-      <RoomManager roomName={roomName} />
+      <RoomManager roomName={roomName} onLeave={onLeave}/>
     </LiveKitRoom>
   );
 }
+
