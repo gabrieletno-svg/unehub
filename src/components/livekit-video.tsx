@@ -27,17 +27,81 @@ interface LiveKitVideoProps {
   onLeave?: () => void;
 }
 
-const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => void }) => {
+/**
+ * CustomVideoConference é o componente que renderiza a UI da reunião.
+ * Ele vive dentro do LiveKitRoom para ter acesso ao contexto.
+ */
+const CustomVideoConference = () => {
+  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
+
+  return (
+    <LayoutContextProvider>
+        <div className="flex flex-col h-full w-full">
+            <div className="flex-grow">
+                <GridLayout tracks={tracks} style={{ height: '100%', width: '100%' }}>
+                    <ParticipantTile />
+                </GridLayout>
+            </div>
+            <ControlBar
+                controls={{
+                    microphone: true,
+                    camera: true,
+                    screenShare: true,
+                    chat: true,
+                    leave: true,
+                    fullscreen: true,
+                }}
+            />
+        </div>
+    </LayoutContextProvider>
+  );
+};
+
+
+export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
+  const [token, setToken] = useState<string>('');
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const { chatMessages } = useChatCore();
-  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
+  
+  useEffect(() => {
+    if (!userName || !roomName) return;
 
-  const handleSummarize = useCallback(async () => {
-    if (!currentUser) return;
+    const fetchToken = async () => {
+      try {
+        const response = await fetch(`/api/livekit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room: roomName, username: userName }),
+        });
+        if (!response.ok) {
+           const data = await response.json();
+           throw new Error(data.error || 'Falha ao buscar o token de acesso.');
+        }
+        const data = await response.json();
+        setToken(data.token);
+      } catch (error: any) {
+        console.error('Error fetching LiveKit token:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Erro de Conexão',
+          description: error.message || 'Não foi possível se conectar à sala.',
+        });
+        onLeave?.();
+      }
+    };
+
+    fetchToken();
+  }, [userName, roomName, toast, onLeave]);
+
+  const handleDisconnect = useCallback(async () => {
+    if (!currentUser) {
+        onLeave?.();
+        return;
+    };
 
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-
+    
     if (chatTranscript.trim() !== '') {
       toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
       try {
@@ -69,75 +133,11 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => 
         });
       }
     }
-  }, [roomName, currentUser, toast, chatMessages]);
+    
+    // Sempre chama onLeave no final para garantir o redirecionamento.
+    onLeave?.();
 
-  useEffect(() => {
-    // This is a workaround to call the summarize function on disconnect.
-    // The onDisconnected callback of LiveKitRoom is not always firing as expected.
-    // This effect will run when the component unmounts.
-    return () => {
-      handleSummarize();
-      onLeave?.();
-    };
-  }, [handleSummarize, onLeave]);
-
-  return (
-    <LayoutContextProvider>
-      <div className="flex flex-col h-full w-full">
-        <div className="flex-grow">
-          <GridLayout tracks={tracks} style={{ height: '100%', width: '100%' }}>
-            <ParticipantTile />
-          </GridLayout>
-        </div>
-        <ControlBar
-          controls={{
-            microphone: true,
-            camera: true,
-            screenShare: true,
-            chat: true,
-            leave: true,
-            fullscreen: true,
-          }}
-        />
-      </div>
-    </LayoutContextProvider>
-  );
-};
-
-
-export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
-  const [token, setToken] = useState<string>('');
-  const { toast } = useToast();
-  
-  useEffect(() => {
-    if (!userName || !roomName) return;
-
-    const fetchToken = async () => {
-      try {
-        const response = await fetch(`/api/livekit`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ room: roomName, username: userName }),
-        });
-        if (!response.ok) {
-           const data = await response.json();
-           throw new Error(data.error || 'Falha ao buscar o token de acesso.');
-        }
-        const data = await response.json();
-        setToken(data.token);
-      } catch (error: any) {
-        console.error('Error fetching LiveKit token:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Erro de Conexão',
-          description: error.message || 'Não foi possível se conectar à sala.',
-        });
-        onLeave?.();
-      }
-    };
-
-    fetchToken();
-  }, [userName, roomName, toast, onLeave]);
+  }, [currentUser, onLeave, chatMessages, roomName, toast]);
   
   if (token === '') {
     return (
@@ -156,9 +156,9 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%', width: '100%' }}
-      onDisconnected={onLeave}
+      onDisconnected={handleDisconnect}
     >
-        <RoomManager roomName={roomName} onLeave={onLeave} />
+        <CustomVideoConference />
         <RoomAudioRenderer />
     </LiveKitRoom>
   );
