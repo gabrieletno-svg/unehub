@@ -25,6 +25,7 @@ import { LanguageSwitcher } from '@/components/language-switcher';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 
 export function Header() {
     const { logout, currentUser } = useAuth();
@@ -55,7 +56,7 @@ export function Header() {
                 href="/"
                 className="flex items-center gap-2 font-bold text-lg"
             >
-                 Une Hub
+                 <Image src="/logo.png" alt="Logo" width={120} height={32} />
             </Link>
             <div className="flex items-center gap-2">
                 <LanguageSwitcher />
@@ -112,5 +113,3 @@ export function Header() {
         </header>
     )
 }
-
-    
