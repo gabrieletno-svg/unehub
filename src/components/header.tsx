@@ -25,7 +25,6 @@ import { LanguageSwitcher } from '@/components/language-switcher';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 
 export function Header() {
     const { logout, currentUser } = useAuth();
@@ -53,7 +52,7 @@ export function Header() {
     return (
         <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center p-4 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
             <Link href="/">
-                <Image src="/logo.png" alt="Logo" width={120} height={32} />
+                <img src="/logo.png" alt="Logo" style={{ height: '32px', width: 'auto' }} />
             </Link>
             <div className="flex items-center gap-2">
                 <LanguageSwitcher />
