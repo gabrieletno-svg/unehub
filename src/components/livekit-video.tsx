@@ -53,6 +53,7 @@ const CustomVideoConference = () => {
     const [isChatOpen, setIsChatOpen] = useState(true);
     const room = useRoomContext();
     const isMobile = useIsMobile();
+    const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
 
      useEffect(() => {
         if (isMobile) {
@@ -63,7 +64,7 @@ const CustomVideoConference = () => {
     return (
         <div className="flex h-full w-full bg-card text-foreground">
             <div className="flex-1 flex flex-col p-4 gap-4">
-                <GridLayout tracks={useTracks([Track.Source.Camera, Track.Source.ScreenShare])}>
+                <GridLayout tracks={tracks}>
                     <ParticipantTile />
                 </GridLayout>
                  <ControlBar
