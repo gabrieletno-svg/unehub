@@ -20,7 +20,7 @@ import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-aud
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
-import { Track, RoomEvent } from 'livekit-client';
+import { Track } from 'livekit-client';
 import { Button } from './ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 
@@ -56,7 +56,6 @@ const CustomVideoConference = () => {
             leave: true,
             fullscreen: true,
           }}
-          variation="minimal"
           className="!bg-transparent !justify-center"
         />
       </div>
@@ -77,25 +76,31 @@ const CustomVideoConference = () => {
   );
 };
 
-const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => void }) => {
+const RoomManager = ({ roomName }: { roomName: string; }) => {
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const { chatMessages } = useChat();
   const didSummarize = useRef(false);
+  const room = useRoomContext();
 
   const handleSummarize = useCallback(async () => {
     if (didSummarize.current || !currentUser) return;
-    didSummarize.current = true;
+    didSummarize.current = true; // Mark as summarizing to prevent duplicates
 
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-    if (chatTranscript.trim() === '') return;
+    
+    // Only summarize if there's content
+    if (chatTranscript.trim() === '') {
+      return;
+    }
 
     toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
 
     try {
+      // The AI model can derive context from the transcript alone.
       const result = await summarizeTranscriptAndAudio({
         transcript: chatTranscript,
-        audioDataUri: '', 
+        audioDataUri: '', // Sending empty as the model will use the transcript primarily.
       });
 
       if (result.summary) {
@@ -123,10 +128,14 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => 
   }, [roomName, currentUser, toast, chatMessages]);
 
   useEffect(() => {
+    // This effect runs when the component mounts and sets up a listener for when it unmounts.
+    // The return function is the cleanup function.
     return () => {
+      // This will be called when the user leaves the room and the component is about to unmount.
       handleSummarize();
     };
   }, [handleSummarize]);
+
 
   return (
     <>
@@ -188,9 +197,9 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      onDisconnected={onLeave}
+      onDisconnected={() => onLeave?.()}
     >
-      <RoomManager roomName={roomName} onLeave={onLeave}/>
+      <RoomManager roomName={roomName}/>
     </LiveKitRoom>
   );
 }
