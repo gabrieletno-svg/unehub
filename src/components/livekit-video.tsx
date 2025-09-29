@@ -9,7 +9,7 @@ import {
   ParticipantTile,
   RoomAudioRenderer,
   ControlBar,
-  useChat,
+  useChat as useChatCore,
   LayoutContextProvider,
 } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
@@ -30,13 +30,11 @@ interface LiveKitVideoProps {
 const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => void }) => {
   const { toast } = useToast();
   const { currentUser } = useAuth();
-  const { chatMessages } = useChat();
+  const { chatMessages } = useChatCore();
+  const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], { onlySubscribed: false });
 
-  const handleDisconnect = useCallback(async () => {
-    if (!currentUser) {
-      onLeave?.();
-      return;
-    }
+  const handleSummarize = useCallback(async () => {
+    if (!currentUser) return;
 
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
 
@@ -71,31 +69,37 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => 
         });
       }
     }
-    onLeave?.();
-  }, [roomName, currentUser, toast, chatMessages, onLeave]);
-  
-  const tracks = useTracks(
-    [Track.Source.Camera, Track.Source.ScreenShare],
-    { onlySubscribed: false }
-  );
+  }, [roomName, currentUser, toast, chatMessages]);
+
+  useEffect(() => {
+    // This is a workaround to call the summarize function on disconnect.
+    // The onDisconnected callback of LiveKitRoom is not always firing as expected.
+    // This effect will run when the component unmounts.
+    return () => {
+      handleSummarize();
+      onLeave?.();
+    };
+  }, [handleSummarize, onLeave]);
 
   return (
     <LayoutContextProvider>
-        <div className="flex flex-col h-full w-full">
-            <GridLayout tracks={tracks} style={{ height: 'calc(100% - 100px)'}}>
-                <ParticipantTile />
-            </GridLayout>
-            <ControlBar
-                controls={{ 
-                    microphone: true, 
-                    camera: true, 
-                    screenShare: true, 
-                    chat: true, 
-                    leave: true,
-                    fullscreen: true,
-                }} 
-            />
+      <div className="flex flex-col h-full w-full">
+        <div className="flex-grow">
+          <GridLayout tracks={tracks} style={{ height: '100%', width: '100%' }}>
+            <ParticipantTile />
+          </GridLayout>
         </div>
+        <ControlBar
+          controls={{
+            microphone: true,
+            camera: true,
+            screenShare: true,
+            chat: true,
+            leave: true,
+            fullscreen: true,
+          }}
+        />
+      </div>
     </LayoutContextProvider>
   );
 };
@@ -104,10 +108,6 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string; onLeave?: () => 
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
-  
-  const handleLeave = () => {
-    onLeave?.();
-  };
   
   useEffect(() => {
     if (!userName || !roomName) return;
@@ -156,7 +156,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%', width: '100%' }}
-      onDisconnected={handleLeave}
+      onDisconnected={onLeave}
     >
         <RoomManager roomName={roomName} onLeave={onLeave} />
         <RoomAudioRenderer />
