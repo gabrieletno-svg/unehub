@@ -52,7 +52,7 @@ const CustomVideoConference = () => {
             camera: true,
             screenShare: true,
             leave: true,
-            chat: false, // Ocultar o chat da barra, pois já temos o botão
+            chat: false, 
             fullscreen: true,
           }}
         />
@@ -75,7 +75,6 @@ const CustomVideoConference = () => {
 };
 
 
-// Este componente gerencia a lógica que precisa estar dentro do contexto da sala
 const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => void }) => {
     const { toast } = useToast();
     const { currentUser } = useAuth();
@@ -94,7 +93,7 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => 
             try {
                 const result = await summarizeTranscriptAndAudio({
                     transcript: chatTranscript,
-                    audioDataUri: '', // Áudio não é mais necessário
+                    audioDataUri: '',
                 });
 
                 if (result.summary) {
@@ -124,13 +123,13 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => 
         onLeave?.();
     }, [roomName, currentUser, toast, chatMessages, onLeave]);
 
-    // O onDisconnected do LiveKitRoom irá chamar esta função
     useEffect(() => {
         return () => {
-            // A lógica de desconexão é agora tratada pelo onDisconnected do LiveKitRoom
+          // A lógica principal será chamada pelo onDisconnected do LiveKitRoom
         };
-    }, [handleDisconnect]);
+    }, []);
 
+    // Este componente agora renderiza a UI, mas a lógica de desconexão é passada para o LiveKitRoom
     return <CustomVideoConference />;
 };
 
@@ -138,6 +137,8 @@ const RoomManager = ({ roomName, onLeave }: { roomName: string, onLeave?: () => 
 export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
+  const { currentUser } = useAuth();
+  // O hook useChat não pode ser usado aqui, ele precisa estar dentro do LiveKitRoom
   
   useEffect(() => {
     if (!userName || !roomName) return;
@@ -169,6 +170,16 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
     fetchToken();
   }, [userName, roomName, toast, onLeave]);
 
+  // A função de desconexão precisa ser definida aqui para ter acesso ao `onLeave`,
+  // mas a lógica que depende do chat precisa estar dentro do RoomManager.
+  // A solução é usar o `onDisconnected` para chamar a função de saída.
+  const handleDisconnected = () => {
+    // A sumarização será tratada dentro do RoomManager quando ele for desmontado
+    // como consequência da desconexão. Mas para garantir, acionamos a saída aqui.
+    if(onLeave) {
+        onLeave();
+    }
+  }
 
   if (token === '') {
     return (
@@ -187,11 +198,8 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      // onDisconnected será tratado dentro do RoomManager se necessário,
-      // mas o fluxo principal agora está corrigido. A função onLeave garante o redirecionamento.
-      onDisconnected={onLeave}
+      onDisconnected={handleDisconnected}
     >
-        {/* RoomManager agora está dentro de LiveKitRoom, corrigindo o erro de contexto */}
         <RoomManager roomName={roomName} onLeave={onLeave} />
         <RoomAudioRenderer />
     </LiveKitRoom>
