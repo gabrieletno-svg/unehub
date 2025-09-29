@@ -11,14 +11,9 @@ import {
 import { Button } from '@/components/ui/button';
 import {
   BrainCircuit,
-  LineChart,
   ChevronRight,
   Zap,
   Target,
-  Briefcase,
-  Phone,
-  BarChart,
-  ClipboardList,
   Building,
   FileText,
   CheckCircle,
@@ -28,20 +23,18 @@ import {
   Bell,
   CalendarDays,
   Users,
+  ClipboardList,
 } from 'lucide-react';
 import Link from 'next/link';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, doc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import type { Task } from '@/app/tasks/page';
 import { Skeleton } from '@/components/ui/skeleton';
-
-// NOTE: Agenda, Projects, and Notifications are still using mock data.
-// A real implementation would require creating, fetching, and managing this data in Firestore.
 
 const agendaItems = [
   {
@@ -64,13 +57,6 @@ const agendaItems = [
     title: 'Check-in da Equipe',
     category: 'Reunião',
   },
-];
-
-const teamProjects = [
-    { name: 'Dashboard de Vendas', progress: 75, status: 'Em Andamento' },
-    { name: 'App Mobile OneHub', progress: 40, status: 'Iniciado' },
-    { name: 'Website Institucional', progress: 95, status: 'Finalizando' },
-    { name: 'Migração de Servidor', progress: 20, status: 'Atrasado' },
 ];
 
 const notifications = [
@@ -132,38 +118,76 @@ const QuickActionButton = ({
   </Button>
 );
 
-const ManagerDashboard = () => (
-    <Card className="bg-card border-card">
-        <CardHeader>
-            <CardTitle>Visão Geral dos Projetos da Equipe</CardTitle>
-            <CardDescription>Acompanhe o progresso dos projetos em andamento.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-            {teamProjects.map((project, index) => (
-                <div key={index} className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent">
-                    <BarChart className="w-6 h-6 text-primary" />
-                    <div className="flex-grow">
-                        <div className="flex justify-between items-baseline">
-                            <p className="font-semibold">{project.name}</p>
-                            <span className={cn("text-xs font-medium", project.status === 'Atrasado' ? 'text-destructive' : 'text-muted-foreground')}>{project.status}</span>
-                        </div>
-                        <div className="relative pt-1">
-                            <div className="overflow-hidden h-2 mb-2 text-xs flex rounded bg-primary/20">
-                                <div style={{ width: `${project.progress}%` }} className={cn("shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center", project.status === 'Atrasado' ? 'bg-destructive' : 'bg-primary')}></div>
-                            </div>
-                        </div>
-                    </div>
+const ProjectCard = ({ name, progress, status }: { name: string, progress: number, status: string }) => (
+    <div className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent">
+        <Building className="w-6 h-6 text-primary" />
+        <div className="flex-grow">
+            <div className="flex justify-between items-baseline">
+                <p className="font-semibold">{name}</p>
+                <span className={cn("text-xs font-medium", status === 'Atrasado' ? 'text-destructive' : 'text-muted-foreground')}>{status}</span>
+            </div>
+            <div className="relative pt-1">
+                <div className="overflow-hidden h-2 mb-2 text-xs flex rounded bg-primary/20">
+                    <div style={{ width: `${progress}%` }} className={cn("shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center", status === 'Atrasado' ? 'bg-destructive' : 'bg-primary')}></div>
                 </div>
-            ))}
-        </CardContent>
-    </Card>
+            </div>
+        </div>
+    </div>
 );
+
+
+const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
+    const projects = useMemo(() => {
+        if (isLoading || tasks.length === 0) return [];
+        const projectsMap = tasks.reduce((acc, task) => {
+            const project = task.tag || 'Sem Projeto';
+            if (!acc[project]) {
+                acc[project] = { total: 0, done: 0 };
+            }
+            acc[project].total++;
+            if (task.column === 'done') {
+                acc[project].done++;
+            }
+            return acc;
+        }, {} as Record<string, { total: number; done: number }>);
+
+        return Object.entries(projectsMap).map(([name, { total, done }]) => ({
+            name,
+            progress: total > 0 ? (done / total) * 100 : 0,
+            status: 'Em Andamento'
+        }));
+    }, [tasks, isLoading]);
+
+    return (
+        <Card className="bg-card border-card">
+            <CardHeader>
+                <CardTitle>Visão Geral dos Projetos</CardTitle>
+                <CardDescription>Progresso dos projetos baseado em tarefas concluídas.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {isLoading ? (
+                    <div className="space-y-4">
+                        <Skeleton className="h-14 w-full" />
+                        <Skeleton className="h-14 w-full" />
+                    </div>
+                ) : projects.length === 0 ? (
+                    <div className="text-center text-muted-foreground py-4">Nenhum projeto iniciado. Crie tarefas com tags para começar.</div>
+                ) : (
+                    projects.map((project) => (
+                        <ProjectCard key={project.name} {...project} />
+                    ))
+                )}
+            </CardContent>
+        </Card>
+    );
+};
+
 
 const EmployeeDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => (
     <Card className="bg-card border-card">
         <CardHeader>
-            <CardTitle>Minhas Tarefas</CardTitle>
-            <CardDescription>Suas tarefas atribuídas nos projetos.</CardDescription>
+            <CardTitle>Minhas Tarefas Recentes</CardTitle>
+            <CardDescription>Suas 3 tarefas mais recentes.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
             {isLoading ? (
@@ -175,7 +199,7 @@ const EmployeeDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boo
             ) : tasks.length === 0 ? (
                  <div className="text-center text-muted-foreground py-4">Nenhuma tarefa atribuída.</div>
             ) : (
-                tasks.slice(0, 3).map((task) => ( // Show top 3 tasks
+                tasks.slice(0, 3).map((task) => (
                     <div key={task.id} className="flex items-center space-x-4 p-3 rounded-md bg-accent/50 hover:bg-accent">
                         <ClipboardList className="w-5 h-5 text-primary" />
                         <div className="flex-grow">
@@ -214,16 +238,11 @@ const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoadi
                 ) : priorities.length === 0 ? (
                     <div className="text-center text-muted-foreground py-4">Nenhuma prioridade definida.</div>
                 ) : (
-                    priorities.slice(0, 4).map((task) => ( // Show top 4 priorities
+                    priorities.slice(0, 4).map((task) => (
                         <div
                             key={task.id}
                             onClick={() => onToggle(task.id, task.column === 'done' ? 'todo' : 'done')}
-                            className={cn(
-                                'flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors',
-                                task.column === 'done'
-                                    ? 'bg-primary/20 hover:bg-primary/30'
-                                    : 'bg-accent/50 hover:bg-accent'
-                            )}
+                            className="flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors bg-accent/50 hover:bg-accent"
                         >
                             <Target
                                 className={cn(
@@ -263,22 +282,24 @@ export default function HomePage() {
   const { currentUser } = useAuth();
   
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser) {
+        setIsLoading(false);
+        return;
+    }
+    
     setIsLoading(true);
-
     const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
     
-    // Use onSnapshot for real-time updates
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
         const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
         setTasks(userTasks);
         setIsLoading(false);
     }, (error) => {
-        console.error("Error fetching tasks in real-time: ", error);
+        console.error("Error fetching real-time tasks: ", error);
         setIsLoading(false);
     });
 
-    return () => unsubscribe(); // Cleanup listener on component unmount
+    return () => unsubscribe();
   }, [currentUser]);
 
   const completedTasks = tasks.filter(t => t.column === 'done').length;
@@ -297,18 +318,13 @@ export default function HomePage() {
   }, []);
 
   const handleTaskToggle = async (id: string, newStatus: 'done' | 'todo') => {
-    const originalTasks = [...tasks];
-    
-    // Optimistically update UI
-    setTasks(prevTasks => prevTasks.map(t => t.id === id ? { ...t, column: newStatus } : t));
-
     try {
         const taskRef = doc(db, 'tasks', id);
         await updateDoc(taskRef, { column: newStatus });
     } catch (error) {
         console.error("Error updating task status:", error);
-        // Revert UI on error
-        setTasks(originalTasks);
+        // O onSnapshot cuidará de reverter a UI em caso de falha,
+        // então não precisamos de um estado `originalTasks` aqui.
     }
   };
   
@@ -376,7 +392,7 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            {userRole === 'manager' ? <ManagerDashboard /> : <EmployeeDashboard tasks={tasks} isLoading={isLoading} />}
+            <ManagerDashboard tasks={tasks} isLoading={isLoading} />
 
           </div>
 

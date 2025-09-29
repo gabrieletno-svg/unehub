@@ -18,10 +18,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Header } from '@/components/header';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, deleteDoc, Timestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -119,44 +118,53 @@ export default function TasksPage() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
 
-  const fetchTasks = useCallback(async () => {
-    if (!currentUser) return;
+  const fetchTasks = useCallback(() => {
+    if (!currentUser) {
+        setIsLoading(false);
+        setColumns(initialColumns.map(col => ({ ...col, tasks: [] })));
+        return;
+    };
     setIsLoading(true);
-    try {
-        const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
-        const querySnapshot = await getDocs(q);
-        const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
 
+    const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
+    
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
         const newColumns = initialColumns.map(col => ({
             ...col,
             tasks: userTasks.filter(task => task.column === col.id)
         }));
-        
         setColumns(newColumns);
-    } catch (error) {
-        console.error("Error fetching tasks: ", error);
+        setIsLoading(false);
+    }, (error) => {
+        console.error("Error fetching real-time tasks: ", error);
         toast({
             variant: "destructive",
             title: "Erro ao buscar tarefas",
-            description: "Não foi possível carregar suas tarefas do banco de dados.",
+            description: "Não foi possível carregar suas tarefas em tempo real.",
         });
-    } finally {
         setIsLoading(false);
-    }
+    });
+
+    return unsubscribe;
   }, [currentUser, toast]);
 
   useEffect(() => {
-    fetchTasks();
+    const unsubscribe = fetchTasks();
+    return () => {
+        if (unsubscribe) {
+            unsubscribe();
+        }
+    };
   }, [fetchTasks]);
 
   const handleMoveTask = async (taskId: string, targetColumnId: ColumnId) => {
     const taskRef = doc(db, 'tasks', taskId);
     try {
         await updateDoc(taskRef, { column: targetColumnId });
-        fetchTasks(); // Re-fetch to update UI
         toast({
             title: "Tarefa movida!",
-            description: `A tarefa foi movida para "${columns.find(c => c.id === targetColumnId)?.title}".`
+            description: `A tarefa foi movida com sucesso.`
         });
     } catch (error) {
         console.error("Error moving task: ", error);
@@ -188,7 +196,6 @@ export default function TasksPage() {
             column: 'todo',
         });
         
-        fetchTasks();
         resetAndCloseDialog();
         toast({
             title: "Tarefa Adicionada!",
@@ -210,7 +217,6 @@ export default function TasksPage() {
       }
       try {
           await deleteDoc(doc(db, "tasks", taskId));
-          fetchTasks();
           toast({
               title: "Tarefa Excluída",
           });
@@ -233,7 +239,6 @@ export default function TasksPage() {
 
   return (
     <>
-        <Header />
         <main className="flex-1 p-6 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-auto">
             {isLoading ? (
                 Array.from({ length: 3 }).map((_, i) => (
@@ -336,3 +341,5 @@ export default function TasksPage() {
     </>
   );
 }
+
+    

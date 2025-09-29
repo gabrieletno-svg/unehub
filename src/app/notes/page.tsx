@@ -13,7 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, query, where, getDocs, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, addDoc, query, where, onSnapshot, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente';
@@ -64,32 +64,43 @@ export default function NotesPage() {
     }
   }, []);
 
-  const fetchNotes = useCallback(async () => {
-    if (!currentUser) return;
+  const fetchNotes = useCallback(() => {
+    if (!currentUser) {
+        setIsLoadingNotes(false);
+        setNotes([]);
+        return;
+    }
     setIsLoadingNotes(true);
-    try {
-      const q = query(
+    const q = query(
         collection(db, 'notes'), 
         where('uid', '==', currentUser.uid),
         orderBy('createdAt', 'desc')
-      );
-      const querySnapshot = await getDocs(q);
-      const userNotes = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Note));
-      setNotes(userNotes);
-    } catch (error) {
-      console.error("Error fetching notes: ", error);
-      toast({
-        variant: "destructive",
-        title: "Erro ao buscar notas",
-        description: "Não foi possível carregar suas notas.",
-      });
-    } finally {
-      setIsLoadingNotes(false);
-    }
+    );
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const userNotes = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Note));
+        setNotes(userNotes);
+        setIsLoadingNotes(false);
+    }, (error) => {
+        console.error("Error fetching real-time notes: ", error);
+        toast({
+            variant: "destructive",
+            title: "Erro ao buscar notas",
+            description: "Não foi possível carregar suas notas.",
+        });
+        setIsLoadingNotes(false);
+    });
+
+    return unsubscribe;
   }, [currentUser, toast]);
 
   useEffect(() => {
-    fetchNotes();
+    const unsubscribe = fetchNotes();
+    return () => {
+        if (unsubscribe) {
+            unsubscribe();
+        }
+    };
   }, [fetchNotes]);
 
   const handleSaveNote = async () => {
@@ -111,7 +122,7 @@ export default function NotesPage() {
       });
 
       setCurrentNote('');
-      fetchNotes(); // Re-fetch notes to show the new one
+      // Não precisa chamar fetchNotes(), onSnapshot cuidará disso
       toast({
         title: 'Nota Salva!',
         description: `Sua nota foi salva na categoria "${selectedCategory}".`,
@@ -130,7 +141,7 @@ export default function NotesPage() {
     if (!confirm('Tem certeza que deseja excluir esta nota?')) return;
     try {
         await deleteDoc(doc(db, "notes", id));
-        fetchNotes(); // Re-fetch notes to update list
+        // Não precisa chamar fetchNotes(), onSnapshot cuidará disso
         toast({
             title: 'Nota Excluída',
         });
@@ -323,3 +334,5 @@ export default function NotesPage() {
     </main>
   );
 }
+
+    
