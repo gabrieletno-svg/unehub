@@ -255,7 +255,6 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       data-lk-theme="default"
       style={{ height: '100%' }}
       connectOptions={{ autoSubscribe: true }}
-      onDisconnected={onLeave}
     >
        <RoomManager roomName={roomName} onLeave={onLeave} />
     </LiveKitRoom>
