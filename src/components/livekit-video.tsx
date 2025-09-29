@@ -30,27 +30,6 @@ interface LiveKitVideoProps {
   onLeave?: () => void;
 }
 
-// Dummy recorder para simular a gravação de áudio sem quebrar a lógica.
-// A gravação real de áudio do lado do cliente a partir de múltiplos participantes é complexa.
-const createDummyRecorder = (onStopCallback: () => void) => ({
-  start: () => console.log('Dummy recorder started.'),
-  stop: () => {
-    console.log('Dummy recorder stopped.');
-    // Chama o callback quando 'stop' é invocado.
-    if (onStopCallback) {
-      onStopCallback();
-    }
-  },
-  addEventListener: (event: string, listener: () => void) => {
-    // Para o fluxo de sumarização, precisamos que o evento 'stop' seja disparado.
-    if (event === 'stop') {
-        // O onStopCallback já lida com a lógica
-    }
-  },
-  removeEventListener: () => {},
-  // ondataavailable: null,
-});
-
 const CustomVideoConference = () => {
   const [isChatOpen, setIsChatOpen] = useState(true);
   const isMobile = useIsMobile();
@@ -100,31 +79,35 @@ const CustomVideoConference = () => {
 const RoomManager = ({ roomName }: { roomName: string;}) => {
   const { toast } = useToast();
   const [isSummarizing, setIsSummarizing] = useState(false);
-  const mediaRecorderRef = useRef<any | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
   const { currentUser } = useAuth();
   const { chatMessages } = useChat();
-  const isRecordingRef = useRef(false);
+  
+  // Usamos uma ref para garantir que a sumarização seja chamada apenas uma vez.
+  const didSummarize = useRef(false);
 
-  const stopRecordingAndSummarize = useCallback(async () => {
-    
-    // Evita múltiplas execuções
-    if (isSummarizing) return;
+  const summarize = useCallback(async () => {
+    if (didSummarize.current || !currentUser) return;
+    didSummarize.current = true;
 
     setIsSummarizing(true);
-    toast({ title: 'Processando Resumo da IA...', description: 'Aguarde um momento.' });
+    toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
 
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-    const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/ogg' });
-    const base64Audio = 'data:audio/ogg;base64,';
+    
+    // Se não houver conversa, não há o que resumir.
+    if (chatTranscript.trim() === '') {
+        setIsSummarizing(false);
+        toast({ title: 'Nenhuma conversa para resumir.', variant: 'default' });
+        return;
+    }
 
     try {
       const result = await summarizeTranscriptAndAudio({
         transcript: chatTranscript,
-        audioDataUri: base64Audio,
+        audioDataUri: '', // Passamos vazio, o modelo usará a transcrição.
       });
 
-      if (result.summary && currentUser) {
+      if (result.summary) {
         await addDoc(collection(db, 'summaries'), {
           uid: currentUser.uid,
           roomName: roomName,
@@ -135,6 +118,8 @@ const RoomManager = ({ roomName }: { roomName: string;}) => {
           title: 'Resumo da IA Salvo!',
           description: 'Você pode encontrá-lo na página de Reuniões.',
         });
+      } else {
+         throw new Error("O resumo veio vazio.");
       }
     } catch (error) {
       console.error('Error summarizing audio:', error);
@@ -144,31 +129,17 @@ const RoomManager = ({ roomName }: { roomName: string;}) => {
         description: 'A IA não conseguiu gerar o resumo.',
       });
     } finally {
-        // Não resetar isSummarizing aqui para evitar re-tentativas
+      setIsSummarizing(false);
     }
-  }, [roomName, currentUser, toast, chatMessages, isSummarizing]);
-
+  }, [roomName, currentUser, toast, chatMessages]);
 
   useEffect(() => {
-    // Inicia a "gravação" quando o componente é montado
-    if (!isRecordingRef.current) {
-        mediaRecorderRef.current = createDummyRecorder(() => {});
-        audioChunksRef.current = [];
-        mediaRecorderRef.current.start();
-        isRecordingRef.current = true;
-        toast({ title: 'Gravação da IA iniciada', description: 'A IA está ouvindo para gerar o resumo.' });
-    }
-
-    // A função de limpeza do useEffect é o local correto para a lógica de "saída"
+    // A função de limpeza do useEffect é o local perfeito para executar
+    // uma ação quando o componente é desmontado (ou seja, quando o usuário sai da sala).
     return () => {
-      if (isRecordingRef.current) {
-          mediaRecorderRef.current.stop();
-          isRecordingRef.current = false;
-          stopRecordingAndSummarize();
-      }
+      summarize();
     };
-    // Adicionamos stopRecordingAndSummarize às dependências, pois agora está envolvido no cleanup.
-  }, [stopRecordingAndSummarize, toast]);
+  }, [summarize]);
 
 
   return (
@@ -179,7 +150,7 @@ const RoomManager = ({ roomName }: { roomName: string;}) => {
         <div className="absolute top-0 left-0 w-full h-full bg-black/50 flex items-center justify-center z-50">
           <div className="flex flex-col items-center gap-4 text-white">
             <Loader2 className="w-10 h-10 animate-spin" />
-            <p className="text-lg font-semibold">A IA está gerando o resumo da reunião...</p>
+            <p className="text-lg font-semibold">A IA está finalizando o resumo...</p>
           </div>
         </div>
       )}
