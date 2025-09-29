@@ -6,7 +6,6 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function POST(req: NextRequest) {
   const { room, username } = await req.json();
 
-  // As credenciais são lidas das variáveis de ambiente no servidor
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
   const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
@@ -16,7 +15,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!apiKey || !apiSecret || !wsUrl) {
-    return NextResponse.json({ error: 'Server misconfigured. LiveKit credentials are required in .env file.' }, { status: 500 });
+    return NextResponse.json({ error: 'Server misconfigured. LiveKit credentials are required in the .env file.' }, { status: 500 });
   }
 
   const at = new AccessToken(apiKey, apiSecret, {
