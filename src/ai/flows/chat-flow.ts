@@ -24,7 +24,7 @@ const chatPrompt = ai.definePrompt({
   name: 'chatPrompt',
   input: { schema: ChatInputSchema },
   output: { schema: ChatOutputSchema },
-  prompt: `You are UneAI, a helpful and friendly AI assistant integrated into the Une Hub productivity platform. Your goal is to assist users with their questions, brainstorming, text correction, and other tasks.
+  prompt: `You are UneAI, a helpful and friendly AI assistant integrated within the "Une Hub" productivity platform. Your goal is to assist users with their questions, brainstorming, text correction, and other tasks.
 
 - Keep your responses concise, clear, and helpful.
 - Respond in the same language as the user's last message.
