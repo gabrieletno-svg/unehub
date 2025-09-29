@@ -22,6 +22,7 @@ import {
   Bell,
   Target,
   Trash2,
+  Calendar as CalendarIcon
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -30,7 +31,7 @@ import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, Timestamp, orderBy, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, Timestamp, orderBy, deleteDoc, getDocs } from 'firebase/firestore';
 import type { Task } from '@/app/tasks/page';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
@@ -38,6 +39,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format, startOfDay, endOfDay } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 type AgendaItem = {
     id: string;
@@ -45,6 +50,7 @@ type AgendaItem = {
     title: string;
     category: string;
     time: string;
+    date: Timestamp;
     createdAt: Timestamp;
 };
 
@@ -217,8 +223,9 @@ const AgendaCard = () => {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const [newEventTitle, setNewEventTitle] = useState('');
-    const [newEventTime, setNewEventTime] = useState('');
+    const [newEventTime, setNewEventTime] = useState('09:00');
     const [newEventCategory, setNewEventCategory] = useState('');
+    const [newEventDate, setNewEventDate] = useState<Date | undefined>(new Date());
 
     const fetchAgenda = useCallback(() => {
         if (!currentUser) {
@@ -227,10 +234,16 @@ const AgendaCard = () => {
         }
         setIsLoading(true);
         
+        const today = new Date();
+        const startOfTodayDate = startOfDay(today);
+        const endOfTodayDate = endOfDay(today);
+
         const q = query(
             collection(db, "agenda"),
             where("uid", "==", currentUser.uid),
-            orderBy("createdAt", "asc")
+            where("date", ">=", startOfTodayDate),
+            where("date", "<=", endOfTodayDate),
+            orderBy("date", "asc")
         );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -253,33 +266,28 @@ const AgendaCard = () => {
     }, [fetchAgenda]);
 
     const handleAddEvent = async () => {
-        if (!currentUser || !newEventTitle || !newEventTime) {
+        if (!currentUser || !newEventTitle || !newEventTime || !newEventDate) {
             toast({
                 variant: 'destructive',
                 title: 'Campos Obrigatórios',
-                description: 'Título e hora são necessários.'
+                description: 'Título, data e hora são necessários.'
             });
             return;
         }
         try {
+            const [hours, minutes] = newEventTime.split(':').map(Number);
+            const finalDate = new Date(newEventDate);
+            finalDate.setHours(hours, minutes);
+
             // Add to agenda
             await addDoc(collection(db, "agenda"), {
                 uid: currentUser.uid,
                 title: newEventTitle,
                 time: newEventTime,
+                date: Timestamp.fromDate(finalDate),
                 category: newEventCategory || 'Geral',
                 createdAt: Timestamp.now(),
             });
-
-            // Add notification
-            await addDoc(collection(db, "notifications"), {
-                uid: currentUser.uid,
-                message: `Novo evento na agenda: "${newEventTitle}" às ${newEventTime}.`,
-                href: "/",
-                read: false,
-                createdAt: Timestamp.now(),
-            });
-
 
             toast({ title: 'Evento Adicionado!' });
             resetAndCloseDialog();
@@ -300,8 +308,9 @@ const AgendaCard = () => {
 
     const resetAndCloseDialog = () => {
         setNewEventTitle('');
-        setNewEventTime('');
+        setNewEventTime('09:00');
         setNewEventCategory('');
+        setNewEventDate(new Date());
         setIsDialogOpen(false);
     };
 
@@ -321,6 +330,31 @@ const AgendaCard = () => {
                             <div className="grid grid-cols-4 items-center gap-4">
                                 <Label htmlFor="event-title" className="text-right">Título</Label>
                                 <Input id="event-title" value={newEventTitle} onChange={e => setNewEventTitle(e.target.value)} className="col-span-3" />
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="event-date" className="text-right">Data</Label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                            variant={"outline"}
+                                            className={cn(
+                                                "col-span-3 justify-start text-left font-normal",
+                                                !newEventDate && "text-muted-foreground"
+                                            )}
+                                        >
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {newEventDate ? format(newEventDate, "PPP", { locale: ptBR }) : <span>Escolha uma data</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar
+                                            mode="single"
+                                            selected={newEventDate}
+                                            onSelect={setNewEventDate}
+                                            initialFocus
+                                        />
+                                    </PopoverContent>
+                                </Popover>
                             </div>
                             <div className="grid grid-cols-4 items-center gap-4">
                                 <Label htmlFor="event-time" className="text-right">Hora</Label>
@@ -454,6 +488,47 @@ const NotificationsCard = () => {
 };
 
 
+async function checkDailyAgenda(uid: string) {
+    if (!uid) return;
+
+    const today = new Date();
+    const lastCheckKey = `lastAgendaCheck_${uid}`;
+    const lastCheck = localStorage.getItem(lastCheckKey);
+    const todayStr = today.toDateString();
+
+    if (lastCheck === todayStr) {
+        return; // Já verificou hoje
+    }
+
+    const startOfTodayDate = startOfDay(today);
+    const endOfTodayDate = endOfDay(today);
+
+    const q = query(
+        collection(db, "agenda"),
+        where("uid", "==", uid),
+        where("date", ">=", startOfTodayDate),
+        where("date", "<=", endOfTodayDate)
+    );
+
+    const agendaSnapshot = await getDocs(q);
+    if (!agendaSnapshot.empty) {
+        const eventsCount = agendaSnapshot.size;
+        
+        // Adiciona uma única notificação resumindo a agenda do dia
+        await addDoc(collection(db, "notifications"), {
+            uid: uid,
+            message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
+            href: "/",
+            read: false,
+            createdAt: Timestamp.now(),
+        });
+    }
+
+    localStorage.setItem(lastCheckKey, todayStr);
+}
+
+
+
 export default function HomePage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoadingTasks, setIsLoadingTasks] = useState(true);
@@ -467,6 +542,9 @@ export default function HomePage() {
         return;
     }
     
+    // Simulação de notificação da agenda diária
+    checkDailyAgenda(currentUser.uid);
+
     setIsLoadingTasks(true);
     const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
     
@@ -585,5 +663,9 @@ export default function HomePage() {
     </main>
   );
 }
+
+    
+
+    
 
     
