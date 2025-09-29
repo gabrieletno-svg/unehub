@@ -1,17 +1,17 @@
 
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   LiveKitRoom,
-  useChat,
-  useRoomContext,
   useTracks,
   GridLayout,
   ParticipantTile,
   RoomAudioRenderer,
   ControlBar,
   Chat,
+  ChatProvider,
+  useChat as useChatCore,
 } from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, PanelRightOpen, PanelRightClose } from 'lucide-react';
@@ -52,7 +52,7 @@ const CustomVideoConference = () => {
             microphone: true,
             camera: true,
             screenShare: true,
-            chat: false, 
+            chat: false,
             leave: true,
             fullscreen: true,
           }}
@@ -76,31 +76,42 @@ const CustomVideoConference = () => {
   );
 };
 
-const RoomManager = ({ roomName }: { roomName: string; }) => {
+
+const RoomManager = () => {
+  return (
+    <>
+      <CustomVideoConference />
+      <RoomAudioRenderer />
+    </>
+  );
+};
+
+
+export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
+  const [token, setToken] = useState<string>('');
   const { toast } = useToast();
   const { currentUser } = useAuth();
-  const { chatMessages } = useChat();
-  const didSummarize = useRef(false);
-  const room = useRoomContext();
+  const { chatMessages } = useChatCore();
 
   const handleSummarize = useCallback(async () => {
-    if (didSummarize.current || !currentUser) return;
-    didSummarize.current = true; // Mark as summarizing to prevent duplicates
+    if (!currentUser) {
+        onLeave?.();
+        return;
+    }
 
     const chatTranscript = chatMessages.map((msg) => `${msg.from?.identity}: ${msg.message}`).join('\n');
-    
-    // Only summarize if there's content
+
     if (chatTranscript.trim() === '') {
+      onLeave?.();
       return;
     }
 
     toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
 
     try {
-      // The AI model can derive context from the transcript alone.
       const result = await summarizeTranscriptAndAudio({
         transcript: chatTranscript,
-        audioDataUri: '', // Sending empty as the model will use the transcript primarily.
+        audioDataUri: '',
       });
 
       if (result.summary) {
@@ -124,31 +135,10 @@ const RoomManager = ({ roomName }: { roomName: string; }) => {
         title: 'Erro no Resumo',
         description: 'A IA não conseguiu gerar o resumo da conversa.',
       });
+    } finally {
+      onLeave?.();
     }
-  }, [roomName, currentUser, toast, chatMessages]);
-
-  useEffect(() => {
-    // This effect runs when the component mounts and sets up a listener for when it unmounts.
-    // The return function is the cleanup function.
-    return () => {
-      // This will be called when the user leaves the room and the component is about to unmount.
-      handleSummarize();
-    };
-  }, [handleSummarize]);
-
-
-  return (
-    <>
-      <CustomVideoConference />
-      <RoomAudioRenderer />
-    </>
-  );
-};
-
-
-export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
-  const [token, setToken] = useState<string>('');
-  const { toast } = useToast();
+  }, [roomName, currentUser, toast, chatMessages, onLeave]);
 
   useEffect(() => {
     if (!userName || !roomName) return;
@@ -197,9 +187,11 @@ export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVid
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       style={{ height: '100%' }}
-      onDisconnected={() => onLeave?.()}
+      onDisconnected={handleSummarize}
     >
-      <RoomManager roomName={roomName}/>
+      <ChatProvider>
+        <RoomManager />
+      </ChatProvider>
     </LiveKitRoom>
   );
 }
