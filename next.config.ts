@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  experimental: {
+    // This is the new configuration to allow cross-origin requests in dev mode.
+    allowedDevOrigins: ["*.cloudworkstations.dev"],
+  },
   images: {
     unoptimized: true,
     remotePatterns: [
