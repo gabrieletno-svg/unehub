@@ -33,6 +33,15 @@ const categoryStyles: Record<Category, string> = {
   Urgente: 'border-transparent bg-red-500/20 text-red-500 hover:bg-red-500/30',
 };
 
+const supportedMimeTypes = [
+    'audio/webm;codecs=opus',
+    'audio/mp4',
+    'audio/webm',
+    'audio/ogg',
+    'audio/wav',
+];
+
+
 export default function NotesPage() {
   const { toast } = useToast();
   const [notes, setNotes] = useState<Note[]>([]);
@@ -42,10 +51,18 @@ export default function NotesPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoadingNotes, setIsLoadingNotes] = useState(true);
+  const [isRecordingSupported, setIsRecordingSupported] = useState(false);
+  
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const { currentUser } = useAuth();
-
+  
+  useEffect(() => {
+    // Verifica o suporte do navegador para MediaRecorder no lado do cliente
+    if (typeof window !== 'undefined' && window.MediaRecorder) {
+        setIsRecordingSupported(true);
+    }
+  }, []);
 
   const fetchNotes = useCallback(async () => {
     if (!currentUser) return;
@@ -132,8 +149,14 @@ export default function NotesPage() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       setIsRecording(true);
       audioChunksRef.current = [];
+
+      const supportedType = supportedMimeTypes.find(type => MediaRecorder.isTypeSupported(type));
       
-      const options = { mimeType: 'audio/webm;codecs=opus' };
+      if (!supportedType) {
+        throw new Error("Nenhum formato de áudio suportado encontrado.");
+      }
+      
+      const options = { mimeType: supportedType };
       const recorder = new MediaRecorder(stream, options);
       mediaRecorderRef.current = recorder;
 
@@ -145,7 +168,7 @@ export default function NotesPage() {
 
       recorder.onstop = async () => {
         setIsProcessing(true);
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioBlob = new Blob(audioChunksRef.current, { type: supportedType });
         const reader = new FileReader();
         reader.readAsDataURL(audioBlob);
         reader.onloadend = async () => {
@@ -237,15 +260,17 @@ export default function NotesPage() {
                 <Button onClick={handleSaveNote} className="flex-1" disabled={isProcessing || !currentNote.trim()}>
                   <FilePlus className="mr-2" /> Salvar Nota
                 </Button>
-                {isRecording ? (
-                  <Button onClick={stopRecording} variant="destructive" className="flex-1" disabled={isProcessing}>
-                    {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MicOff className="mr-2" />}
-                    {isProcessing ? 'Processando...' : 'Parar'}
-                  </Button>
-                ) : (
-                  <Button onClick={startRecording} variant="outline" className="flex-1" disabled={isProcessing}>
-                    <Mic className="mr-2" /> Gravar
-                  </Button>
+                {isRecordingSupported && (
+                    isRecording ? (
+                    <Button onClick={stopRecording} variant="destructive" className="flex-1" disabled={isProcessing}>
+                        {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MicOff className="mr-2" />}
+                        {isProcessing ? 'Processando...' : 'Parar'}
+                    </Button>
+                    ) : (
+                    <Button onClick={startRecording} variant="outline" className="flex-1" disabled={isProcessing}>
+                        <Mic className="mr-2" /> Gravar
+                    </Button>
+                    )
                 )}
               </div>
               {isProcessing && (
@@ -298,5 +323,3 @@ export default function NotesPage() {
     </main>
   );
 }
-
-    
