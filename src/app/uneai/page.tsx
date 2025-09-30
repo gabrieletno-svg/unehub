@@ -16,14 +16,11 @@ export default function UneaiPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const scrollViewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTo({
-        top: scrollAreaRef.current.scrollHeight,
-        behavior: 'smooth',
-      });
+    if (scrollViewportRef.current) {
+      scrollViewportRef.current.scrollTop = scrollViewportRef.current.scrollHeight;
     }
   }, [messages]);
 
@@ -62,7 +59,7 @@ export default function UneaiPage() {
     <Header />
     <main className="flex-1 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border">
-          <ScrollArea className="flex-1 p-6" ref={scrollAreaRef}>
+          <ScrollArea className="flex-1 p-6" viewportRef={scrollViewportRef}>
             <div className="space-y-6">
               {messages.length === 0 && !isLoading ? (
                   <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20">
