@@ -13,11 +13,6 @@ const inter = Inter({
   variable: '--font-inter',
 });
 
-export const metadata: Metadata = {
-  title: 'Une Hub',
-  description: 'Sua plataforma de produtividade Une.',
-};
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -25,6 +20,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
+      <head>
+         <title>Une Hub</title>
+         <meta name="description" content="Sua plataforma de produtividade Une." />
+      </head>
       <body className="font-body antialiased">
         <ThemeProvider
           attribute="class"
