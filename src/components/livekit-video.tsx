@@ -1,6 +1,7 @@
+
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat, ControlBar, GridLayout, Chat, useTracks } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, GridLayout, useTracks } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
@@ -11,12 +12,15 @@ import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { Button } from './ui/button';
+import { useChat } from '@livekit/components-react';
+import { ControlBar } from '@livekit/components-react';
+import { Chat } from '@livekit/components-react';
 
 interface LiveKitVideoProps {
   roomName: string;
   userName: string;
   isActive: boolean;
-  onLeave?: () => void;
+  onLeave: () => void;
 }
 
 // Este componente contém a UI da reunião e só é renderizado dentro do LiveKitRoom
@@ -134,7 +138,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
 }
 
 
-export default function LiveKitVideo({ roomName, userName, isActive, onLeave = () => {} }: LiveKitVideoProps) {
+export default function LiveKitVideo({ roomName, userName, isActive, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
 
@@ -143,6 +147,8 @@ export default function LiveKitVideo({ roomName, userName, isActive, onLeave = (
       setToken('');
       return;
     }
+
+    let isCancelled = false;
 
     const fetchToken = async () => {
       try {
@@ -156,20 +162,29 @@ export default function LiveKitVideo({ roomName, userName, isActive, onLeave = (
           throw new Error(data.error || 'Falha ao buscar o token de acesso.');
         }
         const data = await response.json();
-        setToken(data.token);
+        if (!isCancelled) {
+          setToken(data.token);
+        }
       } catch (error: any) {
-        console.error('Error fetching LiveKit token:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Erro de Conexão',
-          description: error.message || 'Não foi possível se conectar à sala.',
-        });
-        onLeave?.();
+        if (!isCancelled) {
+          console.error('Error fetching LiveKit token:', error);
+          toast({
+            variant: 'destructive',
+            title: 'Erro de Conexão',
+            description: error.message || 'Não foi possível se conectar à sala.',
+          });
+          onLeave();
+        }
       }
     };
 
     fetchToken();
-  }, [isActive, userName, roomName, toast, onLeave]);
+    
+    return () => {
+      isCancelled = true;
+    }
+
+  }, [isActive, userName, roomName, onLeave, toast]);
 
   if (!isActive) {
     return null;

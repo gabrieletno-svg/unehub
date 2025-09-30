@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,12 +10,11 @@ import { Video, Users, BrainCircuit, Trash2 } from 'lucide-react';
 import LiveKitVideo from '@/components/livekit-video';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, orderBy, Timestamp, doc, deleteDoc } from 'firebase/firestore';
+import { doc, deleteDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import type { Summary } from '@/lib/types';
 import { useSummaries } from '@/hooks/use-summaries';
 
 
@@ -25,8 +24,11 @@ export default function MeetingsPage() {
   const [isJoining, setIsJoining] = useState(false);
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const { summaries, isLoading, groupedSummaries } = useSummaries();
+  const { isLoading, groupedSummaries } = useSummaries();
 
+  const handleLeave = useCallback(() => {
+    setIsJoining(false);
+  }, []);
 
   const handleDeleteSummary = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este resumo?')) return;
@@ -52,7 +54,7 @@ export default function MeetingsPage() {
           roomName={room}
           userName={user}
           isActive={isJoining}
-          onLeave={() => setIsJoining(false)}
+          onLeave={handleLeave}
       />
       <div className="flex-1 flex flex-col items-center justify-start p-4 md:p-6 lg:p-8 space-y-8">
         <Card className="w-full max-w-md p-8 shadow-lg">
