@@ -487,54 +487,6 @@ const NotificationsCard = () => {
     );
 };
 
-
-async function checkDailyAgenda(uid: string) {
-    if (!uid) return;
-
-    // This function now runs on the server, so we can't use localStorage.
-    // A server-side mechanism (like a cron job or checking a 'lastChecked' timestamp in Firestore)
-    // would be needed for a real implementation. For now, we'll simplify and check every time.
-    // A more robust solution is outside the scope of this interaction.
-
-    const today = new Date();
-    const startOfTodayDate = startOfDay(today);
-    const endOfTodayDate = endOfDay(today);
-
-    const agendaQuery = query(
-        collection(db, "agenda"),
-        where("uid", "==", uid),
-        where("date", ">=", startOfTodayDate),
-        where("date", "<=", endOfTodayDate)
-    );
-
-    const notificationsQuery = query(
-        collection(db, "notifications"),
-        where("uid", "==", uid),
-        where("message", "like", "Você tem % evento% na sua agenda hoje%"),
-        where("createdAt", ">=", startOfTodayDate)
-    );
-    
-    const [agendaSnapshot, existingNotifSnapshot] = await Promise.all([
-        getDocs(agendaQuery),
-        getDocs(notificationsQuery)
-    ]);
-
-
-    if (!agendaSnapshot.empty && existingNotifSnapshot.empty) {
-        const eventsCount = agendaSnapshot.size;
-        
-        await addDoc(collection(db, "notifications"), {
-            uid: uid,
-            message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
-            href: "/",
-            read: false,
-            createdAt: Timestamp.now(),
-        });
-    }
-}
-
-
-
 export default function HomePage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoadingTasks, setIsLoadingTasks] = useState(true);
@@ -554,8 +506,51 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    const checkDailyAgenda = async (uid: string) => {
+        if (!uid) return;
+
+        const today = new Date();
+        const startOfTodayDate = startOfDay(today);
+        const endOfTodayDate = endOfDay(today);
+    
+        const agendaQuery = query(
+            collection(db, "agenda"),
+            where("uid", "==", uid),
+            where("date", ">=", startOfTodayDate),
+            where("date", "<=", endOfTodayDate)
+        );
+    
+        const notificationsQuery = query(
+            collection(db, "notifications"),
+            where("uid", "==", uid),
+            where("message", "like", "Você tem % evento% na sua agenda hoje%"),
+            where("createdAt", ">=", startOfTodayDate)
+        );
+        
+        try {
+            const [agendaSnapshot, existingNotifSnapshot] = await Promise.all([
+                getDocs(agendaQuery),
+                getDocs(notificationsQuery)
+            ]);
+        
+            if (!agendaSnapshot.empty && existingNotifSnapshot.empty) {
+                const eventsCount = agendaSnapshot.size;
+                
+                await addDoc(collection(db, "notifications"), {
+                    uid: uid,
+                    message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
+                    href: "/",
+                    read: false,
+                    createdAt: Timestamp.now(),
+                });
+            }
+        } catch (error) {
+            console.error("Error in checkDailyAgenda: ", error);
+        }
+    };
+
     if (currentUser) {
-        checkDailyAgenda(currentUser.uid).catch(console.error);
+        checkDailyAgenda(currentUser.uid);
     }
   }, [currentUser]);
 
@@ -673,13 +668,3 @@ export default function HomePage() {
     </main>
   );
 }
-
-    
-
-    
-
-    
-
-    
-
-    
