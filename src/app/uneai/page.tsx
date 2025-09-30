@@ -59,8 +59,8 @@ export default function UneaiPage() {
     <Header />
     <main className="flex-1 flex flex-col items-center justify-center p-4">
         <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border">
-          <ScrollArea className="flex-1 p-6" viewportRef={scrollViewportRef}>
-            <div className="space-y-6">
+          <ScrollArea className="flex-1" viewportRef={scrollViewportRef}>
+            <div className="p-6 space-y-6">
               {messages.length === 0 && !isLoading ? (
                   <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20">
                     <div className="bg-primary/10 p-5 rounded-full mb-6">
