@@ -36,8 +36,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }
 
   const isAuthPage = pathname === '/login' || pathname === '/signup';
-  const isUneaiPage = pathname === '/uneai';
-
+  
   if (isAuthPage) {
     return <>{children}</>;
   }
@@ -46,8 +45,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     <div className="flex min-h-screen w-full">
       <Sidebar />
       <div className="flex flex-col w-full md:pl-20">
-        {!isUneaiPage && <Header />}
-        <main className={`flex flex-col flex-1 bg-background text-foreground pb-20 md:pb-0 ${!isUneaiPage && 'pt-16'}`}>
+        <Header />
+        <main className="flex flex-1 flex-col bg-background text-foreground pt-16 pb-20 md:pb-0">
           {children}
         </main>
         <BottomBar />
