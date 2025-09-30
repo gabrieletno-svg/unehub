@@ -41,11 +41,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return <>{children}</>;
   }
   
-  if (!currentUser) {
-    // Render nothing or a loading indicator while redirecting
-    return null;
-  }
-
   const isMeetingsPage = pathname === '/meetings';
 
   if (isMeetingsPage) {
