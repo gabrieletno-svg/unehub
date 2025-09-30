@@ -215,11 +215,9 @@ const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoadi
     );
 };
 
-const AgendaCard = () => {
+const AgendaCard = ({ agendaItems, isLoading }: { agendaItems: AgendaItem[], isLoading: boolean }) => {
     const { currentUser } = useAuth();
     const { toast } = useToast();
-    const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const [newEventTitle, setNewEventTitle] = useState('');
@@ -227,43 +225,6 @@ const AgendaCard = () => {
     const [newEventCategory, setNewEventCategory] = useState('');
     const [newEventDate, setNewEventDate] = useState<Date | undefined>(new Date());
 
-    const fetchAgenda = useCallback(() => {
-        if (!currentUser) {
-            setIsLoading(false);
-            return;
-        }
-        setIsLoading(true);
-        
-        const today = new Date();
-        const startOfTodayDate = startOfDay(today);
-        const endOfTodayDate = endOfDay(today);
-
-        const q = query(
-            collection(db, "agenda"),
-            where("uid", "==", currentUser.uid),
-            where("date", ">=", startOfTodayDate),
-            where("date", "<=", endOfTodayDate),
-            orderBy("date", "asc")
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
-            setAgendaItems(items);
-            setIsLoading(false);
-        }, (error) => {
-            console.error("Error fetching agenda:", error);
-            setIsLoading(false);
-        });
-
-        return unsubscribe;
-    }, [currentUser]);
-
-    useEffect(() => {
-        const unsubscribe = fetchAgenda();
-        return () => {
-            if (unsubscribe) unsubscribe();
-        };
-    }, [fetchAgenda]);
 
     const handleAddEvent = async () => {
         if (!currentUser || !newEventTitle || !newEventTime || !newEventDate) {
@@ -404,43 +365,9 @@ const AgendaCard = () => {
     );
 }
 
-const NotificationsCard = () => {
+const NotificationsCard = ({ notifications, isLoading }: { notifications: Notification[], isLoading: boolean }) => {
     const { currentUser } = useAuth();
-    const [notifications, setNotifications] = useState<Notification[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
     const router = useRouter();
-
-    const fetchNotifications = useCallback(() => {
-        if (!currentUser) {
-            setIsLoading(false);
-            return;
-        }
-        setIsLoading(true);
-        const q = query(
-            collection(db, "notifications"),
-            where("uid", "==", currentUser.uid),
-            where("read", "==", false),
-            orderBy("createdAt", "desc")
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
-            setNotifications(items);
-            setIsLoading(false);
-        }, (error) => {
-            console.error("Error fetching notifications:", error);
-            setIsLoading(false);
-        });
-
-        return unsubscribe;
-    }, [currentUser]);
-
-    useEffect(() => {
-        const unsubscribe = fetchNotifications();
-        return () => {
-            if (unsubscribe) unsubscribe();
-        };
-    }, [fetchNotifications]);
 
     const handleNotificationClick = async (notification: Notification) => {
         const notifRef = doc(db, 'notifications', notification.id);
@@ -489,7 +416,10 @@ const NotificationsCard = () => {
 
 export default function HomePage() {
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [isLoadingTasks, setIsLoadingTasks] = useState(true);
+  const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   const [currentDate, setCurrentDate] = useState('');
   const [userRole, setUserRole] = useState<UserRole>('employee');
   const { currentUser } = useAuth();
@@ -506,74 +436,85 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const checkDailyAgenda = async (uid: string) => {
-        if (!uid) return;
+    const checkDailyAgenda = async (uid: string, agenda: AgendaItem[]) => {
+      if (!uid) return;
 
-        const today = new Date();
-        const startOfTodayDate = startOfDay(today);
-        const endOfTodayDate = endOfDay(today);
-    
-        const agendaQuery = query(
-            collection(db, "agenda"),
-            where("uid", "==", uid),
-            where("date", ">=", startOfTodayDate),
-            where("date", "<=", endOfTodayDate)
-        );
-    
-        const notificationsQuery = query(
-            collection(db, "notifications"),
-            where("uid", "==", uid),
-            where("message", "like", "Você tem % evento% na sua agenda hoje%"),
-            where("createdAt", ">=", startOfTodayDate)
-        );
-        
-        try {
-            const [agendaSnapshot, existingNotifSnapshot] = await Promise.all([
-                getDocs(agendaQuery),
-                getDocs(notificationsQuery)
-            ]);
-        
-            if (!agendaSnapshot.empty && existingNotifSnapshot.empty) {
-                const eventsCount = agendaSnapshot.size;
-                
-                await addDoc(collection(db, "notifications"), {
-                    uid: uid,
-                    message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
-                    href: "/",
-                    read: false,
-                    createdAt: Timestamp.now(),
-                });
-            }
-        } catch (error) {
-            console.error("Error in checkDailyAgenda: ", error);
+      const today = new Date();
+      const startOfTodayDate = startOfDay(today);
+
+      const notificationsQuery = query(
+        collection(db, "notifications"),
+        where("uid", "==", uid),
+        where("message", "like", "Você tem % evento% na sua agenda hoje%"),
+        where("createdAt", ">=", startOfTodayDate)
+      );
+
+      try {
+        const existingNotifSnapshot = await getDocs(notificationsQuery);
+
+        if (agenda.length > 0 && existingNotifSnapshot.empty) {
+          const eventsCount = agenda.length;
+          await addDoc(collection(db, "notifications"), {
+            uid: uid,
+            message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
+            href: "/",
+            read: false,
+            createdAt: Timestamp.now(),
+          });
         }
+      } catch (error) {
+        console.error("Error in checkDailyAgenda: ", error);
+      }
     };
 
-    if (currentUser) {
-        checkDailyAgenda(currentUser.uid);
+    if (currentUser && agendaItems.length > 0) {
+      checkDailyAgenda(currentUser.uid, agendaItems);
     }
-  }, [currentUser]);
+  }, [currentUser, agendaItems]);
+
 
   useEffect(() => {
     if (!currentUser) {
-        setIsLoadingTasks(false);
+        setIsLoading(false);
         setTasks([]);
+        setAgendaItems([]);
+        setNotifications([]);
         return;
     }
     
-    setIsLoadingTasks(true);
-    const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
-    
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
-        setTasks(userTasks);
-        setIsLoadingTasks(false);
-    }, (error) => {
-        console.error("Error fetching real-time tasks: ", error);
-        setIsLoadingTasks(false);
-    });
+    setIsLoading(true);
 
-    return () => unsubscribe();
+    const queries = {
+      tasks: query(collection(db, "tasks"), where("uid", "==", currentUser.uid)),
+      agenda: query(
+          collection(db, "agenda"),
+          where("uid", "==", currentUser.uid),
+          where("date", ">=", startOfDay(new Date())),
+          where("date", "<=", endOfDay(new Date())),
+          orderBy("date", "asc")
+      ),
+      notifications: query(
+          collection(db, "notifications"),
+          where("uid", "==", currentUser.uid),
+          where("read", "==", false),
+          orderBy("createdAt", "desc")
+      ),
+    };
+
+    const unsubscribes = [
+      onSnapshot(queries.tasks, (snapshot) => {
+        setTasks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task)));
+        setIsLoading(false); // Set loading to false after first data fetch
+      }),
+      onSnapshot(queries.agenda, (snapshot) => {
+        setAgendaItems(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem)));
+      }),
+      onSnapshot(queries.notifications, (snapshot) => {
+        setNotifications(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification)));
+      }),
+    ];
+
+    return () => unsubscribes.forEach(unsub => unsub());
   }, [currentUser]);
 
   const completedTasks = tasks.filter(t => t.column === 'done').length;
@@ -600,7 +541,7 @@ export default function HomePage() {
               <p className="text-muted-foreground mt-2">{currentDate}</p>
             </div>
              <div className="text-right">
-                {isLoadingTasks ? (
+                {isLoading ? (
                     <Skeleton className="h-10 w-24 ml-auto" />
                 ) : (
                     <p className="text-4xl font-bold text-primary">{completedTasks}/{totalTasks}</p>
@@ -655,16 +596,18 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            <ManagerDashboard tasks={tasks} isLoading={isLoadingTasks} />
+            <ManagerDashboard tasks={tasks} isLoading={isLoading} />
 
           </div>
 
           <div className="space-y-6">
-            <NotificationsCard />
-            <AgendaCard />
-            <PrioritiesCard tasks={tasks} isLoading={isLoadingTasks} onToggle={handleTaskToggle} />
+            <NotificationsCard notifications={notifications} isLoading={isLoading} />
+            <AgendaCard agendaItems={agendaItems} isLoading={isLoading} />
+            <PrioritiesCard tasks={tasks} isLoading={isLoading} onToggle={handleTaskToggle} />
           </div>
         </div>
     </main>
   );
 }
+
+    
