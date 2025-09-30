@@ -1,3 +1,4 @@
+
 'use client';
 
 import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat, ControlBar } from '@livekit/components-react';
@@ -14,6 +15,7 @@ import { Button } from './ui/button';
 interface LiveKitVideoProps {
   roomName: string;
   userName: string;
+  isActive: boolean;
   onLeave?: () => void;
 }
 
@@ -85,17 +87,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string, onLeave: () => v
 
   return (
     <>
-      <VideoConference chatTogglePosition="right">
-         <ControlBar
-          variation="minimal"
-          controls={{
-            microphone: true,
-            camera: true,
-            screenShare: true,
-            chat: true,
-          }}
-        />
-      </VideoConference>
+      <VideoConference chatTogglePosition="right" />
       <div className="absolute bottom-4 right-4 z-50 flex gap-2">
            <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2">
                 <LogOut className="w-4 h-4"/> Sair
@@ -118,12 +110,15 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string, onLeave: () => v
 }
 
 
-export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }: LiveKitVideoProps) {
+export default function LiveKitVideo({ roomName, userName, isActive, onLeave = () => {} }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!userName || !roomName) return;
+    if (!isActive || !userName || !roomName) {
+      setToken('');
+      return;
+    }
 
     const fetchToken = async () => {
       try {
@@ -150,11 +145,15 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
     };
 
     fetchToken();
-  }, [userName, roomName, toast, onLeave]);
+  }, [isActive, userName, roomName, toast, onLeave]);
+
+  if (!isActive) {
+    return null;
+  }
 
   if (token === '') {
     return (
-      <div className="flex flex-col items-center justify-center h-full w-full bg-card">
+      <div className="fixed inset-0 bg-background z-50 flex flex-col items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
         <p className="text-muted-foreground">Conectando à sala de reunião...</p>
       </div>
@@ -162,16 +161,18 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
   }
 
   return (
-    <LiveKitRoom
-      video={true}
-      audio={true}
-      token={token}
-      serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
-      data-lk-theme="default"
-      className="h-full w-full"
-      onDisconnected={onLeave} 
-    >
-      <MeetingRoom roomName={roomName} onLeave={onLeave} />
-    </LiveKitRoom>
+    <div className="fixed inset-0 z-50">
+      <LiveKitRoom
+        video={true}
+        audio={true}
+        token={token}
+        serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
+        data-lk-theme="default"
+        className="h-full w-full"
+        onDisconnected={onLeave} 
+      >
+        <MeetingRoom roomName={roomName} onLeave={onLeave} />
+      </LiveKitRoom>
+    </div>
   );
 }
