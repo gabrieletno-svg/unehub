@@ -1,16 +1,8 @@
+
 'use client';
 
-import {
-  useChatCore,
-  LayoutContextProvider,
-  PreJoin,
-} from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChatCore } from '@livekit/components-react';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import {
-  LiveKitRoom,
-  RoomAudioRenderer,
-  VideoConference,
-} from '@livekit/components-react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import '@livekit/components-styles';
@@ -25,23 +17,21 @@ interface LiveKitVideoProps {
   onLeave?: () => void;
 }
 
-// A new component to get chat messages from within the room context
-const ChatSummaryHandler = ({ onMessagesFetched }: { onMessagesFetched: (messages: string) => void }) => {
+// Componente Filho que lida com a UI e a lógica DENTRO do contexto da sala.
+const CustomConference = ({ onChatHistoryUpdate }: { onChatHistoryUpdate: (history: string) => void }) => {
   const { chatMessages } = useChatCore();
-  const messagesRef = useRef<string>('');
 
   useEffect(() => {
-    messagesRef.current = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
-    onMessagesFetched(messagesRef.current);
-  }, [chatMessages, onMessagesFetched]);
+    const history = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
+    onChatHistoryUpdate(history);
+  }, [chatMessages, onChatHistoryUpdate]);
 
-  return null;
+  return <VideoConference />;
 };
 
-
+// Componente Pai que gerencia o estado geral e a conexão.
 export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
-  const [preJoin, setPreJoin] = useState(true);
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const chatHistoryRef = useRef<string>('');
@@ -50,44 +40,41 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
     const chatHistory = chatHistoryRef.current;
     
     if (!currentUser) {
-        onLeave();
-        return;
+      onLeave();
+      return;
     }
 
     if (chatHistory.trim() !== '') {
-        toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
-        try {
-            // Note: In this version, audio data is not passed. 
-            // The summary is based on the chat transcript only.
-            const result = await summarizeTranscriptAndAudio({
-                transcript: chatHistory,
-                audioDataUri: '', 
-            });
+      toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
+      try {
+        const result = await summarizeTranscriptAndAudio({
+          transcript: chatHistory,
+          audioDataUri: '',
+        });
 
-            if (result.summary) {
-                await addDoc(collection(db, 'summaries'), {
-                    uid: currentUser.uid,
-                    roomName: roomName,
-                    summary: result.summary,
-                    createdAt: Timestamp.now(),
-                });
-                toast({
-                    title: 'Resumo da IA Salvo!',
-                    description: 'Você pode encontrá-lo na página de Reuniões.',
-                });
-            } else {
-                throw new Error('O resumo da IA veio vazio.');
-            }
-        } catch (error) {
-            console.error('Erro ao sumarizar a conversa:', error);
-            toast({
-                variant: 'destructive',
-                title: 'Erro no Resumo',
-                description: 'A IA não conseguiu gerar o resumo da conversa.',
-            });
+        if (result.summary) {
+          await addDoc(collection(db, 'summaries'), {
+            uid: currentUser.uid,
+            roomName: roomName,
+            summary: result.summary,
+            createdAt: Timestamp.now(),
+          });
+          toast({
+            title: 'Resumo da IA Salvo!',
+            description: 'Você pode encontrá-lo na página de Reuniões.',
+          });
+        } else {
+          throw new Error('O resumo da IA veio vazio.');
         }
+      } catch (error) {
+        console.error('Erro ao sumarizar a conversa:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Erro no Resumo',
+          description: 'A IA não conseguiu gerar o resumo da conversa.',
+        });
+      }
     }
-    // Finally, leave the page
     onLeave();
   }, [roomName, toast, currentUser, onLeave]);
 
@@ -102,8 +89,8 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
           body: JSON.stringify({ room: roomName, username: userName }),
         });
         if (!response.ok) {
-           const data = await response.json();
-           throw new Error(data.error || 'Falha ao buscar o token de acesso.');
+          const data = await response.json();
+          throw new Error(data.error || 'Falha ao buscar o token de acesso.');
         }
         const data = await response.json();
         setToken(data.token);
@@ -140,24 +127,12 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       style={{ height: '100dvh' }}
       onDisconnected={handleDisconnect}
     >
-       {preJoin ? (
-        <PreJoin
-          defaults={{
-            username: userName,
-            videoEnabled: true,
-            audioEnabled: true,
-          }}
-          onSubmit={() => setPreJoin(false)}
-        />
-      ) : (
-        <>
-            <VideoConference />
-            <RoomAudioRenderer />
-            <ChatSummaryHandler onMessagesFetched={(messages) => {
-                chatHistoryRef.current = messages;
-            }}/>
-        </>
-      )}
+      <CustomConference
+        onChatHistoryUpdate={(history) => {
+          chatHistoryRef.current = history;
+        }}
+      />
+      <RoomAudioRenderer />
     </LiveKitRoom>
   );
 }
