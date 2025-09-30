@@ -22,7 +22,7 @@ interface LiveKitVideoProps {
 
 // Este componente contém a UI da reunião e só é renderizado dentro do LiveKitRoom
 function MeetingRoom({ roomName, onLeave, onSummarizeAndLeave, isSummarizing }: { roomName: string, onLeave: () => void, onSummarizeAndLeave: () => void, isSummarizing: boolean }) {
-  const tracks = useTracks(
+    const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
       { source: Track.Source.ScreenShare, withPlaceholder: false },
@@ -31,32 +31,35 @@ function MeetingRoom({ roomName, onLeave, onSummarizeAndLeave, isSummarizing }: 
   );
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-4">
-        <GridLayout tracks={tracks} className="flex-1">
-            {/* O GridLayout renderiza automaticamente os ParticipantTiles */}
-        </GridLayout>
+    <div className="flex h-full w-full flex-col items-center justify-center p-4">
+        <div className="flex-1 w-full h-full">
+             <GridLayout tracks={tracks} className="h-full w-full">
+                {/* O GridLayout renderiza automaticamente os ParticipantTiles */}
+            </GridLayout>
+        </div>
         <ControlBar
-          variation="minimal"
-          controls={{
-            microphone: true,
-            camera: true,
-            screenShare: true,
-            chat: true,
-          }}
+            variation="minimal"
+            controls={{
+                microphone: true,
+                camera: true,
+                screenShare: true,
+                chat: true,
+                leave: false, // Desabilitamos o botão padrão de sair
+            }}
         >
-            <ControlBar.DeviceSelector variation="minimal" />
-            <div className="flex items-center justify-center gap-2">
-                 <Button onClick={onLeave} variant="destructive" size="lg" className="flex items-center gap-2 rounded-full px-6 py-3 text-base">
-                    <PhoneOff className="w-5 h-5"/> Sair
+            <div className="flex w-full items-center justify-center gap-4">
+                 <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2 rounded-full px-4 py-2 h-auto text-base">
+                    <PhoneOff className="w-5 h-5"/> 
+                    <span className="hidden sm:inline">Sair</span>
                </Button>
-               <Button onClick={onSummarizeAndLeave} disabled={isSummarizing} size="lg" className="bg-primary/90 hover:bg-primary text-primary-foreground rounded-full px-6 py-3 text-base">
+               <Button onClick={onSummarizeAndLeave} disabled={isSummarizing} className="bg-primary/90 hover:bg-primary text-primary-foreground rounded-full px-4 py-2 h-auto text-base">
                    {isSummarizing ? (
                        <>
-                        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Gerando...
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> <span className="hidden sm:inline">Gerando...</span>
                        </>
                    ) : (
                        <>
-                        <BrainCircuit className="mr-2 h-5 w-5"/> Sair e Gerar Resumo
+                        <BrainCircuit className="mr-2 h-5 w-5"/> <span className="hidden sm:inline">Sair e Gerar Resumo</span>
                        </>
                    )}
                </Button>
@@ -72,19 +75,19 @@ function MeetingRoom({ roomName, onLeave, onSummarizeAndLeave, isSummarizing }: 
 export default function LiveKitVideo({ roomName, userName, isActive, onLeave = () => {} }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
-  const { chatMessages } = useChat();
   const { currentUser } = useAuth();
   const [isSummarizing, setIsSummarizing] = useState(false);
-  const chatHistoryRef = useRef<string>('');
+  const chatMessagesRef = useRef<any[]>([]);
 
+  // Usamos um callback com useChat para ter acesso às mensagens
+  const onChatMessages = useCallback((messages: any[]) => {
+      chatMessagesRef.current = messages;
+  }, []);
 
-  // Atualiza a referência do histórico de chat sempre que as mensagens mudam
-  useEffect(() => {
-    chatHistoryRef.current = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
-  }, [chatMessages]);
+  useChat({ onMessages: onChatMessages });
 
   const handleSummarizeAndLeave = useCallback(async () => {
-    const chatHistory = chatHistoryRef.current;
+    const chatHistory = chatMessagesRef.current.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
     
     if (!currentUser) {
       onLeave();
