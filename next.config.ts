@@ -9,11 +9,6 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  experimental: {
-    metadata: {
-      icons: false,
-    },
-  },
   images: {
     unoptimized: true,
     remotePatterns: [
