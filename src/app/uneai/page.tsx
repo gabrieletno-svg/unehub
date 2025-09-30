@@ -10,12 +10,15 @@ import { BrainCircuit, Send, Loader2, User, Sparkles } from 'lucide-react';
 import { chat } from '@/ai/flows/chat-flow';
 import type { ChatMessage } from '@/ai/types';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/context/auth-context';
 
 export default function UneaiPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollViewportRef = useRef<HTMLDivElement>(null);
+  const { currentUser } = useAuth();
+
 
   useEffect(() => {
     if (scrollViewportRef.current) {
@@ -87,7 +90,7 @@ export default function UneaiPage() {
                     )}
                     <div
                       className={cn(
-                        'max-w-lg rounded-xl px-4 py-3 text-sm',
+                        'max-w-prose rounded-xl px-4 py-3 text-sm',
                         message.role === 'user'
                           ? 'bg-primary/90 text-primary-foreground'
                           : 'bg-accent text-accent-foreground'
@@ -97,7 +100,9 @@ export default function UneaiPage() {
                     </div>
                     {message.role === 'user' && (
                        <Avatar className="w-8 h-8">
-                        <AvatarFallback><User /></AvatarFallback>
+                        <AvatarFallback>
+                          {currentUser?.email?.[0].toUpperCase() || <User />}
+                        </AvatarFallback>
                       </Avatar>
                     )}
                   </div>
@@ -154,3 +159,5 @@ export default function UneaiPage() {
     </main>
   );
 }
+
+    

@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -402,8 +401,8 @@ const NotificationsCard = ({ notifications, isLoading }: { notifications: Notifi
                                 onClick={() => handleNotificationClick(notif)}
                                 className="flex items-start gap-3 p-3 rounded-lg cursor-pointer hover:bg-accent"
                             >
-                                <div className="w-2 h-2 mt-1.5 rounded-full bg-primary flex-shrink-0"></div>
-                                <p className="text-sm text-foreground">{notif.message}</p>
+                                {!notif.read && <div className="w-2 h-2 mt-1.5 rounded-full bg-primary flex-shrink-0"></div>}
+                                <p className={cn("text-sm", notif.read ? 'text-muted-foreground' : 'text-foreground')}>{notif.message}</p>
                             </div>
                         ))}
                     </div>
@@ -434,82 +433,107 @@ export default function HomePage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!currentUser) {
-        setIsLoading(false);
-        setTasks([]);
-        setAgendaItems([]);
-        setNotifications([]);
-        return;
-    }
-    
-    setIsLoading(true);
+  const checkDailyAgendaNotification = async (uid: string, agenda: AgendaItem[]) => {
+      if (agenda.length === 0) return;
 
-    const queries = {
-      tasks: query(collection(db, "tasks"), where("uid", "==", currentUser.uid)),
-      agenda: query(
-          collection(db, "agenda"),
-          where("uid", "==", currentUser.uid),
-          where("date", ">=", startOfDay(new Date())),
-          where("date", "<=", endOfDay(new Date())),
-          orderBy("date", "asc")
-      ),
-      notifications: query(
-          collection(db, "notifications"),
-          where("uid", "==", currentUser.uid),
-          where("read", "==", false),
-          orderBy("createdAt", "desc")
-      ),
+      const todayStr = new Date().toISOString().split('T')[0];
+      const notificationKey = `dailyAgendaNotif_${uid}_${todayStr}`;
+
+      if (localStorage.getItem(notificationKey)) {
+        return;
+      }
+
+      try {
+        const eventsCount = agenda.length;
+        await addDoc(collection(db, "notifications"), {
+          uid: uid,
+          message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
+          href: "/",
+          read: false,
+          createdAt: Timestamp.now(),
+        });
+        localStorage.setItem(notificationKey, 'true');
+      } catch (error) {
+        console.error("Error in checkDailyAgendaNotification: ", error);
+      }
     };
 
+
+  useEffect(() => {
+    if (!currentUser) {
+      setIsLoading(false);
+      setTasks([]);
+      setAgendaItems([]);
+      setNotifications([]);
+      return;
+    }
+
+    setIsLoading(true);
+
+    const todayStart = startOfDay(new Date());
+    const todayEnd = endOfDay(new Date());
+
+    const queries = {
+      tasks: query(collection(db, 'tasks'), where('uid', '==', currentUser.uid)),
+      agenda: query(
+        collection(db, 'agenda'),
+        where('uid', '==', currentUser.uid),
+        where('date', '>=', todayStart),
+        where('date', '<=', todayEnd),
+        orderBy('date', 'asc')
+      ),
+      notifications: query(
+        collection(db, 'notifications'),
+        where('uid', '==', currentUser.uid),
+        orderBy('createdAt', 'desc')
+      ),
+    };
+    
+    // Initial fast load
+    const initialLoad = async () => {
+        try {
+            const [tasksSnap, agendaSnap, notificationsSnap] = await Promise.all([
+                getDocs(queries.tasks),
+                getDocs(queries.agenda),
+                getDocs(queries.notifications),
+            ]);
+
+            const tasksData = tasksSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
+            const agendaData = agendaSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
+            const notificationsData = notificationsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+
+            setTasks(tasksData);
+            setAgendaItems(agendaData);
+            setNotifications(notificationsData);
+            
+            checkDailyAgendaNotification(currentUser.uid, agendaData);
+
+        } catch (error) {
+            console.error("Error during initial data load:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    initialLoad();
+
+    // Set up real-time listeners
     const unsubscribes = [
-      onSnapshot(queries.tasks, (snapshot) => {
+      onSnapshot(queries.tasks, snapshot => {
         setTasks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task)));
-        setIsLoading(false);
-      }, () => setIsLoading(false)),
-      onSnapshot(queries.agenda, (snapshot) => {
-        const userAgenda = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
-        setAgendaItems(userAgenda);
-        checkDailyAgenda(currentUser.uid, userAgenda);
       }),
-      onSnapshot(queries.notifications, (snapshot) => {
+      onSnapshot(queries.agenda, snapshot => {
+        setAgendaItems(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem)));
+      }),
+      onSnapshot(queries.notifications, snapshot => {
         setNotifications(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification)));
       }),
     ];
 
-    const checkDailyAgenda = async (uid: string, agenda: AgendaItem[]) => {
-      if (!uid || agenda.length === 0) return;
-
-      const today = new Date();
-      const startOfTodayDate = startOfDay(today);
-
-      const notificationsQuery = query(
-        collection(db, "notifications"),
-        where("uid", "==", uid),
-        where("message", "like", "Você tem % evento% na sua agenda hoje%"),
-        where("createdAt", ">=", startOfTodayDate)
-      );
-
-      try {
-        const existingNotifSnapshot = await getDocs(notificationsQuery);
-
-        if (existingNotifSnapshot.empty) {
-          const eventsCount = agenda.length;
-          await addDoc(collection(db, "notifications"), {
-            uid: uid,
-            message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
-            href: "/",
-            read: false,
-            createdAt: Timestamp.now(),
-          });
-        }
-      } catch (error) {
-        console.error("Error in checkDailyAgenda: ", error);
-      }
-    };
-
+    // Cleanup listeners on component unmount
     return () => unsubscribes.forEach(unsub => unsub());
   }, [currentUser]);
+
 
   const completedTasks = tasks.filter(t => t.column === 'done').length;
   const totalTasks = tasks.length;
@@ -602,3 +626,5 @@ export default function HomePage() {
     </main>
   );
 }
+
+    
