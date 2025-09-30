@@ -1,15 +1,17 @@
 
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat, useChatCore } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat } from '@livekit/components-react';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { BrainCircuit, Loader2, LogOut } from 'lucide-react';
 import '@livekit/components-styles';
 import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-audio-flow';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
+import { Button } from './ui/button';
+import { ControlBar } from '@livekit/components-react';
 
 interface LiveKitVideoProps {
   roomName: string;
@@ -17,26 +19,20 @@ interface LiveKitVideoProps {
   onLeave?: () => void;
 }
 
-// Componente Filho que lida com a UI e a lógica DENTRO do contexto da sala.
-const CustomConference = ({ onChatHistoryUpdate }: { onChatHistoryUpdate: (history: string) => void }) => {
-  const { chatMessages } = useChatCore();
-
-  useEffect(() => {
-    const history = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
-    onChatHistoryUpdate(history);
-  }, [chatMessages, onChatHistoryUpdate]);
-
-  return <VideoConference chatTogglePosition="right" />;
-};
-
-// Componente Pai que gerencia o estado geral e a conexão.
 export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
+  const [isSummarizing, setIsSummarizing] = useState(false);
   const { toast } = useToast();
   const { currentUser } = useAuth();
+  const { chatMessages } = useChat();
   const chatHistoryRef = useRef<string>('');
 
-  const handleDisconnect = useCallback(async () => {
+  // Update chat history ref whenever messages change
+  useEffect(() => {
+    chatHistoryRef.current = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
+  }, [chatMessages]);
+
+  const handleSummarizeAndLeave = useCallback(async () => {
     const chatHistory = chatHistoryRef.current;
     
     if (!currentUser) {
@@ -44,38 +40,50 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       return;
     }
 
-    if (chatHistory.trim() !== '') {
-      toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
-      try {
-        const result = await summarizeTranscriptAndAudio({
-          transcript: chatHistory,
-          audioDataUri: '',
+    if (chatHistory.trim() === '') {
+       toast({ 
+           variant: 'destructive',
+           title: 'Chat Vazio',
+           description: 'Não é possível gerar um resumo de uma conversa vazia.'
         });
-
-        if (result.summary) {
-          await addDoc(collection(db, 'summaries'), {
-            uid: currentUser.uid,
-            roomName: roomName,
-            summary: result.summary,
-            createdAt: Timestamp.now(),
-          });
-          toast({
-            title: 'Resumo da IA Salvo!',
-            description: 'Você pode encontrá-lo na página de Reuniões.',
-          });
-        } else {
-          throw new Error('O resumo da IA veio vazio.');
-        }
-      } catch (error) {
-        console.error('Erro ao sumarizar a conversa:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Erro no Resumo',
-          description: 'A IA não conseguiu gerar o resumo da conversa.',
-        });
-      }
+      onLeave(); // Still leave if chat is empty
+      return;
     }
-    onLeave();
+    
+    setIsSummarizing(true);
+    toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
+
+    try {
+      const result = await summarizeTranscriptAndAudio({
+        transcript: chatHistory,
+        audioDataUri: '', // Audio data is not being captured yet, but the flow is ready
+      });
+
+      if (result.summary) {
+        await addDoc(collection(db, 'summaries'), {
+          uid: currentUser.uid,
+          roomName: roomName,
+          summary: result.summary,
+          createdAt: Timestamp.now(),
+        });
+        toast({
+          title: 'Resumo da IA Salvo!',
+          description: 'Você pode encontrá-lo na página de Reuniões.',
+        });
+      } else {
+        throw new Error('O resumo da IA veio vazio.');
+      }
+    } catch (error) {
+      console.error('Erro ao sumarizar a conversa:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Erro no Resumo',
+        description: 'A IA não conseguiu gerar o resumo da conversa.',
+      });
+    } finally {
+      setIsSummarizing(false);
+      onLeave();
+    }
   }, [roomName, toast, currentUser, onLeave]);
 
   useEffect(() => {
@@ -125,13 +133,35 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       className="h-full w-full"
-      onDisconnected={handleDisconnect}
+      onDisconnected={onLeave} // Simply leave, summary is manual now
     >
-      <CustomConference
-        onChatHistoryUpdate={(history) => {
-          chatHistoryRef.current = history;
-        }}
-      />
+      <VideoConference chatTogglePosition="right">
+         <ControlBar
+          variation="minimal"
+          controls={{
+            microphone: true,
+            camera: true,
+            screenShare: true,
+            chat: true,
+          }}
+        />
+        <div className="absolute bottom-4 right-4 z-50 flex gap-2">
+           <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2">
+                <LogOut className="w-4 h-4"/> Sair
+           </Button>
+           <Button onClick={handleSummarizeAndLeave} disabled={isSummarizing} className="bg-primary/90 hover:bg-primary text-primary-foreground">
+               {isSummarizing ? (
+                   <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Gerando...
+                   </>
+               ) : (
+                   <>
+                    <BrainCircuit className="mr-2 h-4 w-4"/> Sair e Gerar Resumo
+                   </>
+               )}
+           </Button>
+        </div>
+      </VideoConference>
       <RoomAudioRenderer />
     </LiveKitRoom>
   );
