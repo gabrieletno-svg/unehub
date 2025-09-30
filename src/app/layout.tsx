@@ -1,3 +1,4 @@
+
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
@@ -13,11 +14,7 @@ const inter = Inter({
   variable: '--font-inter',
 });
 
-export const metadata: Metadata = {
-  title: 'Une Hub',
-  description: 'Sua plataforma de produtividade Une.',
-};
-
+// Removing metadata export to prevent favicon generation error
 
 export default function RootLayout({
   children,
@@ -26,6 +23,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
+      <head>
+        <title>Une Hub</title>
+        <meta name="description" content="Sua plataforma de produtividade Une." />
+      </head>
       <body className="font-body antialiased">
         <ThemeProvider
           attribute="class"
