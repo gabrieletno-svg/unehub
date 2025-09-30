@@ -6,14 +6,14 @@ import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/context/auth-context';
 import React from 'react';
-import { useAuth } from '@/context/auth-context';
-import { useEffect } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/sidebar';
 import { Header } from '@/components/header';
 import { BottomBar } from '@/components/bottom-bar';
 import '@livekit/components-styles';
+import { useAuth } from '@/context/auth-context';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 
 const inter = Inter({
