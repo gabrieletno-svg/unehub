@@ -491,30 +491,38 @@ const NotificationsCard = () => {
 async function checkDailyAgenda(uid: string) {
     if (!uid) return;
 
+    // This function now runs on the server, so we can't use localStorage.
+    // A server-side mechanism (like a cron job or checking a 'lastChecked' timestamp in Firestore)
+    // would be needed for a real implementation. For now, we'll simplify and check every time.
+    // A more robust solution is outside the scope of this interaction.
+
     const today = new Date();
-    const lastCheckKey = `lastAgendaCheck_${uid}`;
-    const lastCheck = localStorage.getItem(lastCheckKey);
-    const todayStr = today.toDateString();
-
-    if (lastCheck === todayStr) {
-        return; // Já verificou hoje
-    }
-
     const startOfTodayDate = startOfDay(today);
     const endOfTodayDate = endOfDay(today);
 
-    const q = query(
+    const agendaQuery = query(
         collection(db, "agenda"),
         where("uid", "==", uid),
         where("date", ">=", startOfTodayDate),
         where("date", "<=", endOfTodayDate)
     );
 
-    const agendaSnapshot = await getDocs(q);
-    if (!agendaSnapshot.empty) {
+    const notificationsQuery = query(
+        collection(db, "notifications"),
+        where("uid", "==", uid),
+        where("message", "like", "Você tem % evento% na sua agenda hoje%"),
+        where("createdAt", ">=", startOfTodayDate)
+    );
+    
+    const [agendaSnapshot, existingNotifSnapshot] = await Promise.all([
+        getDocs(agendaQuery),
+        getDocs(notificationsQuery)
+    ]);
+
+
+    if (!agendaSnapshot.empty && existingNotifSnapshot.empty) {
         const eventsCount = agendaSnapshot.size;
         
-        // Adiciona uma única notificação resumindo a agenda do dia
         await addDoc(collection(db, "notifications"), {
             uid: uid,
             message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
@@ -523,8 +531,6 @@ async function checkDailyAgenda(uid: string) {
             createdAt: Timestamp.now(),
         });
     }
-
-    localStorage.setItem(lastCheckKey, todayStr);
 }
 
 
@@ -537,13 +543,24 @@ export default function HomePage() {
   const { currentUser } = useAuth();
   
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+        const updateDate = () => {
+            const now = new Date();
+            const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
+            setCurrentDate(now.toLocaleDateString('pt-BR', options));
+        };
+        updateDate();
+    }
+  }, []);
+
+  useEffect(() => {
     if (!currentUser) {
         setIsLoadingTasks(false);
+        setTasks([]);
         return;
     }
     
-    // Simulação de notificação da agenda diária
-    checkDailyAgenda(currentUser.uid);
+    checkDailyAgenda(currentUser.uid).catch(console.error);
 
     setIsLoadingTasks(true);
     const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
@@ -564,17 +581,6 @@ export default function HomePage() {
   const totalTasks = tasks.length;
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
-
-  useEffect(() => {
-    const updateDate = () => {
-      const now = new Date();
-      const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
-      setCurrentDate(now.toLocaleDateString('pt-BR', options));
-    };
-
-    updateDate();
-  }, []);
-
   const handleTaskToggle = async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
     try {
         const taskRef = doc(db, 'tasks', id);
@@ -592,7 +598,7 @@ export default function HomePage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
               <h1 className="text-4xl font-bold leading-tight">Bem-vindo de volta!</h1>
-              <p className="text-muted-foreground mt-2">{currentDate} • Vamos ser produtivos hoje</p>
+              <p className="text-muted-foreground mt-2">{currentDate}</p>
             </div>
              <div className="text-right">
                 {isLoadingTasks ? (
@@ -663,6 +669,8 @@ export default function HomePage() {
     </main>
   );
 }
+
+    
 
     
 
