@@ -366,12 +366,11 @@ const AgendaCard = ({ agendaItems, isLoading }: { agendaItems: AgendaItem[], isL
 }
 
 const NotificationsCard = ({ notifications, isLoading }: { notifications: Notification[], isLoading: boolean }) => {
-    const { currentUser } = useAuth();
     const router = useRouter();
 
     const handleNotificationClick = async (notification: Notification) => {
-        const notifRef = doc(db, 'notifications', notification.id);
         try {
+            const notifRef = doc(db, 'notifications', notification.id);
             await updateDoc(notifRef, { read: true });
             router.push(notification.href);
         } catch (error) {
@@ -436,44 +435,6 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const checkDailyAgenda = async (uid: string, agenda: AgendaItem[]) => {
-      if (!uid) return;
-
-      const today = new Date();
-      const startOfTodayDate = startOfDay(today);
-
-      const notificationsQuery = query(
-        collection(db, "notifications"),
-        where("uid", "==", uid),
-        where("message", "like", "Você tem % evento% na sua agenda hoje%"),
-        where("createdAt", ">=", startOfTodayDate)
-      );
-
-      try {
-        const existingNotifSnapshot = await getDocs(notificationsQuery);
-
-        if (agenda.length > 0 && existingNotifSnapshot.empty) {
-          const eventsCount = agenda.length;
-          await addDoc(collection(db, "notifications"), {
-            uid: uid,
-            message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
-            href: "/",
-            read: false,
-            createdAt: Timestamp.now(),
-          });
-        }
-      } catch (error) {
-        console.error("Error in checkDailyAgenda: ", error);
-      }
-    };
-
-    if (currentUser && agendaItems.length > 0) {
-      checkDailyAgenda(currentUser.uid, agendaItems);
-    }
-  }, [currentUser, agendaItems]);
-
-
-  useEffect(() => {
     if (!currentUser) {
         setIsLoading(false);
         setTasks([]);
@@ -504,15 +465,48 @@ export default function HomePage() {
     const unsubscribes = [
       onSnapshot(queries.tasks, (snapshot) => {
         setTasks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task)));
-        setIsLoading(false); // Set loading to false after first data fetch
-      }),
+        setIsLoading(false);
+      }, () => setIsLoading(false)),
       onSnapshot(queries.agenda, (snapshot) => {
-        setAgendaItems(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem)));
+        const userAgenda = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
+        setAgendaItems(userAgenda);
+        checkDailyAgenda(currentUser.uid, userAgenda);
       }),
       onSnapshot(queries.notifications, (snapshot) => {
         setNotifications(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification)));
       }),
     ];
+
+    const checkDailyAgenda = async (uid: string, agenda: AgendaItem[]) => {
+      if (!uid || agenda.length === 0) return;
+
+      const today = new Date();
+      const startOfTodayDate = startOfDay(today);
+
+      const notificationsQuery = query(
+        collection(db, "notifications"),
+        where("uid", "==", uid),
+        where("message", "like", "Você tem % evento% na sua agenda hoje%"),
+        where("createdAt", ">=", startOfTodayDate)
+      );
+
+      try {
+        const existingNotifSnapshot = await getDocs(notificationsQuery);
+
+        if (existingNotifSnapshot.empty) {
+          const eventsCount = agenda.length;
+          await addDoc(collection(db, "notifications"), {
+            uid: uid,
+            message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
+            href: "/",
+            read: false,
+            createdAt: Timestamp.now(),
+          });
+        }
+      } catch (error) {
+        console.error("Error in checkDailyAgenda: ", error);
+      }
+    };
 
     return () => unsubscribes.forEach(unsub => unsub());
   }, [currentUser]);
@@ -524,7 +518,6 @@ export default function HomePage() {
   const handleTaskToggle = async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
     try {
         const taskRef = doc(db, 'tasks', id);
-        // This simple toggle marks a task as done, or moves it back to todo.
         const newStatus = currentStatus === 'done' ? 'todo' : 'done';
         await updateDoc(taskRef, { column: newStatus });
     } catch (error) {
@@ -609,5 +602,3 @@ export default function HomePage() {
     </main>
   );
 }
-
-    
