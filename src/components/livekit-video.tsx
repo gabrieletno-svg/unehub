@@ -1,7 +1,6 @@
-
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat, ControlBar } from '@livekit/components-react';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { BrainCircuit, Loader2, LogOut } from 'lucide-react';
@@ -11,7 +10,6 @@ import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { Button } from './ui/button';
-import { ControlBar } from '@livekit/components-react';
 
 interface LiveKitVideoProps {
   roomName: string;
@@ -19,15 +17,15 @@ interface LiveKitVideoProps {
   onLeave?: () => void;
 }
 
-export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }: LiveKitVideoProps) {
-  const [token, setToken] = useState<string>('');
-  const [isSummarizing, setIsSummarizing] = useState(false);
+// Este componente contém a UI da reunião e só é renderizado dentro do LiveKitRoom
+function MeetingRoom({ roomName, onLeave }: { roomName: string, onLeave: () => void }) {
+  const { chatMessages } = useChat();
   const { toast } = useToast();
   const { currentUser } = useAuth();
-  const { chatMessages } = useChat();
+  const [isSummarizing, setIsSummarizing] = useState(false);
   const chatHistoryRef = useRef<string>('');
 
-  // Update chat history ref whenever messages change
+  // Atualiza a referência do histórico de chat sempre que as mensagens mudam
   useEffect(() => {
     chatHistoryRef.current = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
   }, [chatMessages]);
@@ -46,7 +44,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
            title: 'Chat Vazio',
            description: 'Não é possível gerar um resumo de uma conversa vazia.'
         });
-      onLeave(); // Still leave if chat is empty
+      onLeave();
       return;
     }
     
@@ -84,6 +82,45 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       onLeave();
     }
   }, [roomName, toast, currentUser, onLeave]);
+
+  return (
+    <>
+      <VideoConference chatTogglePosition="right">
+         <ControlBar
+          variation="minimal"
+          controls={{
+            microphone: true,
+            camera: true,
+            screenShare: true,
+            chat: true,
+          }}
+        />
+      </VideoConference>
+      <div className="absolute bottom-4 right-4 z-50 flex gap-2">
+           <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2">
+                <LogOut className="w-4 h-4"/> Sair
+           </Button>
+           <Button onClick={handleSummarizeAndLeave} disabled={isSummarizing} className="bg-primary/90 hover:bg-primary text-primary-foreground">
+               {isSummarizing ? (
+                   <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Gerando...
+                   </>
+               ) : (
+                   <>
+                    <BrainCircuit className="mr-2 h-4 w-4"/> Sair e Gerar Resumo
+                   </>
+               )}
+           </Button>
+      </div>
+      <RoomAudioRenderer />
+    </>
+  );
+}
+
+
+export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }: LiveKitVideoProps) {
+  const [token, setToken] = useState<string>('');
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!userName || !roomName) return;
@@ -134,34 +171,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       className="h-full w-full"
       onDisconnected={onLeave} 
     >
-      <VideoConference chatTogglePosition="right">
-         <ControlBar
-          variation="minimal"
-          controls={{
-            microphone: true,
-            camera: true,
-            screenShare: true,
-            chat: true,
-          }}
-        />
-        <div className="absolute bottom-4 right-4 z-50 flex gap-2">
-           <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2">
-                <LogOut className="w-4 h-4"/> Sair
-           </Button>
-           <Button onClick={handleSummarizeAndLeave} disabled={isSummarizing} className="bg-primary/90 hover:bg-primary text-primary-foreground">
-               {isSummarizing ? (
-                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Gerando...
-                   </>
-               ) : (
-                   <>
-                    <BrainCircuit className="mr-2 h-4 w-4"/> Sair e Gerar Resumo
-                   </>
-               )}
-           </Button>
-        </div>
-      </VideoConference>
-      <RoomAudioRenderer />
+      <MeetingRoom roomName={roomName} onLeave={onLeave} />
     </LiveKitRoom>
   );
 }
