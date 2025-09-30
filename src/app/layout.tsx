@@ -1,44 +1,52 @@
 
-'use client';
-
 import type { Metadata } from 'next';
+import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
-import { BottomBar } from '@/components/bottom-bar';
+import { AuthProvider } from '@/context/auth-context';
 import React from 'react';
-import { Sidebar } from '@/components/sidebar';
-import { AuthProvider, useAuth } from '@/context/auth-context';
-import { Header } from '@/components/header';
-import '@livekit/components-styles';
-import { usePathname, useRouter } from 'next/navigation';
+import { useAuth } from '@/context/auth-context';
 import { useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
+import { Sidebar } from '@/components/sidebar';
+import { Header } from '@/components/header';
+import { BottomBar } from '@/components/bottom-bar';
+import '@livekit/components-styles';
 
 
-const AppContent = ({ children }: { children: React.ReactNode }) => {
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-inter',
+});
+
+export const metadata: Metadata = {
+  title: 'Une Hub',
+  description: 'Sua central de produtividade',
+};
+
+function ClientLayout({ children }: { children: React.ReactNode }) {
+  'use client';
+
   const { currentUser, loading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
-    // Não executa a lógica de redirecionamento enquanto o estado inicial não for resolvido.
     if (loading) return;
 
     const isAuthPage = pathname === '/login' || pathname === '/signup';
 
-    // Se não há usuário logado e a página não é de autenticação, redireciona para o login.
     if (!currentUser && !isAuthPage) {
       router.push('/login');
     }
-    // Se há um usuário logado e ele tenta acessar uma página de autenticação, redireciona para o início.
     if (currentUser && isAuthPage) {
       router.push('/');
     }
   }, [currentUser, loading, pathname, router]);
 
-  // Exibe o loader em tela cheia APENAS na primeira carga do app,
-  // enquanto o estado de autenticação do Firebase está sendo verificado.
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -46,20 +54,17 @@ const AppContent = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-  
+
   const isAuthPage = pathname === '/login' || pathname === '/signup';
 
-  // Se o usuário não está logado, só renderiza as páginas de autenticação.
-  // Isso evita um flash de conteúdo protegido antes do redirecionamento.
   if (!currentUser && !isAuthPage) {
-      return null; // ou um loader menor se preferir
+    // Render nothing or a loading indicator while redirecting
+    return null;
   }
   
-  // Renderiza apenas o filho (página de login/signup) se for uma página de autenticação.
   if (isAuthPage) {
-      return <>{children}</>;
+    return <>{children}</>;
   }
-
 
   return (
     <div className="flex min-h-screen w-full">
@@ -82,18 +87,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
         <title>Une Hub</title>
       </head>
       <body className="font-body antialiased">
@@ -103,7 +98,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            <AppContent>{children}</AppContent>
+            <ClientLayout>{children}</ClientLayout>
           </AuthProvider>
         </ThemeProvider>
         <Toaster />
