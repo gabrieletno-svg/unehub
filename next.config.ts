@@ -52,15 +52,6 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '796467256305',
     NEXT_PUBLIC_FIREBASE_APP_ID: '1:796467256305:web:e187c13525a68b12b7c250'
   },
-   webpack: (config, { isServer }) => {
-    // Adiciona uma regra para ignorar arquivos .ico
-    config.module.rules.push({
-      test: /\.ico$/,
-      use: 'null-loader',
-    });
-
-    return config;
-  },
 };
 
 export default nextConfig;
