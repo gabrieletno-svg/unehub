@@ -6,7 +6,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { BrainCircuit, Loader2, LogOut } from 'lucide-react';
 import '@livekit/components-styles';
-import { summarizeTranscriptAndAudio } from '@/ai/flows/summarize-transcript-audio-flow';
+import { summarizeTranscript } from '@/ai/flows/summarize-transcript-flow';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
@@ -54,9 +54,8 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
     toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
 
     try {
-      const result = await summarizeTranscriptAndAudio({
+      const result = await summarizeTranscript({
         transcript: chatHistory,
-        audioDataUri: '', // Audio data is not being captured yet, but the flow is ready
       });
 
       if (result.summary) {
@@ -133,7 +132,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
       className="h-full w-full"
-      onDisconnected={onLeave} // Simply leave, summary is manual now
+      onDisconnected={onLeave} 
     >
       <VideoConference chatTogglePosition="right">
          <ControlBar
