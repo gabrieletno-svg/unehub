@@ -554,14 +554,18 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (currentUser) {
+        checkDailyAgenda(currentUser.uid).catch(console.error);
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
     if (!currentUser) {
         setIsLoadingTasks(false);
         setTasks([]);
         return;
     }
     
-    checkDailyAgenda(currentUser.uid).catch(console.error);
-
     setIsLoadingTasks(true);
     const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
     
