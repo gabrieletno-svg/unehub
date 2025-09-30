@@ -1,7 +1,7 @@
 
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChatCore } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat } from '@livekit/components-react';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -19,7 +19,7 @@ interface LiveKitVideoProps {
 
 // Componente Filho que lida com a UI e a lógica DENTRO do contexto da sala.
 const CustomConference = ({ onChatHistoryUpdate }: { onChatHistoryUpdate: (history: string) => void }) => {
-  const { chatMessages } = useChatCore();
+  const { chatMessages } = useChat();
 
   useEffect(() => {
     const history = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
