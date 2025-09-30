@@ -16,9 +16,6 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'Une Hub',
   description: 'Sua plataforma de produtividade Une.',
-  icons: {
-    icon: '/favicon.ico',
-  },
 };
 
 export default function RootLayout({
