@@ -46,12 +46,22 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return null;
   }
 
+  const isMeetingsPage = pathname === '/meetings';
+
+  if (isMeetingsPage) {
+    return (
+        <div className="flex flex-col h-screen w-full">
+            {children}
+        </div>
+    )
+  }
+
   return (
     <div className="flex min-h-screen w-full">
       <Sidebar />
       <div className="flex flex-col w-full md:pl-20">
-        <Header />
-        <main className="flex flex-col flex-1 bg-background text-foreground pb-20 md:pb-0 pt-16">
+        {!isMeetingsPage && <Header />}
+        <main className={`flex flex-col flex-1 bg-background text-foreground pb-20 md:pb-0 ${!isMeetingsPage && 'pt-16'}`}>
           {children}
         </main>
         <BottomBar />
