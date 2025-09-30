@@ -1,7 +1,7 @@
 
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, GridLayout, useTracks } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, GridLayout, useTracks, useChat, ControlBar, Chat } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
@@ -12,9 +12,6 @@ import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { Button } from './ui/button';
-import { useChat } from '@livekit/components-react';
-import { ControlBar } from '@livekit/components-react';
-import { Chat } from '@livekit/components-react';
 
 interface LiveKitVideoProps {
   roomName: string;
@@ -28,14 +25,10 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const [isSummarizing, setIsSummarizing] = useState(false);
-  const chatMessagesRef = useRef<any[]>([]);
-
-  const onChatMessages = useCallback((messages: any[]) => {
-    chatMessagesRef.current = messages;
-  }, []);
-
-  useChat({ onMessages: onChatMessages });
   
+  // O hook useChat agora está corretamente dentro do contexto da sala
+  const { chatMessages } = useChat();
+
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
@@ -45,7 +38,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   );
 
   const handleSummarizeAndLeave = useCallback(async () => {
-    const chatHistory = chatMessagesRef.current.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
+    const chatHistory = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
     
     if (!currentUser) {
       onLeave();
@@ -94,7 +87,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
       setIsSummarizing(false);
       onLeave();
     }
-  }, [roomName, toast, currentUser, onLeave]);
+  }, [roomName, toast, currentUser, onLeave, chatMessages]);
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center p-4">
