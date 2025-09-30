@@ -1,10 +1,11 @@
 
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat, ControlBar } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat, ControlBar, GridLayout, Chat, useTracks } from '@livekit/components-react';
+import { Track } from 'livekit-client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { BrainCircuit, Loader2, LogOut } from 'lucide-react';
+import { BrainCircuit, Loader2, PhoneOff } from 'lucide-react';
 import '@livekit/components-styles';
 import { summarizeTranscript } from '@/ai/flows/summarize-transcript-flow';
 import { useAuth } from '@/context/auth-context';
@@ -20,12 +21,62 @@ interface LiveKitVideoProps {
 }
 
 // Este componente contém a UI da reunião e só é renderizado dentro do LiveKitRoom
-function MeetingRoom({ roomName, onLeave }: { roomName: string, onLeave: () => void }) {
-  const { chatMessages } = useChat();
+function MeetingRoom({ roomName, onLeave, onSummarizeAndLeave, isSummarizing }: { roomName: string, onLeave: () => void, onSummarizeAndLeave: () => void, isSummarizing: boolean }) {
+  const tracks = useTracks(
+    [
+      { source: Track.Source.Camera, withPlaceholder: true },
+      { source: Track.Source.ScreenShare, withPlaceholder: false },
+    ],
+    { onlySubscribed: false }
+  );
+
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-4">
+        <GridLayout tracks={tracks} className="flex-1">
+            {/* O GridLayout renderiza automaticamente os ParticipantTiles */}
+        </GridLayout>
+        <ControlBar
+          variation="minimal"
+          controls={{
+            microphone: true,
+            camera: true,
+            screenShare: true,
+            chat: true,
+          }}
+        >
+            <ControlBar.DeviceSelector variation="minimal" />
+            <div className="flex items-center justify-center gap-2">
+                 <Button onClick={onLeave} variant="destructive" size="lg" className="flex items-center gap-2 rounded-full px-6 py-3 text-base">
+                    <PhoneOff className="w-5 h-5"/> Sair
+               </Button>
+               <Button onClick={onSummarizeAndLeave} disabled={isSummarizing} size="lg" className="bg-primary/90 hover:bg-primary text-primary-foreground rounded-full px-6 py-3 text-base">
+                   {isSummarizing ? (
+                       <>
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Gerando...
+                       </>
+                   ) : (
+                       <>
+                        <BrainCircuit className="mr-2 h-5 w-5"/> Sair e Gerar Resumo
+                       </>
+                   )}
+               </Button>
+            </div>
+        </ControlBar>
+        <RoomAudioRenderer />
+        <Chat />
+    </div>
+  );
+}
+
+
+export default function LiveKitVideo({ roomName, userName, isActive, onLeave = () => {} }: LiveKitVideoProps) {
+  const [token, setToken] = useState<string>('');
   const { toast } = useToast();
+  const { chatMessages } = useChat();
   const { currentUser } = useAuth();
   const [isSummarizing, setIsSummarizing] = useState(false);
   const chatHistoryRef = useRef<string>('');
+
 
   // Atualiza a referência do histórico de chat sempre que as mensagens mudam
   useEffect(() => {
@@ -42,16 +93,15 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string, onLeave: () => v
 
     if (chatHistory.trim() === '') {
        toast({ 
-           variant: 'destructive',
            title: 'Chat Vazio',
-           description: 'Não é possível gerar um resumo de uma conversa vazia.'
+           description: 'Não há mensagens para gerar um resumo. Saindo da sala.'
         });
       onLeave();
       return;
     }
     
     setIsSummarizing(true);
-    toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento.' });
+    toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento. A sala será encerrada em seguida.' });
 
     try {
       const result = await summarizeTranscript({
@@ -84,35 +134,6 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string, onLeave: () => v
       onLeave();
     }
   }, [roomName, toast, currentUser, onLeave]);
-
-  return (
-    <>
-      <VideoConference chatTogglePosition="right" />
-      <div className="absolute bottom-4 right-4 z-50 flex gap-2">
-           <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2">
-                <LogOut className="w-4 h-4"/> Sair
-           </Button>
-           <Button onClick={handleSummarizeAndLeave} disabled={isSummarizing} className="bg-primary/90 hover:bg-primary text-primary-foreground">
-               {isSummarizing ? (
-                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Gerando...
-                   </>
-               ) : (
-                   <>
-                    <BrainCircuit className="mr-2 h-4 w-4"/> Sair e Gerar Resumo
-                   </>
-               )}
-           </Button>
-      </div>
-      <RoomAudioRenderer />
-    </>
-  );
-}
-
-
-export default function LiveKitVideo({ roomName, userName, isActive, onLeave = () => {} }: LiveKitVideoProps) {
-  const [token, setToken] = useState<string>('');
-  const { toast } = useToast();
 
   useEffect(() => {
     if (!isActive || !userName || !roomName) {
@@ -161,7 +182,7 @@ export default function LiveKitVideo({ roomName, userName, isActive, onLeave = (
   }
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div className="fixed inset-0 z-50 bg-card">
       <LiveKitRoom
         video={true}
         audio={true}
@@ -171,7 +192,7 @@ export default function LiveKitVideo({ roomName, userName, isActive, onLeave = (
         className="h-full w-full"
         onDisconnected={onLeave} 
       >
-        <MeetingRoom roomName={roomName} onLeave={onLeave} />
+        <MeetingRoom roomName={roomName} onLeave={onLeave} onSummarizeAndLeave={handleSummarizeAndLeave} isSummarizing={isSummarizing} />
       </LiveKitRoom>
     </div>
   );
