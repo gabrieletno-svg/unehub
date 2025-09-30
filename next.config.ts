@@ -32,6 +32,11 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  experimental: {
+    metadata: {
+      icons: false,
+    },
+  },
   serverRuntimeConfig: {
     // Will only be available on the server side
     livekitApiKey: 'APItfc5J58Adyhg',
