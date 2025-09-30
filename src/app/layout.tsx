@@ -17,9 +17,7 @@ export const metadata: Metadata = {
   title: 'Une Hub',
   description: 'Sua plataforma de produtividade Une.',
   icons: {
-    icon: '/logo.png',
-    shortcut: '/logo.png',
-    apple: '/logo.png',
+    icon: '/favicon.ico',
   },
 };
 
