@@ -15,16 +15,8 @@ import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, query, where, onSnapshot, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Note, Category } from '@/lib/types';
 
-type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente';
-
-type Note = {
-  id: string;
-  content: string;
-  category: Category;
-  createdAt: Timestamp;
-  uid: string;
-};
 
 const categoryStyles: Record<Category, string> = {
   Trabalho: 'border-transparent bg-blue-500/20 text-blue-500 hover:bg-blue-500/30',
@@ -233,7 +225,7 @@ export default function NotesPage() {
   };
 
   return (
-    <main className="flex-1 grid md:grid-cols-3 gap-6 p-6 overflow-hidden">
+    <div className="grid md:grid-cols-3 gap-6 p-6 overflow-hidden h-full">
         {/* Input Section */}
         <div className="md:col-span-1 flex flex-col gap-6">
           <Card className="shadow-md">
@@ -331,8 +323,6 @@ export default function NotesPage() {
             )}
           </div>
         </div>
-    </main>
+    </div>
   );
 }
-
-    
