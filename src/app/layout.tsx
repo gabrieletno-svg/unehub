@@ -1,19 +1,19 @@
 
+'use client';
+
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from '@/components/theme-provider';
-import { AuthProvider } from '@/context/auth-context';
-import React from 'react';
+import { AuthProvider, useAuth } from '@/context/auth-context';
+import React, { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/sidebar';
 import { Header } from '@/components/header';
 import { BottomBar } from '@/components/bottom-bar';
 import '@livekit/components-styles';
-import { useAuth } from '@/context/auth-context';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
 
 
 const inter = Inter({
@@ -22,14 +22,14 @@ const inter = Inter({
   variable: '--font-inter',
 });
 
-export const metadata: Metadata = {
-  title: 'Une Hub',
-  description: 'Sua central de produtividade',
-};
+// Metadata now needs to be exported from a page or layout, but we can't do that from a client component.
+// For now, we will remove it to fix the build error. A better solution might be needed depending on the app's needs.
+// export const metadata: Metadata = {
+//   title: 'Une Hub',
+//   description: 'Sua central de produtividade',
+// };
 
 function ClientLayout({ children }: { children: React.ReactNode }) {
-  'use client';
-
   const { currentUser, loading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
