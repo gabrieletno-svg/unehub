@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -89,12 +90,14 @@ export default function MeetingsPage() {
 
   if (isJoining && room && user) {
     return (
-      <main className="h-full w-full flex-1">
-        <LiveKitVideo
-          roomName={room}
-          userName={user}
-          onLeave={() => setIsJoining(false)}
-        />
+      <main className="h-full w-full flex-1 flex flex-col">
+        <div className="w-full h-full">
+            <LiveKitVideo
+                roomName={room}
+                userName={user}
+                onLeave={() => setIsJoining(false)}
+            />
+        </div>
       </main>
     );
   }

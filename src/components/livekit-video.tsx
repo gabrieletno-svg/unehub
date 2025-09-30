@@ -1,7 +1,7 @@
 
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat, useChatCore } from '@livekit/components-react';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -19,14 +19,14 @@ interface LiveKitVideoProps {
 
 // Componente Filho que lida com a UI e a lógica DENTRO do contexto da sala.
 const CustomConference = ({ onChatHistoryUpdate }: { onChatHistoryUpdate: (history: string) => void }) => {
-  const { chatMessages } = useChat();
+  const { chatMessages } = useChatCore();
 
   useEffect(() => {
     const history = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
     onChatHistoryUpdate(history);
   }, [chatMessages, onChatHistoryUpdate]);
 
-  return <VideoConference />;
+  return <VideoConference chatTogglePosition="right" />;
 };
 
 // Componente Pai que gerencia o estado geral e a conexão.
@@ -124,7 +124,7 @@ export default function LiveKitVideo({ roomName, userName, onLeave = () => {} }:
       token={token}
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL}
       data-lk-theme="default"
-      style={{ height: '100dvh' }}
+      className="h-full w-full"
       onDisconnected={handleDisconnect}
     >
       <CustomConference
