@@ -1,7 +1,7 @@
 
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, GridLayout, useTracks, useChat, ControlBar, Chat } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
@@ -29,13 +29,6 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   // O hook useChat agora está corretamente dentro do contexto da sala
   const { chatMessages } = useChat();
 
-  const tracks = useTracks(
-    [
-      { source: Track.Source.Camera, withPlaceholder: true },
-      { source: Track.Source.ScreenShare, withPlaceholder: false },
-    ],
-    { onlySubscribed: false }
-  );
 
   const handleSummarizeAndLeave = useCallback(async () => {
     const chatHistory = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
@@ -90,42 +83,40 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   }, [roomName, toast, currentUser, onLeave, chatMessages]);
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center p-4">
-        <div className="flex-1 w-full h-full">
-             <GridLayout tracks={tracks} className="h-full w-full">
-                {/* O GridLayout renderiza automaticamente os ParticipantTiles */}
-            </GridLayout>
+    <div className="flex h-full w-full flex-col items-center justify-center">
+       <VideoConference
+        chatMessageFormatter={undefined}
+        chatMessageDecoder={undefined}
+        chatMessageEncoder={undefined}
+        SettingsComponent={undefined}
+        controlProps={{
+          microphone: true,
+          camera: true,
+          chat: true,
+          screenShare: true,
+          leave: false, // Vamos usar nossos próprios botões
+        }}
+       >
+        {/* Aqui podemos adicionar componentes customizados por cima da VideoConference se necessário */}
+        {/* A barra de controlo customizada fica fora do VideoConference, mas dentro do LiveKitRoom */}
+      </VideoConference>
+       <div className="lk-control-bar" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, justifyContent: 'center'}}>
+            <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2 rounded-full px-4 py-2 h-auto text-base">
+                <PhoneOff className="w-5 h-5"/> 
+                <span className="hidden sm:inline">Sair</span>
+            </Button>
+            <Button onClick={handleSummarizeAndLeave} disabled={isSummarizing} className="bg-primary/90 hover:bg-primary text-primary-foreground rounded-full px-4 py-2 h-auto text-base">
+                {isSummarizing ? (
+                    <>
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" /> <span className="hidden sm:inline">Gerando...</span>
+                    </>
+                ) : (
+                    <>
+                    <BrainCircuit className="mr-2 h-5 w-5"/> <span className="hidden sm:inline">Sair e Gerar Resumo</span>
+                    </>
+                )}
+            </Button>
         </div>
-        <ControlBar
-            variation="minimal"
-            controls={{
-                microphone: true,
-                camera: true,
-                screenShare: true,
-                chat: true,
-                leave: false, // Desabilitamos o botão padrão de sair
-            }}
-        >
-            <div className="flex w-full items-center justify-center gap-4">
-                 <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2 rounded-full px-4 py-2 h-auto text-base">
-                    <PhoneOff className="w-5 h-5"/> 
-                    <span className="hidden sm:inline">Sair</span>
-               </Button>
-               <Button onClick={handleSummarizeAndLeave} disabled={isSummarizing} className="bg-primary/90 hover:bg-primary text-primary-foreground rounded-full px-4 py-2 h-auto text-base">
-                   {isSummarizing ? (
-                       <>
-                        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> <span className="hidden sm:inline">Gerando...</span>
-                       </>
-                   ) : (
-                       <>
-                        <BrainCircuit className="mr-2 h-5 w-5"/> <span className="hidden sm:inline">Sair e Gerar Resumo</span>
-                       </>
-                   )}
-               </Button>
-            </div>
-        </ControlBar>
-        <RoomAudioRenderer />
-        <Chat />
     </div>
   );
 }
