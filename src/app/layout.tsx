@@ -90,6 +90,9 @@ export default function RootLayout({
     <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
       <head>
         <title>Une Hub</title>
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="icon" href="/icon.png" type="image/png" sizes="any" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" type="image/png" sizes="any" />
       </head>
       <body className="font-body antialiased">
         <ThemeProvider
