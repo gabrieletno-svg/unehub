@@ -97,9 +97,11 @@ const ProjectCard = ({ name, progress, status }: { name: string, progress: numbe
 );
 
 
-const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
+const ManagerDashboard = () => {
+    const { tasks, isLoading } = useTasks();
+
     const projects = useMemo(() => {
-        if (isLoading || tasks.length === 0) return [];
+        if (tasks.length === 0) return [];
         const projectsMap = tasks.reduce((acc, task) => {
             const project = task.tag || 'Sem Projeto';
             if (!acc[project]) {
@@ -117,7 +119,7 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
             progress: total > 0 ? (done / total) * 100 : 0,
             status: 'Em Andamento'
         }));
-    }, [tasks, isLoading]);
+    }, [tasks]);
 
     return (
         <Card className="bg-card border-card">
@@ -144,8 +146,24 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
 };
 
 
-const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoading: boolean, onToggle: (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => void }) => {
-    const priorities = tasks.filter(t => t.column === 'todo' || t.column === 'in-progress');
+const PrioritiesCard = () => {
+    const { tasks, isLoading } = useTasks();
+    const { toast } = useToast();
+
+    const priorities = useMemo(() => {
+        return tasks.filter(t => t.column === 'todo' || t.column === 'in-progress');
+    }, [tasks]);
+
+    const handleToggle = useCallback(async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
+        try {
+            const taskRef = doc(db, 'tasks', id);
+            const newStatus = currentStatus === 'done' ? 'todo' : 'done';
+            await updateDoc(taskRef, { column: newStatus });
+        } catch (error) {
+            console.error("Error updating task status:", error);
+            toast({ variant: 'destructive', title: 'Erro ao atualizar tarefa' });
+        }
+    }, [toast]);
 
     return (
         <Card className="bg-card border-card">
@@ -169,7 +187,7 @@ const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoadi
                     priorities.slice(0, 4).map((task) => (
                         <div
                             key={task.id}
-                            onClick={() => onToggle(task.id, task.column as 'done' | 'todo' | 'in-progress')}
+                            onClick={() => handleToggle(task.id, task.column as 'done' | 'todo' | 'in-progress')}
                             className="flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors bg-accent/50 hover:bg-accent"
                         >
                             <Target
@@ -201,22 +219,21 @@ const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoadi
     );
 };
 
-const AgendaCard = ({ agendaItems, isLoading, onAdd, onDelete }: { agendaItems: AgendaItem[], isLoading: boolean, onAdd: (event: Omit<AgendaItem, 'id' | 'uid' | 'createdAt'>) => Promise<void>, onDelete: (id: string) => Promise<void> }) => {
+const AgendaCard = () => {
+    const { agendaItems, isLoading } = useAgenda();
+    const { currentUser } = useAuth();
+    const { toast } = useToast();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
-
+    
     const [newEventTitle, setNewEventTitle] = useState('');
     const [newEventTime, setNewEventTime] = useState('09:00');
     const [newEventCategory, setNewEventCategory] = useState('');
     const [newEventDate, setNewEventDate] = useState<Date | undefined>(new Date());
-    const { toast } = useToast();
-
+    
     const handleAddEvent = async () => {
+        if (!currentUser) return;
         if (!newEventTitle || !newEventTime || !newEventDate) {
-            toast({
-                variant: 'destructive',
-                title: 'Campos Obrigatórios',
-                description: 'Título, data e hora são necessários.'
-            });
+            toast({ variant: 'destructive', title: 'Campos Obrigatórios' });
             return;
         }
 
@@ -224,14 +241,29 @@ const AgendaCard = ({ agendaItems, isLoading, onAdd, onDelete }: { agendaItems: 
         const finalDate = new Date(newEventDate);
         finalDate.setHours(hours, minutes);
 
-        await onAdd({
-            title: newEventTitle,
-            time: newEventTime,
-            date: Timestamp.fromDate(finalDate),
-            category: newEventCategory || 'Geral',
-        });
-        
-        resetAndCloseDialog();
+        try {
+            await addDoc(collection(db, "agenda"), {
+                uid: currentUser.uid,
+                title: newEventTitle,
+                time: newEventTime,
+                date: Timestamp.fromDate(finalDate),
+                category: newEventCategory || 'Geral',
+                createdAt: Timestamp.now(),
+            });
+            toast({ title: 'Evento Adicionado!' });
+            resetAndCloseDialog();
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Erro ao salvar evento' });
+        }
+    };
+
+    const handleDeleteEvent = async (id: string) => {
+        try {
+            await deleteDoc(doc(db, "agenda", id));
+            toast({ title: 'Evento removido.' });
+        } catch (error) {
+             toast({ variant: 'destructive', title: 'Erro ao remover evento' });
+        }
     };
 
     const resetAndCloseDialog = () => {
@@ -301,7 +333,12 @@ const AgendaCard = ({ agendaItems, isLoading, onAdd, onDelete }: { agendaItems: 
                 </Dialog>
             </CardHeader>
             <CardContent className="space-y-4">
-                {isLoading ? <Skeleton className="h-20 w-full"/> : agendaItems.length === 0 ? (
+                {isLoading ? (
+                    <div className="space-y-4">
+                        <Skeleton className="h-12 w-full" />
+                        <Skeleton className="h-12 w-full" />
+                    </div>
+                ) : agendaItems.length === 0 ? (
                     <p className="text-center text-muted-foreground py-4">Nenhum evento para hoje.</p>
                 ) : (
                     agendaItems.map((item) => (
@@ -321,7 +358,7 @@ const AgendaCard = ({ agendaItems, isLoading, onAdd, onDelete }: { agendaItems: 
                             {item.category}
                           </p>
                         </div>
-                        <Button variant="ghost" size="icon" className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => onDelete(item.id)}>
+                        <Button variant="ghost" size="icon" className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleDeleteEvent(item.id)}>
                             <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
@@ -332,7 +369,22 @@ const AgendaCard = ({ agendaItems, isLoading, onAdd, onDelete }: { agendaItems: 
     );
 }
 
-const NotificationsCard = ({ notifications, isLoading, onNotificationClick }: { notifications: Notification[], isLoading: boolean, onNotificationClick: (notification: Notification) => Promise<void> }) => {
+const NotificationsCard = () => {
+    const { notifications, isLoading } = useNotifications();
+    const router = useRouter();
+    const { toast } = useToast();
+
+    const handleNotificationClick = useCallback(async (notification: Notification) => {
+        try {
+            const notifRef = doc(db, 'notifications', notification.id);
+            await updateDoc(notifRef, { read: true });
+            router.push(notification.href);
+        } catch (error) {
+            console.error("Error marking notification as read:", error);
+            toast({ variant: 'destructive', title: 'Erro na notificação' });
+        }
+    }, [router, toast]);
+
     return (
         <Card className="bg-card border-card">
             <CardHeader className="flex flex-row items-center justify-between">
@@ -346,6 +398,7 @@ const NotificationsCard = ({ notifications, isLoading, onNotificationClick }: { 
                     <div className="space-y-3">
                         <Skeleton className="h-10 w-full" />
                         <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
                     </div>
                 ) : notifications.length === 0 ? (
                     <div className="text-center text-muted-foreground py-4">Nenhuma notificação nova.</div>
@@ -354,7 +407,7 @@ const NotificationsCard = ({ notifications, isLoading, onNotificationClick }: { 
                         {notifications.map(notif => (
                             <div 
                                 key={notif.id}
-                                onClick={() => onNotificationClick(notif)}
+                                onClick={() => handleNotificationClick(notif)}
                                 className="flex items-start gap-3 p-3 rounded-lg cursor-pointer hover:bg-accent"
                             >
                                 {!notif.read && <div className="w-2 h-2 mt-1.5 rounded-full bg-primary flex-shrink-0"></div>}
@@ -370,17 +423,11 @@ const NotificationsCard = ({ notifications, isLoading, onNotificationClick }: { 
 
 export default function HomePage() {
   const [currentDate, setCurrentDate] = useState('');
-  const [userRole, setUserRole] = useState<UserRole>('employee');
-  const { currentUser } = useAuth();
-  const { toast } = useToast();
-  const router = useRouter();
-
+  const [userRole] = useState<UserRole>('employee');
   const { tasks, isLoading: isLoadingTasks } = useTasks();
   const { agendaItems, isLoading: isLoadingAgenda } = useAgenda();
-  const { notifications, isLoading: isLoadingNotifications, createDailyAgendaNotification } = useNotifications();
+  const { createDailyAgendaNotification } = useNotifications();
 
-  const isLoading = isLoadingTasks || isLoadingAgenda || isLoadingNotifications;
-  
   useEffect(() => {
     if (typeof window !== 'undefined') {
         const updateDate = () => {
@@ -393,62 +440,16 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (currentUser && !isLoadingAgenda) {
+    if (!isLoadingAgenda) {
       createDailyAgendaNotification(agendaItems);
     }
-  }, [currentUser, isLoadingAgenda, agendaItems, createDailyAgendaNotification]);
+  }, [isLoadingAgenda, agendaItems, createDailyAgendaNotification]);
 
 
   const completedTasks = useMemo(() => tasks.filter(t => t.column === 'done').length, [tasks]);
   const totalTasks = useMemo(() => tasks.length, [tasks]);
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-
-  const handleTaskToggle = useCallback(async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
-    try {
-        const taskRef = doc(db, 'tasks', id);
-        const newStatus = currentStatus === 'done' ? 'todo' : 'done';
-        await updateDoc(taskRef, { column: newStatus });
-    } catch (error) {
-        console.error("Error updating task status:", error);
-        toast({ variant: 'destructive', title: 'Erro ao atualizar tarefa' });
-    }
-  }, [toast]);
   
-    const handleAddAgendaEvent = useCallback(async (event: Omit<AgendaItem, 'id' | 'uid' | 'createdAt'>) => {
-        if (!currentUser) return;
-        try {
-            await addDoc(collection(db, "agenda"), {
-                ...event,
-                uid: currentUser.uid,
-                createdAt: Timestamp.now(),
-            });
-            toast({ title: 'Evento Adicionado!' });
-        } catch (error) {
-            console.error("Error adding event:", error);
-            toast({ variant: 'destructive', title: 'Erro ao salvar evento' });
-        }
-    }, [currentUser, toast]);
-
-    const handleDeleteAgendaEvent = useCallback(async (id: string) => {
-        try {
-            await deleteDoc(doc(db, "agenda", id));
-            toast({ title: 'Evento removido.' });
-        } catch (error) {
-             toast({ variant: 'destructive', title: 'Erro ao remover evento' });
-        }
-    }, [toast]);
-
-    const handleNotificationClick = useCallback(async (notification: Notification) => {
-        try {
-            const notifRef = doc(db, 'notifications', notification.id);
-            await updateDoc(notifRef, { read: true });
-            router.push(notification.href);
-        } catch (error) {
-            console.error("Error marking notification as read:", error);
-            toast({ variant: 'destructive', title: 'Erro na notificação' });
-        }
-    }, [router, toast]);
-
   return (
     
     <main className="p-4 md:p-6 lg:p-8 space-y-6">
@@ -458,7 +459,7 @@ export default function HomePage() {
               <p className="text-muted-foreground mt-2">{currentDate}</p>
             </div>
              <div className="text-right">
-                {isLoading ? (
+                {isLoadingTasks ? (
                     <Skeleton className="h-10 w-24 ml-auto" />
                 ) : (
                     <p className="text-4xl font-bold text-primary">{completedTasks}/{totalTasks}</p>
@@ -467,7 +468,7 @@ export default function HomePage() {
             </div>
         </div>
         
-        <Progress value={completionPercentage} className="h-2" />
+        {isLoadingTasks ? <Skeleton className="h-2 w-full" /> : <Progress value={completionPercentage} className="h-2" />}
 
          <div className="bg-accent/50 border-l-4 border-primary p-4 rounded-r-lg">
             <div className="flex items-center gap-3">
@@ -513,14 +514,14 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            <ManagerDashboard tasks={tasks} isLoading={isLoading} />
+            <ManagerDashboard />
 
           </div>
 
           <div className="space-y-6">
-            <NotificationsCard notifications={notifications} isLoading={isLoading} onNotificationClick={handleNotificationClick} />
-            <AgendaCard agendaItems={agendaItems} isLoading={isLoading} onAdd={handleAddAgendaEvent} onDelete={handleDeleteAgendaEvent}/>
-            <PrioritiesCard tasks={tasks} isLoading={isLoading} onToggle={handleTaskToggle} />
+            <NotificationsCard />
+            <AgendaCard />
+            <PrioritiesCard />
           </div>
         </div>
     </main>

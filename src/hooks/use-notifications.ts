@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { collection, query, where, onSnapshot, orderBy, addDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, orderBy, addDoc, Timestamp, limit } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { useToast } from './use-toast';
@@ -24,7 +24,8 @@ export function useNotifications() {
     const q = query(
       collection(db, 'notifications'),
       where('uid', '==', currentUser.uid),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(5)
     );
 
     const unsubscribe = onSnapshot(
