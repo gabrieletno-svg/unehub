@@ -22,7 +22,7 @@ export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
 
 const prompt = ai.definePrompt({
   name: 'chatPrompt',
-  input: { schema: z.object({ history: z.string() }) },
+  input: { schema: z.string() },
   output: { schema: ChatOutputSchema },
   prompt: `You are UneAI, a helpful and friendly AI assistant integrated within the "Une Hub" productivity platform. Your goal is to assist users.
 
@@ -34,7 +34,7 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 - Do not make up information. If you don't know something, say so.
 
 Here is the conversation history:
-{{{history}}}
+{{{prompt}}}
 `,
 });
 
@@ -49,7 +49,7 @@ const chatFlow = ai.defineFlow(
       .map((msg) => `${msg.role}: ${msg.content[0].text}`)
       .join('\n');
 
-    const { output } = await prompt({ history: formattedHistory });
+    const { output } = await prompt(formattedHistory);
     
     if (!output) {
         throw new Error("The model did not return a response.");
