@@ -25,13 +25,6 @@ const chatFlow = ai.defineFlow(
     outputSchema: z.custom<ChatMessage>(),
   },
   async (history) => {
-    // DEBUG: Return a static response instead of calling the model
-    return {
-      role: 'model',
-      content: 'O Gemini está temporariamente desconectado. Esta é uma resposta de teste.',
-    };
-
-    /*
     const response = await ai.generate({
       model: 'googleai/gemini-1.5-flash',
       system: systemPrompt,
@@ -47,7 +40,6 @@ const chatFlow = ai.defineFlow(
       role: 'model',
       content: responseText,
     };
-    */
   }
 );
 
