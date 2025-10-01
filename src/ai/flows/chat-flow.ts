@@ -38,8 +38,9 @@ const chatFlow = ai.defineFlow(
     outputSchema: z.custom<ChatMessage>(),
   },
   async (history) => {
-    const { output } = await chatPrompt(history);
+    const response = await chatPrompt(history);
 
+    const output = response.output();
     if (!output) {
       throw new Error('The model did not return a response.');
     }
