@@ -86,7 +86,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
         chatMessageDecoder={undefined}
         chatMessageEncoder={undefined}
         SettingsComponent={undefined}
-        controlProps={{
+        controls={{
           microphone: true,
           camera: true,
           chat: true,
