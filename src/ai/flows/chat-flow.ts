@@ -18,19 +18,6 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 - Your personality is professional, yet approachable and supportive.
 - Do not make up information. If you don't know something, say so.`;
 
-const chatPrompt = ai.definePrompt(
-  {
-    name: 'chatPrompt',
-    system: systemPrompt,
-    input: { schema: z.array(z.custom<ChatMessage>()) },
-  },
-  async (history) => {
-    return {
-      messages: history,
-    };
-  }
-);
-
 const chatFlow = ai.defineFlow(
   {
     name: 'chatFlow',
@@ -38,10 +25,14 @@ const chatFlow = ai.defineFlow(
     outputSchema: z.custom<ChatMessage>(),
   },
   async (history) => {
-    const response = await chatPrompt(history);
+    const response = await ai.generate({
+      model: 'googleai/gemini-1.5-flash',
+      system: systemPrompt,
+      messages: history,
+    });
 
     const responseText = response.text;
-    if (responseText === undefined || responseText === null || responseText.trim() === '') {
+    if (!responseText) {
       throw new Error('The model response did not contain any text.');
     }
 
