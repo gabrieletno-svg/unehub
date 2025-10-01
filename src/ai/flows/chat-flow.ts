@@ -21,7 +21,7 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 - Do not make up information. If you don't know something, say so.`;
 
   const prompts = [
-    { role: 'system', content: [{ text: systemPrompt }] },
+    { role: 'system' as const, content: [{ text: systemPrompt }] },
     ...history,
   ];
 
