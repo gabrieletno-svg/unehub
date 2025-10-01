@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -30,7 +31,7 @@ import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, Timestamp, orderBy, deleteDoc, getDocs } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, Timestamp, orderBy, deleteDoc } from 'firebase/firestore';
 import type { Task } from '@/app/tasks/page';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
@@ -440,6 +441,8 @@ export default function HomePage() {
     }
 
     setIsLoading(true);
+    let loadedCollections = 0;
+    const totalCollections = 3;
 
     const todayStart = startOfDay(new Date());
     const todayEnd = endOfDay(new Date());
@@ -460,50 +463,42 @@ export default function HomePage() {
       ),
     };
     
-    // Fast initial load for better UX
-    const initialLoad = async () => {
-        try {
-            const [tasksSnap, agendaSnap, notificationsSnap] = await Promise.all([
-                getDocs(queries.tasks),
-                getDocs(queries.agenda),
-                getDocs(queries.notifications),
-            ]);
-
-            const tasksData = tasksSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
-            const agendaData = agendaSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
-            const notificationsData = notificationsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
-
-            setTasks(tasksData);
-            setAgendaItems(agendaData);
-            setNotifications(notificationsData);
-            
-            checkDailyAgendaNotification(currentUser.uid, agendaData);
-
-        } catch (error) {
-            console.error("Error during initial data load:", error);
-            toast({ variant: 'destructive', title: 'Erro ao carregar dados', description: 'Não foi possível buscar as informações iniciais.' });
-        } finally {
+    const handleInitialLoad = () => {
+        loadedCollections++;
+        if (loadedCollections === totalCollections) {
             setIsLoading(false);
         }
     };
 
-    initialLoad();
-
-    // Set up real-time listeners
     const unsubscribes = [
       onSnapshot(queries.tasks, snapshot => {
         setTasks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task)));
-      }, (error) => console.error("Task listener error:", error)),
+        handleInitialLoad();
+      }, (error) => {
+          console.error("Task listener error:", error);
+          toast({ variant: 'destructive', title: 'Erro ao carregar tarefas' });
+          handleInitialLoad();
+      }),
       onSnapshot(queries.agenda, snapshot => {
-        const newAgendaData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
-        setAgendaItems(newAgendaData);
-      }, (error) => console.error("Agenda listener error:", error)),
+        const agendaData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
+        setAgendaItems(agendaData);
+        checkDailyAgendaNotification(currentUser.uid, agendaData);
+        handleInitialLoad();
+      }, (error) => {
+          console.error("Agenda listener error:", error);
+          toast({ variant: 'destructive', title: 'Erro ao carregar agenda' });
+          handleInitialLoad();
+      }),
       onSnapshot(queries.notifications, snapshot => {
         setNotifications(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification)));
-      }, (error) => console.error("Notification listener error:", error)),
+        handleInitialLoad();
+      }, (error) => {
+          console.error("Notification listener error:", error);
+          toast({ variant: 'destructive', title: 'Erro ao carregar notificações' });
+          handleInitialLoad();
+      }),
     ];
 
-    // Cleanup listeners on component unmount
     return () => unsubscribes.forEach(unsub => unsub());
   }, [currentUser, checkDailyAgendaNotification, toast]);
 
@@ -635,3 +630,4 @@ export default function HomePage() {
     </main>
   );
 }
+
