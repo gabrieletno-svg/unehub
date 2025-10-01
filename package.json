@@ -4,12 +4,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "npm-run-all --parallel next:dev genkit:dev",
+    "dev": "next dev",
     "next:dev": "next dev",
+    "next:start": "next start",
     "genkit:dev": "dotenv -e .env -- genkit start -- tsx src/ai/dev.ts",
     "genkit:watch": "dotenv -e .env -- genkit start --log-level debug --tsx --watch src/ai/dev.ts",
+    "genkit:start": "dotenv -e .env -- genkit start -- tsx src/ai/dev.ts",
     "build": "NODE_ENV=production next build",
-    "start": "next start",
+    "start": "npm-run-all --parallel next:start genkit:start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"
   },
