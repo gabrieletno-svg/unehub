@@ -34,7 +34,7 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 - Do not make up information. If you don't know something, say so.
 
 Here is the conversation history:
-{{#each prompt}}
+{{#each this}}
 - {{role}}: {{content.[0].text}}
 {{/each}}
 `,
