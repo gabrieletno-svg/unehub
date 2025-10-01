@@ -49,8 +49,7 @@ const chatFlow = ai.defineFlow(
       .map((msg) => `${msg.role}: ${msg.content[0].text}`)
       .join('\n');
 
-    const response = await prompt({ history: formattedHistory });
-    const { output } = response;
+    const { output } = await prompt({ history: formattedHistory });
     
     if (!output) {
         throw new Error("The model did not return a response.");
