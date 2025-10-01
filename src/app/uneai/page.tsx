@@ -58,105 +58,103 @@ export default function UneaiPage() {
   ]
 
   return (
-    <main className="flex-1 flex flex-col h-full">
-        <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border mx-auto">
-          <ScrollArea className="flex-1" viewportRef={scrollViewportRef}>
-            <div className="p-4 md:p-6 space-y-6 h-full">
-              {messages.length === 0 && !isLoading ? (
-                  <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-10 md:pt-20">
-                    <div className="bg-primary/10 p-5 rounded-full mb-6">
-                       <Sparkles className="h-12 w-12 text-primary" strokeWidth={1.5} />
-                    </div>
-                    <h2 className="text-2xl font-semibold text-foreground mb-2">Como posso ajudar hoje?</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl mt-8">
-                        {suggestionPrompts.map(prompt => (
-                            <button key={prompt} onClick={() => setInput(prompt)} className="text-left p-3 bg-accent hover:bg-accent/80 rounded-lg text-sm transition-colors">
-                                {prompt}
-                            </button>
-                        ))}
-                    </div>
+    <div className="relative flex flex-col h-full">
+      <ScrollArea className="flex-1" viewportRef={scrollViewportRef}>
+        <div className="p-4 md:p-6 space-y-6 max-w-4xl mx-auto">
+          {messages.length === 0 && !isLoading ? (
+              <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-10 md:pt-20">
+                <div className="bg-primary/10 p-5 rounded-full mb-6">
+                   <Sparkles className="h-12 w-12 text-primary" strokeWidth={1.5} />
                 </div>
-              ) : (
-                messages.map((message, index) => (
-                  <div
-                    key={index}
-                    className={cn('flex items-start gap-4', message.role === 'user' ? 'justify-end' : '')}
-                  >
-                    {message.role === 'model' && (
-                      <Avatar className="w-8 h-8 bg-primary/20 flex-shrink-0">
-                        <AvatarFallback className="bg-transparent">
-                          <BrainCircuit className="w-5 h-5 text-primary" />
-                        </AvatarFallback>
-                      </Avatar>
-                    )}
-                    <div
-                      className={cn(
-                        'max-w-prose rounded-xl px-4 py-3 text-sm',
-                        message.role === 'user'
-                          ? 'bg-primary/90 text-primary-foreground'
-                          : 'bg-accent text-accent-foreground'
-                      )}
-                    >
-                      <p className="whitespace-pre-wrap">{message.content}</p>
-                    </div>
-                    {message.role === 'user' && (
-                       <Avatar className="w-8 h-8 flex-shrink-0">
-                        <AvatarFallback>
-                          {currentUser?.email?.[0].toUpperCase() || <User />}
-                        </AvatarFallback>
-                      </Avatar>
-                    )}
-                  </div>
-                ))
-              )}
-               {isLoading && (
-                  <div className="flex items-start gap-4">
-                     <Avatar className="w-8 h-8 bg-primary/20 flex-shrink-0">
-                        <AvatarFallback className="bg-transparent">
-                          <BrainCircuit className="w-5 h-5 text-primary" />
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="max-w-lg rounded-xl px-4 py-3 bg-accent text-accent-foreground">
-                          <div className="flex items-center gap-2">
-                            <Loader2 className="w-4 h-4 animate-spin"/>
-                            <span>Pensando...</span>
-                          </div>
+                <h2 className="text-2xl md:text-3xl font-semibold text-foreground mb-2">Como posso ajudar hoje?</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl mt-8">
+                    {suggestionPrompts.map(prompt => (
+                        <button key={prompt} onClick={() => setInput(prompt)} className="text-left p-3 bg-card hover:bg-accent rounded-lg text-sm transition-colors border">
+                            {prompt}
+                        </button>
+                    ))}
+                </div>
+            </div>
+          ) : (
+            messages.map((message, index) => (
+              <div
+                key={index}
+                className={cn('flex items-start gap-4', message.role === 'user' ? 'justify-end' : '')}
+              >
+                {message.role === 'model' && (
+                  <Avatar className="w-8 h-8 bg-primary/20 flex-shrink-0">
+                    <AvatarFallback className="bg-transparent">
+                      <BrainCircuit className="w-5 h-5 text-primary" />
+                    </AvatarFallback>
+                  </Avatar>
+                )}
+                <div
+                  className={cn(
+                    'max-w-prose rounded-xl px-4 py-3 text-sm',
+                    message.role === 'user'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-accent text-accent-foreground'
+                  )}
+                >
+                  <p className="whitespace-pre-wrap">{message.content}</p>
+                </div>
+                {message.role === 'user' && (
+                   <Avatar className="w-8 h-8 flex-shrink-0">
+                    <AvatarFallback>
+                      {currentUser?.email?.[0].toUpperCase() || <User />}
+                    </AvatarFallback>
+                  </Avatar>
+                )}
+              </div>
+            ))
+          )}
+           {isLoading && (
+              <div className="flex items-start gap-4">
+                 <Avatar className="w-8 h-8 bg-primary/20 flex-shrink-0">
+                    <AvatarFallback className="bg-transparent">
+                      <BrainCircuit className="w-5 h-5 text-primary" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="max-w-lg rounded-xl px-4 py-3 bg-accent text-accent-foreground">
+                      <div className="flex items-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin"/>
+                        <span>Pensando...</span>
                       </div>
                   </div>
-                )}
-            </div>
-          </ScrollArea>
-          <div className="p-4 border-t">
-            <div className="relative">
-              <Textarea
-                placeholder="Pergunte qualquer coisa ao UneAI..."
-                className="pr-16 bg-input min-h-[50px] resize-none"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                disabled={isLoading}
-              />
-              <Button
-                type="submit"
-                size="icon"
-                className="absolute right-3 top-1/2 -translate-y-1/2"
-                onClick={handleSendMessage}
-                disabled={isLoading || input.trim() === ''}
-              >
-                {isLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <Send className="h-5 w-5" />
-                )}
-              </Button>
-            </div>
-          </div>
+              </div>
+            )}
         </div>
-    </main>
+      </ScrollArea>
+      <div className="sticky bottom-0 left-0 right-0 bg-background/80 backdrop-blur-sm p-4 md:pb-6">
+        <div className="relative max-w-4xl mx-auto">
+          <Textarea
+            placeholder="Pergunte qualquer coisa ao UneAI..."
+            className="pr-16 bg-card min-h-[52px] resize-none border-border shadow-sm"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+              }
+            }}
+            disabled={isLoading}
+          />
+          <Button
+            type="submit"
+            size="icon"
+            className="absolute right-3 top-1/2 -translate-y-1/2"
+            onClick={handleSendMessage}
+            disabled={isLoading || input.trim() === ''}
+          >
+            {isLoading ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <Send className="h-5 w-5" />
+            )}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }
