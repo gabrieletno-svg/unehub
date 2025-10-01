@@ -26,7 +26,7 @@ const chatPrompt = ai.definePrompt(
   },
   async (history) => {
     return {
-      prompt: history,
+      messages: history,
     };
   }
 );
@@ -41,7 +41,7 @@ const chatFlow = ai.defineFlow(
     const response = await chatPrompt(history);
 
     const responseText = response.text;
-    if (responseText === undefined || responseText === null) {
+    if (responseText === undefined || responseText === null || responseText.trim() === '') {
       throw new Error('The model response did not contain any text.');
     }
 
