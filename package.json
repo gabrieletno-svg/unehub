@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "npm-run-all --parallel genkit:dev \"next:dev --\"",
+    "dev": "(npm run genkit:dev &) && npm run next:dev --",
     "next:dev": "next dev",
     "next:start": "next start",
     "genkit:dev": "dotenv -e .env -- genkit start src/ai/dev.ts",
