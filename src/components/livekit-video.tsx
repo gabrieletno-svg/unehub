@@ -1,9 +1,8 @@
-
 'use client';
 
 import { ControlBar, LiveKitRoom, useChat } from '@livekit/components-react';
 import { VideoConference } from '@livekit/components-react';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { BrainCircuit, Loader2, PhoneOff } from 'lucide-react';
 import '@livekit/components-styles';
@@ -24,7 +23,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const [isSummarizing, setIsSummarizing] = useState(false);
-  const { chatMessages, send } = useChat();
+  const { chatMessages } = useChat();
 
 
   const handleSummarizeAndLeave = useCallback(async () => {
@@ -82,10 +81,6 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
        <VideoConference
-        chatMessageFormatter={undefined}
-        chatMessageDecoder={undefined}
-        chatMessageEncoder={undefined}
-        SettingsComponent={undefined}
         controls={{
           microphone: true,
           camera: true,
