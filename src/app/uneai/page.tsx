@@ -57,12 +57,12 @@ export default function UneaiPage() {
   ]
 
   return (
-    <main className="flex-1 flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border">
+    <main className="flex-1 flex flex-col h-full p-4 md:p-6">
+        <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border mx-auto">
           <ScrollArea className="flex-1" viewportRef={scrollViewportRef}>
-            <div className="p-6 space-y-6">
+            <div className="p-4 md:p-6 space-y-6 h-full">
               {messages.length === 0 && !isLoading ? (
-                  <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-20">
+                  <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground pt-10 md:pt-20">
                     <div className="bg-primary/10 p-5 rounded-full mb-6">
                        <Sparkles className="h-12 w-12 text-primary" strokeWidth={1.5} />
                     </div>
@@ -82,7 +82,7 @@ export default function UneaiPage() {
                     className={cn('flex items-start gap-4', message.role === 'user' ? 'justify-end' : '')}
                   >
                     {message.role === 'model' && (
-                      <Avatar className="w-8 h-8 bg-primary/20">
+                      <Avatar className="w-8 h-8 bg-primary/20 flex-shrink-0">
                         <AvatarFallback className="bg-transparent">
                           <BrainCircuit className="w-5 h-5 text-primary" />
                         </AvatarFallback>
@@ -99,7 +99,7 @@ export default function UneaiPage() {
                       <p className="whitespace-pre-wrap">{message.content[0].text}</p>
                     </div>
                     {message.role === 'user' && (
-                       <Avatar className="w-8 h-8">
+                       <Avatar className="w-8 h-8 flex-shrink-0">
                         <AvatarFallback>
                           {currentUser?.email?.[0].toUpperCase() || <User />}
                         </AvatarFallback>
@@ -110,7 +110,7 @@ export default function UneaiPage() {
               )}
                {isLoading && (
                   <div className="flex items-start gap-4">
-                     <Avatar className="w-8 h-8 bg-primary/20">
+                     <Avatar className="w-8 h-8 bg-primary/20 flex-shrink-0">
                         <AvatarFallback className="bg-transparent">
                           <BrainCircuit className="w-5 h-5 text-primary" />
                         </AvatarFallback>
@@ -159,5 +159,3 @@ export default function UneaiPage() {
     </main>
   );
 }
-
-    
