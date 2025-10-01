@@ -3,9 +3,16 @@
 
 import React, { createContext, useContext, useState, useMemo } from 'react';
 
+interface MeetingDetails {
+  roomName: string;
+  userName: string;
+}
+
 interface MeetingContextType {
   isInMeeting: boolean;
-  setIsInMeeting: (isInMeeting: boolean) => void;
+  meetingDetails: MeetingDetails | null;
+  joinMeeting: (details: MeetingDetails) => void;
+  leaveMeeting: () => void;
 }
 
 const MeetingContext = createContext<MeetingContextType | undefined>(undefined);
@@ -19,12 +26,22 @@ export function useMeeting() {
 }
 
 export function MeetingProvider({ children }: { children: React.ReactNode }) {
-  const [isInMeeting, setIsInMeeting] = useState(false);
+  const [meetingDetails, setMeetingDetails] = useState<MeetingDetails | null>(null);
+
+  const joinMeeting = (details: MeetingDetails) => {
+    setMeetingDetails(details);
+  };
+
+  const leaveMeeting = () => {
+    setMeetingDetails(null);
+  };
 
   const value = useMemo(() => ({
-    isInMeeting,
-    setIsInMeeting,
-  }), [isInMeeting]);
+    isInMeeting: !!meetingDetails,
+    meetingDetails,
+    joinMeeting,
+    leaveMeeting,
+  }), [meetingDetails]);
 
   return <MeetingContext.Provider value={value}>{children}</MeetingContext.Provider>;
 }

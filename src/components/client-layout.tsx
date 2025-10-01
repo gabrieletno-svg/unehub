@@ -2,7 +2,7 @@
 'use client';
 
 import { useAuth } from '@/context/auth-context';
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/sidebar';
 import { Header } from '@/components/header';
@@ -10,9 +10,11 @@ import { BottomBar } from '@/components/bottom-bar';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMeeting } from '@/context/meeting-context';
 
+const LiveKitVideo = React.lazy(() => import('@/components/livekit-video'));
+
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const { currentUser, loading } = useAuth();
-  const { isInMeeting } = useMeeting();
+  const { isInMeeting, meetingDetails, leaveMeeting } = useMeeting();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -43,8 +45,21 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return <>{children}</>;
   }
 
-  if (isInMeeting) {
-    return <>{children}</>;
+  if (isInMeeting && meetingDetails) {
+    return (
+       <Suspense fallback={
+        <div className="fixed inset-0 bg-background z-50 flex flex-col items-center justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
+            <p className="text-muted-foreground">A carregar a sala de reunião...</p>
+        </div>
+      }>
+        <LiveKitVideo
+          roomName={meetingDetails.roomName}
+          userName={meetingDetails.userName}
+          onLeave={leaveMeeting}
+        />
+      </Suspense>
+    );
   }
 
   return (

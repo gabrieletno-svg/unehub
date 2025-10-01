@@ -1,13 +1,12 @@
 
 'use client';
 
-import React, { useState, useCallback, Suspense } from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Video, Users, BrainCircuit, Trash2, Loader2 } from 'lucide-react';
-import { useAuth } from '@/context/auth-context';
+import { Video, Users, BrainCircuit, Trash2 } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { doc, deleteDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,21 +16,14 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSummaries } from '@/hooks/use-summaries';
 import { useMeeting } from '@/context/meeting-context';
 
-const LiveKitVideo = React.lazy(() => import('@/components/livekit-video'));
-
 
 export default function MeetingsPage() {
   const [room, setRoom] = useState('');
   const [user, setUser] = useState('');
-  const { isInMeeting, setIsInMeeting } = useMeeting();
+  const { joinMeeting } = useMeeting();
   
-  const { currentUser } = useAuth();
   const { toast } = useToast();
   const { isLoading, groupedSummaries } = useSummaries();
-
-  const handleLeave = useCallback(() => {
-    setIsInMeeting(false);
-  }, [setIsInMeeting]);
 
   const handleDeleteSummary = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este resumo?')) return;
@@ -48,25 +40,11 @@ export default function MeetingsPage() {
   const handleJoinMeeting = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!user || !room) return;
-    setIsInMeeting(true);
+    joinMeeting({ roomName: room, userName: user });
   };
 
   return (
     <>
-      <Suspense fallback={
-        <div className="fixed inset-0 bg-background z-50 flex flex-col items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
-            <p className="text-muted-foreground">A carregar a sala de reunião...</p>
-        </div>
-      }>
-        {isInMeeting && (
-          <LiveKitVideo
-              roomName={room}
-              userName={user}
-              onLeave={handleLeave}
-          />
-        )}
-      </Suspense>
       <div className="flex-1 flex flex-col items-center justify-start p-4 md:p-6 lg:p-8 space-y-8">
         <Card className="w-full max-w-md p-8 shadow-lg">
           <div className="flex flex-col items-center text-center">
