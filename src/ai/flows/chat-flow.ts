@@ -31,8 +31,8 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 
   // The output of ai.generate() is a full generation response. We need to extract the text content.
   const responseText = output.text();
-  if (!responseText) {
-      throw new Error('The model response did not contain text.');
+  if (responseText === undefined || responseText === null || responseText === '') {
+      throw new Error('The model response did not contain any text.');
   }
 
   return {
