@@ -44,7 +44,7 @@ const chatFlow = ai.defineFlow(
       throw new Error('The model did not return a response.');
     }
     const responseText = output.text();
-    if (!responseText) {
+    if (responseText === undefined || responseText === null) {
       throw new Error('The model response did not contain any text.');
     }
 
