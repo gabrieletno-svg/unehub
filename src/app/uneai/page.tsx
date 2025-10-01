@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
@@ -29,7 +28,8 @@ export default function UneaiPage() {
   const handleSendMessage = async () => {
     if (input.trim() === '' || isLoading) return;
 
-    const userMessage: ChatMessage = { role: 'user', content: input.trim() };
+    // Format the user message to match the new ChatMessage type
+    const userMessage: ChatMessage = { role: 'user', content: [{ text: input.trim() }] };
     const newMessages = [...messages, userMessage];
     setMessages(newMessages);
     setInput('');
@@ -42,7 +42,7 @@ export default function UneaiPage() {
       console.error('Error fetching AI response:', error);
       const errorMessage: ChatMessage = {
         role: 'model',
-        content: 'Desculpe, ocorreu um erro ao conectar com a IA. Tente novamente mais tarde.',
+        content: [{ text: 'Desculpe, ocorreu um erro ao conectar com a IA. Tente novamente mais tarde.' }],
       };
       setMessages(prev => [...prev, errorMessage]);
     } finally {
@@ -96,7 +96,8 @@ export default function UneaiPage() {
                       : 'bg-accent text-accent-foreground'
                   )}
                 >
-                  <p className="whitespace-pre-wrap">{message.content}</p>
+                  {/* Render the text from the content array */}
+                  <p className="whitespace-pre-wrap">{message.content.map(c => c.text).join('')}</p>
                 </div>
                 {message.role === 'user' && (
                    <Avatar className="w-8 h-8 flex-shrink-0">

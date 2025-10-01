@@ -30,8 +30,9 @@ export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
     throw new Error('The model response did not contain any text.');
   }
 
+  // Format the response to match the ChatMessage type
   return {
     role: 'model',
-    content: responseText,
+    content: [{ text: responseText }],
   };
 }
