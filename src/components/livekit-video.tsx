@@ -1,7 +1,7 @@
 
 'use client';
 
-import { LiveKitRoom, RoomAudioRenderer, VideoConference, useChat } from '@livekit/components-react';
+import { ControlBar, GridLayout, LiveKitRoom, RoomAudioRenderer, VideoConference } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
@@ -25,9 +25,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const [isSummarizing, setIsSummarizing] = useState(false);
-  
-  // O hook useChat agora está corretamente dentro do contexto da sala
-  const { chatMessages } = useChat();
+  const { chatMessages, send } = useChat();
 
 
   const handleSummarizeAndLeave = useCallback(async () => {
@@ -94,13 +92,20 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
           camera: true,
           chat: true,
           screenShare: true,
-          leave: false, // Vamos usar nossos próprios botões
+          leave: false, 
         }}
        >
-        {/* Aqui podemos adicionar componentes customizados por cima da VideoConference se necessário */}
-        {/* A barra de controlo customizada fica fora do VideoConference, mas dentro do LiveKitRoom */}
-      </VideoConference>
-       <div className="lk-control-bar" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, justifyContent: 'center'}}>
+        <ControlBar
+          variation="minimal"
+          controls={{
+            leave: false,
+            camera: true,
+            chat: true,
+            microphone: true,
+            screenShare: true,
+          }}
+        >
+          <div className='flex justify-center w-full gap-4'>
             <Button onClick={onLeave} variant="destructive" className="flex items-center gap-2 rounded-full px-4 py-2 h-auto text-base">
                 <PhoneOff className="w-5 h-5"/> 
                 <span className="hidden sm:inline">Sair</span>
@@ -116,7 +121,9 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
                     </>
                 )}
             </Button>
-        </div>
+          </div>
+        </ControlBar>
+      </VideoConference>
     </div>
   );
 }

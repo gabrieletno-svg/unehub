@@ -129,6 +129,7 @@ const Combobox = ({
   notFoundMessage: string;
 }) => {
   const [open, setOpen] = useState(false);
+  const [inputValue, setInputValue] = useState(value);
 
   const formattedItems = useMemo(() => items.map(item => ({
     value: item.name.toLowerCase(),
@@ -162,11 +163,14 @@ const Combobox = ({
               return 0;
             }}
         >
-          <CommandInput placeholder={placeholder} onValueChange={onSelect}/>
+          <CommandInput placeholder={placeholder} value={inputValue} onValueChange={setInputValue}/>
           <CommandList>
-            <CommandEmpty>
-                <div className="p-2 text-sm">
-                    {notFoundMessage} <span className="font-semibold capitalize">{value}</span>
+            <CommandEmpty onSelect={() => {
+                onSelect(inputValue);
+                setOpen(false);
+            }}>
+                <div className="p-2 text-sm cursor-pointer">
+                    {notFoundMessage} <span className="font-semibold capitalize">{`"${inputValue}"`}</span>
                 </div>
             </CommandEmpty>
             <CommandGroup>
@@ -175,7 +179,9 @@ const Combobox = ({
                   key={item.id}
                   value={item.value}
                   onSelect={(currentValue) => {
-                    onSelect(currentValue === value ? '' : currentValue);
+                    const newValue = currentValue === value ? '' : currentValue
+                    onSelect(newValue);
+                    setInputValue(newValue);
                     setOpen(false);
                   }}
                   className="flex justify-between items-center"
@@ -214,9 +220,6 @@ export default function TasksPage() {
   const [newTaskTag, setNewTaskTag] = useState('');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
   
-  const [tags, setTags] = useState<SelectableItem[]>([]);
-  const [assignees, setAssignees] = useState<SelectableItem[]>([]);
-
   const { currentUser } = useAuth();
   const { toast } = useToast();
 
@@ -245,11 +248,8 @@ export default function TasksPage() {
     return items;
   };
   
-  const fetchedTags = useCollection('tags');
-  const fetchedAssignees = useCollection('assignees');
-
-  useEffect(() => setTags(fetchedTags), [fetchedTags]);
-  useEffect(() => setAssignees(fetchedAssignees), [fetchedAssignees]);
+  const tags = useCollection('tags');
+  const assignees = useCollection('assignees');
 
 
   useEffect(() => {
@@ -336,6 +336,8 @@ export default function TasksPage() {
         const finalTag = await manageItem('tags', newTaskTag);
         const finalAssignee = await manageItem('assignees', newTaskAssignee);
         
+        if(!finalTag || !finalAssignee) return;
+
         await addDoc(collection(db, "tasks"), {
             uid: currentUser.uid,
             title: newTaskTitle,
