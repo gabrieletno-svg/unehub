@@ -97,9 +97,7 @@ const ProjectCard = ({ name, progress, status }: { name: string, progress: numbe
 );
 
 
-const ManagerDashboard = () => {
-    const { tasks, isLoading } = useTasks();
-
+const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
     const projects = useMemo(() => {
         if (tasks.length === 0) return [];
         const projectsMap = tasks.reduce((acc, task) => {
@@ -146,8 +144,7 @@ const ManagerDashboard = () => {
 };
 
 
-const PrioritiesCard = () => {
-    const { tasks, isLoading } = useTasks();
+const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
     const { toast } = useToast();
 
     const priorities = useMemo(() => {
@@ -514,16 +511,18 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            <ManagerDashboard />
+            <ManagerDashboard tasks={tasks} isLoading={isLoadingTasks} />
 
           </div>
 
           <div className="space-y-6">
             <NotificationsCard />
             <AgendaCard />
-            <PrioritiesCard />
+            <PrioritiesCard tasks={tasks} isLoading={isLoadingTasks} />
           </div>
         </div>
     </main>
   );
 }
+
+    
