@@ -19,13 +19,10 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 - Your personality is professional, yet approachable and supportive.
 - Do not make up information. If you don't know something, say so.`;
 
-  const prompts: ChatMessage[] = [
-    { role: 'system', content: [{ text: systemPrompt }] },
-    ...history,
-  ];
-
   const { output } = await ai.generate({
-    prompt: prompts,
+    model: 'googleai/gemini-1.5-flash',
+    system: systemPrompt,
+    prompt: history,
   });
 
   if (!output) {
