@@ -14,7 +14,7 @@ export function useSummaries() {
   const [summaries, setSummaries] = useState<Summary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchSummaries = useCallback(() => {
+  useEffect(() => {
     if (!currentUser) {
       setIsLoading(false);
       setSummaries([]);
@@ -48,17 +48,9 @@ export function useSummaries() {
       }
     );
 
-    return unsubscribe;
+    // Cleanup function to unsubscribe from the listener when the component unmounts
+    return () => unsubscribe();
   }, [currentUser, toast]);
-
-  useEffect(() => {
-    const unsubscribe = fetchSummaries();
-    return () => {
-      if (unsubscribe) {
-        unsubscribe();
-      }
-    };
-  }, [fetchSummaries]);
 
   const groupedSummaries = useMemo(() => {
     return summaries.reduce((acc, summary) => {

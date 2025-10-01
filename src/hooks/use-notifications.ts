@@ -45,6 +45,7 @@ export function useNotifications() {
       }
     );
 
+    // Cleanup function to unsubscribe from the listener when the component unmounts
     return () => unsubscribe();
   }, [currentUser, toast]);
 

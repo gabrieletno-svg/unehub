@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -25,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { useTasks } from '@/hooks/use-tasks';
 
 
 export type Task = {
@@ -213,7 +213,7 @@ const Combobox = ({
 
 export default function TasksPage() {
   const [columns, setColumns] = useState<Column[]>(initialColumns.map(col => ({ ...col, tasks: [] })));
-  const [isLoading, setIsLoading] = useState(true);
+  const { tasks, isLoading } = useTasks();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   
   const [newTaskTitle, setNewTaskTitle] = useState('');
@@ -254,36 +254,11 @@ export default function TasksPage() {
 
 
   useEffect(() => {
-    if (!currentUser) {
-        setIsLoading(false);
-        setColumns(initialColumns.map(col => ({ ...col, tasks: [] })));
-        return;
-    };
-    setIsLoading(true);
-
-    const q = query(collection(db, "tasks"), where("uid", "==", currentUser.uid));
-    
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
-        
-        setColumns(prevColumns => prevColumns.map(col => ({
-            ...col,
-            tasks: userTasks.filter(task => task.column === col.id)
-        })));
-
-        setIsLoading(false);
-    }, (error) => {
-        console.error("Error fetching real-time tasks: ", error);
-        toast({
-            variant: "destructive",
-            title: "Erro ao buscar tarefas",
-            description: "Não foi possível carregar suas tarefas em tempo real.",
-        });
-        setIsLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [currentUser, toast]);
+    setColumns(prevColumns => prevColumns.map(col => ({
+        ...col,
+        tasks: tasks.filter(task => task.column === col.id)
+    })));
+  }, [tasks]);
 
   const handleMoveTask = useCallback(async (taskId: string, targetColumnId: ColumnId) => {
     const taskRef = doc(db, 'tasks', taskId);
