@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -31,8 +30,7 @@ import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, Timestamp, orderBy, deleteDoc } from 'firebase/firestore';
-import type { Task } from '@/app/tasks/page';
+import { collection, doc, updateDoc, addDoc, Timestamp, deleteDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -41,27 +39,15 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { format, startOfDay, endOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
-type AgendaItem = {
-    id: string;
-    uid: string;
-    title: string;
-    category: string;
-    time: string;
-    date: Timestamp;
-    createdAt: Timestamp;
-};
+import type { Task } from '@/app/tasks/page';
+import type { AgendaItem, Notification } from '@/lib/types';
 
-type Notification = {
-    id: string;
-    uid: string;
-    message: string;
-    href: string;
-    read: boolean;
-    createdAt: Timestamp;
-};
+import { useTasks } from '@/hooks/use-tasks';
+import { useAgenda } from '@/hooks/use-agenda';
+import { useNotifications } from '@/hooks/use-notifications';
 
 
 const QuickActionButton = ({
@@ -383,16 +369,17 @@ const NotificationsCard = ({ notifications, isLoading, onNotificationClick }: { 
 };
 
 export default function HomePage() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
   const [currentDate, setCurrentDate] = useState('');
   const [userRole, setUserRole] = useState<UserRole>('employee');
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
+
+  const { tasks, isLoading: isLoadingTasks } = useTasks();
+  const { agendaItems, isLoading: isLoadingAgenda } = useAgenda();
+  const { notifications, isLoading: isLoadingNotifications, createDailyAgendaNotification } = useNotifications();
+
+  const isLoading = isLoadingTasks || isLoadingAgenda || isLoadingNotifications;
   
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -405,102 +392,11 @@ export default function HomePage() {
     }
   }, []);
 
-  const checkDailyAgendaNotification = useCallback(async (uid: string, agenda: AgendaItem[]) => {
-      if (agenda.length === 0) return;
-
-      const todayStr = new Date().toISOString().split('T')[0];
-      const notificationKey = `dailyAgendaNotif_${uid}_${todayStr}`;
-
-      if (localStorage.getItem(notificationKey)) {
-        return;
-      }
-
-      try {
-        const eventsCount = agenda.length;
-        await addDoc(collection(db, "notifications"), {
-          uid: uid,
-          message: `Você tem ${eventsCount} evento${eventsCount > 1 ? 's' : ''} na sua agenda hoje. Dê uma olhada!`,
-          href: "/",
-          read: false,
-          createdAt: Timestamp.now(),
-        });
-        localStorage.setItem(notificationKey, 'true');
-      } catch (error) {
-        console.error("Error in checkDailyAgendaNotification: ", error);
-      }
-    }, []);
-
-
   useEffect(() => {
-    if (!currentUser) {
-      setIsLoading(false);
-      setTasks([]);
-      setAgendaItems([]);
-      setNotifications([]);
-      return;
+    if (currentUser && !isLoadingAgenda) {
+      createDailyAgendaNotification(agendaItems);
     }
-
-    setIsLoading(true);
-    let loadedCollections = 0;
-    const totalCollections = 3;
-
-    const todayStart = startOfDay(new Date());
-    const todayEnd = endOfDay(new Date());
-
-    const queries = {
-      tasks: query(collection(db, 'tasks'), where('uid', '==', currentUser.uid)),
-      agenda: query(
-        collection(db, 'agenda'),
-        where('uid', '==', currentUser.uid),
-        where('date', '>=', todayStart),
-        where('date', '<=', todayEnd),
-        orderBy('date', 'asc')
-      ),
-      notifications: query(
-        collection(db, 'notifications'),
-        where('uid', '==', currentUser.uid),
-        orderBy('createdAt', 'desc')
-      ),
-    };
-    
-    const handleInitialLoad = () => {
-        loadedCollections++;
-        if (loadedCollections === totalCollections) {
-            setIsLoading(false);
-        }
-    };
-
-    const unsubscribes = [
-      onSnapshot(queries.tasks, snapshot => {
-        setTasks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task)));
-        handleInitialLoad();
-      }, (error) => {
-          console.error("Task listener error:", error);
-          toast({ variant: 'destructive', title: 'Erro ao carregar tarefas' });
-          handleInitialLoad();
-      }),
-      onSnapshot(queries.agenda, snapshot => {
-        const agendaData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
-        setAgendaItems(agendaData);
-        checkDailyAgendaNotification(currentUser.uid, agendaData);
-        handleInitialLoad();
-      }, (error) => {
-          console.error("Agenda listener error:", error);
-          toast({ variant: 'destructive', title: 'Erro ao carregar agenda' });
-          handleInitialLoad();
-      }),
-      onSnapshot(queries.notifications, snapshot => {
-        setNotifications(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification)));
-        handleInitialLoad();
-      }, (error) => {
-          console.error("Notification listener error:", error);
-          toast({ variant: 'destructive', title: 'Erro ao carregar notificações' });
-          handleInitialLoad();
-      }),
-    ];
-
-    return () => unsubscribes.forEach(unsub => unsub());
-  }, [currentUser, checkDailyAgendaNotification, toast]);
+  }, [currentUser, isLoadingAgenda, agendaItems, createDailyAgendaNotification]);
 
 
   const completedTasks = useMemo(() => tasks.filter(t => t.column === 'done').length, [tasks]);
@@ -630,4 +526,3 @@ export default function HomePage() {
     </main>
   );
 }
-

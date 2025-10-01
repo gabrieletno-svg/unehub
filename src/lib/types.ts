@@ -1,3 +1,5 @@
+import { Timestamp } from 'firebase/firestore';
+
 export type UserRole = 'manager' | 'employee';
 
 export type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente';
@@ -22,4 +24,21 @@ export type Summary = {
   };
 };
 
-    
+export type AgendaItem = {
+    id: string;
+    uid: string;
+    title: string;
+    category: string;
+    time: string;
+    date: Timestamp;
+    createdAt: Timestamp;
+};
+
+export type Notification = {
+    id: string;
+    uid: string;
+    message: string;
+    href: string;
+    read: boolean;
+    createdAt: Timestamp;
+};
