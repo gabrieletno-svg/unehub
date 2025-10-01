@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "npm run genkit:dev & npm run next:dev",
-    "next:dev": "next dev --",
+    "next:dev": "next dev",
     "next:start": "next start",
     "genkit:dev": "dotenv -e .env -- genkit start src/ai/dev.ts",
     "genkit:watch": "dotenv -e .env -- genkit start --watch src/ai/dev.ts",
