@@ -29,6 +29,14 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
     throw new Error('The model did not return a response.');
   }
 
-  // The output of ai.generate() is already in the ChatMessage format
-  return output as ChatMessage;
+  // The output of ai.generate() is a full generation response. We need to extract the text content.
+  const responseText = output.text;
+  if (responseText === undefined) {
+      throw new Error('The model response did not contain text.');
+  }
+
+  return {
+    role: 'model',
+    content: responseText,
+  };
 }
