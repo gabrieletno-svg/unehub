@@ -30,5 +30,5 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
   }
 
   // The output of ai.generate() is already in the ChatMessage format
-  return output;
+  return output as ChatMessage;
 }
