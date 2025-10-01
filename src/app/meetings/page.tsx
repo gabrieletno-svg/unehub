@@ -15,6 +15,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSummaries } from '@/hooks/use-summaries';
+import { useMeeting } from '@/context/meeting-context';
 
 const LiveKitVideo = React.lazy(() => import('@/components/livekit-video'));
 
@@ -22,14 +23,15 @@ const LiveKitVideo = React.lazy(() => import('@/components/livekit-video'));
 export default function MeetingsPage() {
   const [room, setRoom] = useState('');
   const [user, setUser] = useState('');
-  const [isJoining, setIsJoining] = useState(false);
+  const { isInMeeting, setIsInMeeting } = useMeeting();
+  
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const { isLoading, groupedSummaries } = useSummaries();
 
   const handleLeave = useCallback(() => {
-    setIsJoining(false);
-  }, []);
+    setIsInMeeting(false);
+  }, [setIsInMeeting]);
 
   const handleDeleteSummary = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este resumo?')) return;
@@ -46,7 +48,7 @@ export default function MeetingsPage() {
   const handleJoinMeeting = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!user || !room) return;
-    setIsJoining(true);
+    setIsInMeeting(true);
   };
 
   return (
@@ -57,11 +59,10 @@ export default function MeetingsPage() {
             <p className="text-muted-foreground">A carregar a sala de reunião...</p>
         </div>
       }>
-        {isJoining && (
+        {isInMeeting && (
           <LiveKitVideo
               roomName={room}
               userName={user}
-              isActive={isJoining}
               onLeave={handleLeave}
           />
         )}

@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/context/auth-context';
 import ClientLayout from '@/components/client-layout';
 import '@livekit/components-styles';
+import { MeetingProvider } from '@/context/meeting-context';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -34,7 +35,9 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            <ClientLayout>{children}</ClientLayout>
+            <MeetingProvider>
+              <ClientLayout>{children}</ClientLayout>
+            </MeetingProvider>
           </AuthProvider>
         </ThemeProvider>
         <Toaster />

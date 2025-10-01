@@ -8,9 +8,11 @@ import { Sidebar } from '@/components/sidebar';
 import { Header } from '@/components/header';
 import { BottomBar } from '@/components/bottom-bar';
 import { usePathname, useRouter } from 'next/navigation';
+import { useMeeting } from '@/context/meeting-context';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const { currentUser, loading } = useAuth();
+  const { isInMeeting } = useMeeting();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -38,6 +40,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const isAuthPage = pathname === '/login' || pathname === '/signup';
   
   if (isAuthPage) {
+    return <>{children}</>;
+  }
+
+  if (isInMeeting) {
     return <>{children}</>;
   }
 

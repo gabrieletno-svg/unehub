@@ -1,8 +1,8 @@
 
 'use client';
 
-import { ControlBar, GridLayout, LiveKitRoom, RoomAudioRenderer, VideoConference } from '@livekit/components-react';
-import { Track } from 'livekit-client';
+import { ControlBar, LiveKitRoom, useChat } from '@livekit/components-react';
+import { VideoConference } from '@livekit/components-react';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { BrainCircuit, Loader2, PhoneOff } from 'lucide-react';
@@ -16,7 +16,6 @@ import { Button } from './ui/button';
 interface LiveKitVideoProps {
   roomName: string;
   userName: string;
-  isActive: boolean;
   onLeave: () => void;
 }
 
@@ -129,12 +128,12 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
 }
 
 
-export default function LiveKitVideo({ roomName, userName, isActive, onLeave }: LiveKitVideoProps) {
+export default function LiveKitVideo({ roomName, userName, onLeave }: LiveKitVideoProps) {
   const [token, setToken] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!isActive || !userName || !roomName) {
+    if (!userName || !roomName) {
       setToken('');
       return;
     }
@@ -175,11 +174,7 @@ export default function LiveKitVideo({ roomName, userName, isActive, onLeave }: 
       isCancelled = true;
     }
 
-  }, [isActive, userName, roomName, onLeave, toast]);
-
-  if (!isActive) {
-    return null;
-  }
+  }, [userName, roomName, onLeave, toast]);
 
   if (token === '') {
     return (
