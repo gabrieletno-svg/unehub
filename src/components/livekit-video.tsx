@@ -81,6 +81,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
        <VideoConference
+        participantSort={{ a: 1 }}
         controls={{
           microphone: true,
           camera: true,
