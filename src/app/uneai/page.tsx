@@ -30,12 +30,13 @@ export default function UneaiPage() {
     if (input.trim() === '' || isLoading) return;
 
     const userMessage: ChatMessage = { role: 'user', content: [{ text: input.trim() }] };
-    setMessages(prev => [...prev, userMessage]);
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
     setInput('');
     setIsLoading(true);
 
     try {
-      const response = await chat([...messages, userMessage]);
+      const response = await chat(newMessages);
       setMessages(prev => [...prev, response]);
     } catch (error) {
       console.error('Error fetching AI response:', error);
@@ -57,7 +58,7 @@ export default function UneaiPage() {
   ]
 
   return (
-    <main className="flex-1 flex flex-col h-full p-4 md:p-6">
+    <main className="flex-1 flex flex-col h-full">
         <div className="w-full max-w-4xl h-full flex flex-col bg-card rounded-xl border mx-auto">
           <ScrollArea className="flex-1" viewportRef={scrollViewportRef}>
             <div className="p-4 md:p-6 space-y-6 h-full">
