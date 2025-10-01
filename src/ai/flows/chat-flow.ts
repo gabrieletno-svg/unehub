@@ -20,9 +20,9 @@ export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
   return chatFlow(history);
 }
 
-const chatPrompt = ai.definePrompt({
+const prompt = ai.definePrompt({
   name: 'chatPrompt',
-  input: { schema: ChatInputSchema },
+  input: { schema: z.object({ history: z.string() }) },
   output: { schema: ChatOutputSchema },
   prompt: `You are UneAI, a helpful and friendly AI assistant integrated within the "Une Hub" productivity platform. Your goal is to assist users with their questions, brainstorming, text correction, and other tasks.
 
@@ -35,9 +35,7 @@ const chatPrompt = ai.definePrompt({
 - The user is interacting with you within the "Une Hub" app.
 
 Here is the conversation history:
-{{#each this}}
-- {{role}}: {{content.[0].text}}
-{{/each}}
+{{{history}}}
 `,
 });
 
@@ -48,7 +46,11 @@ const chatFlow = ai.defineFlow(
     outputSchema: ChatOutputSchema,
   },
   async (history) => {
-    const response = await chatPrompt(history);
+    const formattedHistory = history
+      .map((msg) => `- ${msg.role}: ${msg.content[0].text}`)
+      .join('\n');
+
+    const response = await prompt({ history: formattedHistory });
     const { output } = response;
     
     if (!output) {
