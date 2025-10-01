@@ -40,11 +40,7 @@ const chatFlow = ai.defineFlow(
   async (history) => {
     const response = await chatPrompt(history);
 
-    const output = response.output();
-    if (!output) {
-      throw new Error('The model did not return a response.');
-    }
-    const responseText = output.text();
+    const responseText = response.text;
     if (responseText === undefined || responseText === null) {
       throw new Error('The model response did not contain any text.');
     }
