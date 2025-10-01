@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "npm run genkit:watch",
+    "dev": "npm-run-all --parallel next:dev genkit:dev",
+    "next:dev": "next dev",
     "genkit:dev": "dotenv -e .env -- genkit start -- tsx src/ai/dev.ts",
     "genkit:watch": "dotenv -e .env -- genkit start --log-level debug --tsx --watch src/ai/dev.ts",
     "build": "NODE_ENV=production next build",
@@ -67,6 +68,7 @@
     "@types/react-dom": "^18",
     "dotenv-cli": "^7.4.2",
     "genkit-cli": "1.19.3",
+    "npm-run-all": "^4.1.5",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
