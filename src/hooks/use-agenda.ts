@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, orderBy, startOfDay, endOfDay } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
+import { startOfDay, endOfDay } from 'date-fns';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { useToast } from './use-toast';
