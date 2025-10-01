@@ -20,7 +20,6 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 - Do not make up information. If you don't know something, say so.`;
 
   const { output } = await ai.generate({
-    model: 'googleai/gemini-1.5-flash',
     system: systemPrompt,
     prompt: history,
   });
@@ -31,8 +30,8 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 
   // The output of ai.generate() is a full generation response. We need to extract the text content.
   const responseText = output.text();
-  if (responseText === undefined || responseText === null || responseText === '') {
-      throw new Error('The model response did not contain any text.');
+  if (!responseText) {
+    throw new Error('The model response did not contain any text.');
   }
 
   return {
