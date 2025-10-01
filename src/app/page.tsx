@@ -214,19 +214,17 @@ const PrioritiesCard = ({ tasks, isLoading, onToggle }: { tasks: Task[], isLoadi
     );
 };
 
-const AgendaCard = ({ agendaItems, isLoading }: { agendaItems: AgendaItem[], isLoading: boolean }) => {
-    const { currentUser } = useAuth();
-    const { toast } = useToast();
+const AgendaCard = ({ agendaItems, isLoading, onAdd, onDelete }: { agendaItems: AgendaItem[], isLoading: boolean, onAdd: (event: Omit<AgendaItem, 'id' | 'uid' | 'createdAt'>) => Promise<void>, onDelete: (id: string) => Promise<void> }) => {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const [newEventTitle, setNewEventTitle] = useState('');
     const [newEventTime, setNewEventTime] = useState('09:00');
     const [newEventCategory, setNewEventCategory] = useState('');
     const [newEventDate, setNewEventDate] = useState<Date | undefined>(new Date());
-
+    const { toast } = useToast();
 
     const handleAddEvent = async () => {
-        if (!currentUser || !newEventTitle || !newEventTime || !newEventDate) {
+        if (!newEventTitle || !newEventTime || !newEventDate) {
             toast({
                 variant: 'destructive',
                 title: 'Campos Obrigatórios',
@@ -234,37 +232,20 @@ const AgendaCard = ({ agendaItems, isLoading }: { agendaItems: AgendaItem[], isL
             });
             return;
         }
-        try {
-            const [hours, minutes] = newEventTime.split(':').map(Number);
-            const finalDate = new Date(newEventDate);
-            finalDate.setHours(hours, minutes);
 
-            // Add to agenda
-            await addDoc(collection(db, "agenda"), {
-                uid: currentUser.uid,
-                title: newEventTitle,
-                time: newEventTime,
-                date: Timestamp.fromDate(finalDate),
-                category: newEventCategory || 'Geral',
-                createdAt: Timestamp.now(),
-            });
+        const [hours, minutes] = newEventTime.split(':').map(Number);
+        const finalDate = new Date(newEventDate);
+        finalDate.setHours(hours, minutes);
 
-            toast({ title: 'Evento Adicionado!' });
-            resetAndCloseDialog();
-        } catch (error) {
-            console.error("Error adding event:", error);
-            toast({ variant: 'destructive', title: 'Erro ao salvar evento' });
-        }
+        await onAdd({
+            title: newEventTitle,
+            time: newEventTime,
+            date: Timestamp.fromDate(finalDate),
+            category: newEventCategory || 'Geral',
+        });
+        
+        resetAndCloseDialog();
     };
-
-    const handleDeleteEvent = async (id: string) => {
-        try {
-            await deleteDoc(doc(db, "agenda", id));
-            toast({ title: 'Evento removido.' });
-        } catch (error) {
-             toast({ variant: 'destructive', title: 'Erro ao remover evento' });
-        }
-    }
 
     const resetAndCloseDialog = () => {
         setNewEventTitle('');
@@ -353,7 +334,7 @@ const AgendaCard = ({ agendaItems, isLoading }: { agendaItems: AgendaItem[], isL
                             {item.category}
                           </p>
                         </div>
-                        <Button variant="ghost" size="icon" className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleDeleteEvent(item.id)}>
+                        <Button variant="ghost" size="icon" className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => onDelete(item.id)}>
                             <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
@@ -364,19 +345,7 @@ const AgendaCard = ({ agendaItems, isLoading }: { agendaItems: AgendaItem[], isL
     );
 }
 
-const NotificationsCard = ({ notifications, isLoading }: { notifications: Notification[], isLoading: boolean }) => {
-    const router = useRouter();
-
-    const handleNotificationClick = async (notification: Notification) => {
-        try {
-            const notifRef = doc(db, 'notifications', notification.id);
-            await updateDoc(notifRef, { read: true });
-            router.push(notification.href);
-        } catch (error) {
-            console.error("Error marking notification as read:", error);
-        }
-    }
-
+const NotificationsCard = ({ notifications, isLoading, onNotificationClick }: { notifications: Notification[], isLoading: boolean, onNotificationClick: (notification: Notification) => Promise<void> }) => {
     return (
         <Card className="bg-card border-card">
             <CardHeader className="flex flex-row items-center justify-between">
@@ -398,7 +367,7 @@ const NotificationsCard = ({ notifications, isLoading }: { notifications: Notifi
                         {notifications.map(notif => (
                             <div 
                                 key={notif.id}
-                                onClick={() => handleNotificationClick(notif)}
+                                onClick={() => onNotificationClick(notif)}
                                 className="flex items-start gap-3 p-3 rounded-lg cursor-pointer hover:bg-accent"
                             >
                                 {!notif.read && <div className="w-2 h-2 mt-1.5 rounded-full bg-primary flex-shrink-0"></div>}
@@ -421,6 +390,8 @@ export default function HomePage() {
   const [currentDate, setCurrentDate] = useState('');
   const [userRole, setUserRole] = useState<UserRole>('employee');
   const { currentUser } = useAuth();
+  const { toast } = useToast();
+  const router = useRouter();
   
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -433,7 +404,7 @@ export default function HomePage() {
     }
   }, []);
 
-  const checkDailyAgendaNotification = async (uid: string, agenda: AgendaItem[]) => {
+  const checkDailyAgendaNotification = useCallback(async (uid: string, agenda: AgendaItem[]) => {
       if (agenda.length === 0) return;
 
       const todayStr = new Date().toISOString().split('T')[0];
@@ -456,7 +427,7 @@ export default function HomePage() {
       } catch (error) {
         console.error("Error in checkDailyAgendaNotification: ", error);
       }
-    };
+    }, []);
 
 
   useEffect(() => {
@@ -489,7 +460,7 @@ export default function HomePage() {
       ),
     };
     
-    // Initial fast load
+    // Fast initial load for better UX
     const initialLoad = async () => {
         try {
             const [tasksSnap, agendaSnap, notificationsSnap] = await Promise.all([
@@ -510,6 +481,7 @@ export default function HomePage() {
 
         } catch (error) {
             console.error("Error during initial data load:", error);
+            toast({ variant: 'destructive', title: 'Erro ao carregar dados', description: 'Não foi possível buscar as informações iniciais.' });
         } finally {
             setIsLoading(false);
         }
@@ -521,34 +493,71 @@ export default function HomePage() {
     const unsubscribes = [
       onSnapshot(queries.tasks, snapshot => {
         setTasks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task)));
-      }),
+      }, (error) => console.error("Task listener error:", error)),
       onSnapshot(queries.agenda, snapshot => {
-        setAgendaItems(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem)));
-      }),
+        const newAgendaData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AgendaItem));
+        setAgendaItems(newAgendaData);
+      }, (error) => console.error("Agenda listener error:", error)),
       onSnapshot(queries.notifications, snapshot => {
         setNotifications(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification)));
-      }),
+      }, (error) => console.error("Notification listener error:", error)),
     ];
 
     // Cleanup listeners on component unmount
     return () => unsubscribes.forEach(unsub => unsub());
-  }, [currentUser]);
+  }, [currentUser, checkDailyAgendaNotification, toast]);
 
 
-  const completedTasks = tasks.filter(t => t.column === 'done').length;
-  const totalTasks = tasks.length;
+  const completedTasks = useMemo(() => tasks.filter(t => t.column === 'done').length, [tasks]);
+  const totalTasks = useMemo(() => tasks.length, [tasks]);
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
-  const handleTaskToggle = async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
+  const handleTaskToggle = useCallback(async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
     try {
         const taskRef = doc(db, 'tasks', id);
         const newStatus = currentStatus === 'done' ? 'todo' : 'done';
         await updateDoc(taskRef, { column: newStatus });
     } catch (error) {
         console.error("Error updating task status:", error);
+        toast({ variant: 'destructive', title: 'Erro ao atualizar tarefa' });
     }
-  };
+  }, [toast]);
   
+    const handleAddAgendaEvent = useCallback(async (event: Omit<AgendaItem, 'id' | 'uid' | 'createdAt'>) => {
+        if (!currentUser) return;
+        try {
+            await addDoc(collection(db, "agenda"), {
+                ...event,
+                uid: currentUser.uid,
+                createdAt: Timestamp.now(),
+            });
+            toast({ title: 'Evento Adicionado!' });
+        } catch (error) {
+            console.error("Error adding event:", error);
+            toast({ variant: 'destructive', title: 'Erro ao salvar evento' });
+        }
+    }, [currentUser, toast]);
+
+    const handleDeleteAgendaEvent = useCallback(async (id: string) => {
+        try {
+            await deleteDoc(doc(db, "agenda", id));
+            toast({ title: 'Evento removido.' });
+        } catch (error) {
+             toast({ variant: 'destructive', title: 'Erro ao remover evento' });
+        }
+    }, [toast]);
+
+    const handleNotificationClick = useCallback(async (notification: Notification) => {
+        try {
+            const notifRef = doc(db, 'notifications', notification.id);
+            await updateDoc(notifRef, { read: true });
+            router.push(notification.href);
+        } catch (error) {
+            console.error("Error marking notification as read:", error);
+            toast({ variant: 'destructive', title: 'Erro na notificação' });
+        }
+    }, [router, toast]);
+
   return (
     
     <main className="p-4 md:p-6 lg:p-8 space-y-6">
@@ -618,13 +627,11 @@ export default function HomePage() {
           </div>
 
           <div className="space-y-6">
-            <NotificationsCard notifications={notifications} isLoading={isLoading} />
-            <AgendaCard agendaItems={agendaItems} isLoading={isLoading} />
+            <NotificationsCard notifications={notifications} isLoading={isLoading} onNotificationClick={handleNotificationClick} />
+            <AgendaCard agendaItems={agendaItems} isLoading={isLoading} onAdd={handleAddAgendaEvent} onDelete={handleDeleteAgendaEvent}/>
             <PrioritiesCard tasks={tasks} isLoading={isLoading} onToggle={handleTaskToggle} />
           </div>
         </div>
     </main>
   );
 }
-
-    

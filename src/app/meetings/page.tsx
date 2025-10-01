@@ -1,13 +1,11 @@
-
 'use client';
 
-import { useState, useCallback } from 'react';
+import React, { useState, useCallback, Suspense } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Video, Users, BrainCircuit, Trash2 } from 'lucide-react';
-import LiveKitVideo from '@/components/livekit-video';
+import { Video, Users, BrainCircuit, Trash2, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { doc, deleteDoc } from 'firebase/firestore';
@@ -16,6 +14,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSummaries } from '@/hooks/use-summaries';
+
+const LiveKitVideo = React.lazy(() => import('@/components/livekit-video'));
 
 
 export default function MeetingsPage() {
@@ -50,12 +50,21 @@ export default function MeetingsPage() {
 
   return (
     <>
-      <LiveKitVideo
-          roomName={room}
-          userName={user}
-          isActive={isJoining}
-          onLeave={handleLeave}
-      />
+      <Suspense fallback={
+        <div className="fixed inset-0 bg-background z-50 flex flex-col items-center justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
+            <p className="text-muted-foreground">A carregar a sala de reunião...</p>
+        </div>
+      }>
+        {isJoining && (
+          <LiveKitVideo
+              roomName={room}
+              userName={user}
+              isActive={isJoining}
+              onLeave={handleLeave}
+          />
+        )}
+      </Suspense>
       <div className="flex-1 flex flex-col items-center justify-start p-4 md:p-6 lg:p-8 space-y-8">
         <Card className="w-full max-w-md p-8 shadow-lg">
           <div className="flex flex-col items-center text-center">

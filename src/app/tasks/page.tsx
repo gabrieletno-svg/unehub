@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -206,7 +205,7 @@ const Combobox = ({
 
 
 export default function TasksPage() {
-  const [columns, setColumns] = useState<Column[]>([]);
+  const [columns, setColumns] = useState<Column[]>(initialColumns.map(col => ({ ...col, tasks: [] })));
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   
@@ -253,7 +252,7 @@ export default function TasksPage() {
   useEffect(() => setAssignees(fetchedAssignees), [fetchedAssignees]);
 
 
-  const fetchTasks = useCallback(() => {
+  useEffect(() => {
     if (!currentUser) {
         setIsLoading(false);
         setColumns(initialColumns.map(col => ({ ...col, tasks: [] })));
@@ -265,11 +264,12 @@ export default function TasksPage() {
     
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
         const userTasks = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
-        const newColumns = initialColumns.map(col => ({
+        
+        setColumns(prevColumns => prevColumns.map(col => ({
             ...col,
             tasks: userTasks.filter(task => task.column === col.id)
-        }));
-        setColumns(newColumns);
+        })));
+
         setIsLoading(false);
     }, (error) => {
         console.error("Error fetching real-time tasks: ", error);
@@ -281,19 +281,10 @@ export default function TasksPage() {
         setIsLoading(false);
     });
 
-    return unsubscribe;
+    return () => unsubscribe();
   }, [currentUser, toast]);
 
-  useEffect(() => {
-    const unsubscribe = fetchTasks();
-    return () => {
-        if (unsubscribe) {
-            unsubscribe();
-        }
-    };
-  }, [fetchTasks]);
-
-  const handleMoveTask = async (taskId: string, targetColumnId: ColumnId) => {
+  const handleMoveTask = useCallback(async (taskId: string, targetColumnId: ColumnId) => {
     const taskRef = doc(db, 'tasks', taskId);
     try {
         await updateDoc(taskRef, { column: targetColumnId });
@@ -308,27 +299,30 @@ export default function TasksPage() {
             title: "Erro ao mover tarefa",
         });
     }
-  };
+  }, [toast]);
 
-  const manageItem = async (collectionName: string, itemName: string) => {
-    if (!currentUser || !itemName) return;
+  const manageItem = useCallback(async (collectionName: string, itemName: string) => {
+    if (!currentUser || !itemName) return null;
     
     const itemNameLower = itemName.toLowerCase();
-    const collectionRef = collection(db, collectionName);
-    const existingItems = collectionName === 'tags' ? tags : assignees;
-
-    const existingItem = existingItems.find(item => item.name.toLowerCase() === itemNameLower);
-
-    if (!existingItem) {
-        await addDoc(collectionRef, {
-            uid: currentUser.uid,
-            name: itemName,
-            createdAt: Timestamp.now()
-        });
+    const currentItems = collectionName === 'tags' ? tags : assignees;
+    
+    const existingItem = currentItems.find(item => item.name.toLowerCase() === itemNameLower);
+    
+    if (existingItem) {
+        return existingItem.name;
     }
-  }
 
-  const handleAddNewTask = async () => {
+    const docRef = await addDoc(collection(db, collectionName), {
+        uid: currentUser.uid,
+        name: itemName,
+        createdAt: Timestamp.now()
+    });
+
+    return itemName;
+  }, [currentUser, tags, assignees]);
+
+  const handleAddNewTask = useCallback(async () => {
     if (!currentUser || !newTaskTitle || !newTaskTag || !newTaskAssignee) {
       toast({
           variant: "destructive",
@@ -339,15 +333,15 @@ export default function TasksPage() {
     }
 
     try {
-        await manageItem('tags', newTaskTag);
-        await manageItem('assignees', newTaskAssignee);
+        const finalTag = await manageItem('tags', newTaskTag);
+        const finalAssignee = await manageItem('assignees', newTaskAssignee);
         
         await addDoc(collection(db, "tasks"), {
             uid: currentUser.uid,
             title: newTaskTitle,
             description: newTaskDescription,
-            tag: newTaskTag,
-            assignee: newTaskAssignee,
+            tag: finalTag,
+            assignee: finalAssignee,
             dueDate: null,
             column: 'todo',
         });
@@ -373,9 +367,9 @@ export default function TasksPage() {
             title: "Erro ao adicionar tarefa",
         });
     }
-  }
+  }, [currentUser, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, manageItem, toast]);
 
-  const handleDeleteTask = async (taskId: string) => {
+  const handleDeleteTask = useCallback(async (taskId: string) => {
       if (!confirm("Tem certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.")) {
           return;
       }
@@ -391,9 +385,9 @@ export default function TasksPage() {
               title: "Erro ao excluir tarefa",
           });
       }
-  };
+  }, [toast]);
 
-  const handleDeleteSelectableItem = async (id: string, collectionName: string) => {
+  const handleDeleteSelectableItem = useCallback(async (id: string, collectionName: string) => {
       if (!confirm(`Tem certeza que deseja excluir este item?`)) return;
       try {
           await deleteDoc(doc(db, collectionName, id));
@@ -406,7 +400,7 @@ export default function TasksPage() {
               title: "Erro ao excluir item",
           });
       }
-  }
+  }, [toast]);
 
   const resetAndCloseDialog = () => {
     setNewTaskTitle('');
@@ -519,4 +513,3 @@ export default function TasksPage() {
     </>
   );
 }
-
