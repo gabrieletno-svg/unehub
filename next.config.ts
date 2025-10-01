@@ -36,7 +36,6 @@ const nextConfig: NextConfig = {
     // Will only be available on the server side
     livekitApiKey: 'APItfc5J58Adyhg',
     livekitApiSecret: 'OOTK1s4pFu40L3WjbAdKIAuiXqDNa1rI3Zr80ESVsmC',
-    GEMINI_API_KEY: 'AIzaSyDWL079V-9JmDT0Z_T-31bX-Ww01lL47pI',
   },
   env: {
     NEXT_PUBLIC_LIVEKIT_URL: 'wss://unehub-o3guuxrr.livekit.cloud',
