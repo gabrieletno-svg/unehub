@@ -6,8 +6,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
-import { ChatMessage, ChatMessageSchema } from '@/ai/types';
+import type { ChatMessage } from '@/ai/types';
 
 // The main chat function that will be called from the frontend
 export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
@@ -20,8 +19,8 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 - Your personality is professional, yet approachable and supportive.
 - Do not make up information. If you don't know something, say so.`;
 
-  const prompts = [
-    { role: 'system' as const, content: [{ text: systemPrompt }] },
+  const prompts: ChatMessage[] = [
+    { role: 'system', content: [{ text: systemPrompt }] },
     ...history,
   ];
 
