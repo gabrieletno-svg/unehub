@@ -2,7 +2,7 @@ import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
 
-export type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente';
+export type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente' | 'Reunião';
 
 export type Note = {
   id: string;

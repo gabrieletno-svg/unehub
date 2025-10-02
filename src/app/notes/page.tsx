@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -23,6 +22,7 @@ const categoryStyles: Record<Category, string> = {
   Pessoal: 'border-transparent bg-green-500/20 text-green-500 hover:bg-green-500/30',
   Ideias: 'border-transparent bg-yellow-500/20 text-yellow-500 hover:bg-yellow-500/30',
   Urgente: 'border-transparent bg-red-500/20 text-red-500 hover:bg-red-500/30',
+  Reunião: 'border-transparent bg-indigo-500/20 text-indigo-500 hover:bg-indigo-500/30',
 };
 
 const supportedMimeTypes = [

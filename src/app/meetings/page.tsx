@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -6,15 +5,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Video, Users, BrainCircuit, Trash2 } from 'lucide-react';
+import { Video, Users, BrainCircuit, Trash2, Send } from 'lucide-react';
 import { db } from '@/lib/firebase';
-import { doc, deleteDoc } from 'firebase/firestore';
+import { doc, deleteDoc, addDoc, collection, Timestamp } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSummaries } from '@/hooks/use-summaries';
 import { useMeeting } from '@/context/meeting-context';
+import { useAuth } from '@/context/auth-context';
+import { useRouter } from 'next/navigation';
 
 
 export default function MeetingsPage() {
@@ -24,6 +25,9 @@ export default function MeetingsPage() {
   
   const { toast } = useToast();
   const { isLoading, groupedSummaries } = useSummaries();
+  const { currentUser } = useAuth();
+  const router = useRouter();
+
 
   const handleDeleteSummary = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este resumo?')) return;
@@ -35,6 +39,26 @@ export default function MeetingsPage() {
       toast({ variant: 'destructive', title: 'Erro ao excluir resumo.' });
     }
   };
+
+  const handleSendToNotes = async (summaryText: string) => {
+    if (!currentUser) {
+        toast({ variant: 'destructive', title: 'Ação bloqueada' });
+        return;
+    }
+    try {
+        await addDoc(collection(db, "notes"), {
+            uid: currentUser.uid,
+            content: summaryText,
+            category: 'Reunião',
+            createdAt: Timestamp.now(),
+        });
+        toast({ title: 'Resumo enviado para as Notas!'});
+        router.push('/notes');
+    } catch (error) {
+        console.error('Error sending summary to notes:', error);
+        toast({ variant: 'destructive', title: 'Erro ao enviar para as Notas.' });
+    }
+  }
 
 
   const handleJoinMeeting = (e: React.FormEvent<HTMLFormElement>) => {
@@ -124,9 +148,14 @@ export default function MeetingsPage() {
                               <p className="text-xs text-muted-foreground">
                                   Gerado em: {summary.createdAt.toDate().toLocaleString('pt-BR')}
                               </p>
-                              <Button variant="ghost" size="icon" className="w-7 h-7 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleDeleteSummary(summary.id)}>
-                                  <Trash2 className="w-4 h-4 text-destructive"/>
-                              </Button>
+                              <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button variant="ghost" size="icon" className="w-7 h-7" onClick={() => handleSendToNotes(summary.summary)}>
+                                    <Send className="w-4 h-4 text-primary"/>
+                                </Button>
+                                <Button variant="ghost" size="icon" className="w-7 h-7" onClick={() => handleDeleteSummary(summary.id)}>
+                                    <Trash2 className="w-4 h-4 text-destructive"/>
+                                </Button>
+                              </div>
                             </div>
                             <p className="mt-2 whitespace-pre-wrap text-sm text-foreground/90">{summary.summary}</p>
                         </div>
