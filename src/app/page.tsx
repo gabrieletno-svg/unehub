@@ -523,6 +523,8 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
+            <NotificationsCard />
+            
             <ManagerDashboard tasks={tasks} isLoading={isLoadingTasks} />
 
           </div>
@@ -530,7 +532,6 @@ export default function HomePage() {
           <div className="space-y-6">
             <AgendaCard />
             <PrioritiesCard tasks={tasks} isLoading={isLoadingTasks} />
-            <NotificationsCard />
           </div>
         </div>
     </main>
