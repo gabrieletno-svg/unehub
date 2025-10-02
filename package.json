@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "genkit:start": "genkit start src/ai/dev.ts",
     "genkit:watch": "genkit start --watch src/ai/dev.ts",
-    "next:dev": "next dev"
+    "next:dev": "next dev",
+    "start:next": "next start"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "latest",
