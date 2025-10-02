@@ -369,14 +369,14 @@ export default function TasksPage() {
   const handleUpdateTask = useCallback(async (taskId: string, updates: Partial<Task>) => {
     const taskRef = doc(db, 'tasks', taskId);
     try {
-        const dataToUpdate = { ...updates };
+        const dataToUpdate: Partial<Task> & { dueDate?: Timestamp | null } = { ...updates };
         
-        // Ensure dueDate is either a Timestamp or null for deletion.
-        if (dataToUpdate.dueDate === undefined) {
-          delete dataToUpdate.dueDate;
+        // Ensure dueDate is either a Timestamp or explicitly null for deletion.
+        if ('dueDate' in dataToUpdate && (dataToUpdate.dueDate === undefined || dataToUpdate.dueDate === null)) {
+          dataToUpdate.dueDate = null;
         }
 
-        await updateDoc(taskRef, dataToUpdate);
+        await updateDoc(taskRef, dataToUpdate as any);
         toast({
             title: "Tarefa atualizada!",
         });
@@ -495,25 +495,19 @@ export default function TasksPage() {
     try {
         const tasksInTodo = memoizedColumns.find(c => c.id === 'todo')?.tasks.length || 0;
 
-        const newTaskData: any = {
+        const newTaskData = {
             uid: currentUser.uid,
             title: newTaskTitle,
             description: newTaskDescription,
             tag: newTaskTag,
             assignee: newTaskAssignee,
-            column: 'todo',
+            column: 'todo' as ColumnId,
             order: tasksInTodo,
             createdAt: Timestamp.now(),
             activity: [],
             checklist: [],
-            dueDate: null, // Explicitly set to null for clarity
         };
         
-        // Remove dueDate if it's null to avoid Firestore serialization issues
-        if (newTaskData.dueDate === null) {
-            delete newTaskData.dueDate;
-        }
-
         await addDoc(collection(db, "tasks"), newTaskData);
         
         await addDoc(collection(db, "notifications"), {
