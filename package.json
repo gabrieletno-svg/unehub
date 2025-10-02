@@ -4,14 +4,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "(npm run genkit:start &) && npm run next:dev -- --port 9002 --hostname 0.0.0.0",
-    "next:dev": "next dev",
-    "next:start": "next start",
-    "genkit:start": "genkit start src/ai/dev.ts",
+    "dev": "npm run genkit:start & next dev --port 9002 --hostname 0.0.0.0",
     "build": "NODE_ENV=production next build",
-    "start": "npm-run-all --parallel next:start genkit:start",
+    "start": "npm run genkit:start & next start --port 9002 --hostname 0.0.0.0",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "genkit:start": "genkit start src/ai/dev.ts"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "latest",
