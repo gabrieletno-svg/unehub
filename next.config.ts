@@ -32,14 +32,11 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  serverRuntimeConfig: {
-    // Will only be available on the server side
-    livekitApiKey: 'APItfc5J58Adyhg',
-    livekitApiSecret: 'OOTK1s4pFu40L3WjbAdKIAuiXqDNa1rI3Zr80ESVsmC',
-    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-  },
   env: {
     NEXT_PUBLIC_LIVEKIT_URL: 'wss://unehub-o3guuxrr.livekit.cloud',
+    LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY,
+    LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     NEXT_PUBLIC_FIREBASE_API_KEY: 'AIzaSyDWugKlkr9O9OjiuN3rAajJGMhp399_4u8',
     NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'studio-4756361283-9cf8c.firebaseapp.com',
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'studio-4756361283-9cf8c',

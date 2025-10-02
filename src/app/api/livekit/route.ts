@@ -2,7 +2,6 @@
 
 import { AccessToken } from 'livekit-server-sdk';
 import { NextRequest, NextResponse } from 'next/server';
-import getConfig from 'next/config';
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,9 +15,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Faltam parâmetros: sala e nome de usuário são obrigatórios' }, { status: 400 });
     }
     
-    const { serverRuntimeConfig } = getConfig();
-    const apiKey = serverRuntimeConfig.livekitApiKey;
-    const apiSecret = serverRuntimeConfig.livekitApiSecret;
+    // Access environment variables directly using process.env
+    const apiKey = process.env.LIVEKIT_API_KEY;
+    const apiSecret = process.env.LIVEKIT_API_SECRET;
     const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
 
 
