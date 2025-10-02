@@ -91,9 +91,9 @@ export default function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
             <div className="flex justify-center mb-4">
-              <img src="/logo.png" alt="Une Hub Logo" className="h-10 w-auto" />
+              <h1 className="text-3xl font-bold text-foreground">UneHub</h1>
             </div>
-          <CardTitle className="text-2xl">Bem-vindo ao Une Hub</CardTitle>
+          <CardTitle className="text-2xl">Bem-vindo de volta</CardTitle>
           <CardDescription>Entre com sua conta para continuar</CardDescription>
         </CardHeader>
         <CardContent>

@@ -60,10 +60,10 @@ export default function SignupPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <img src="/logo.png" alt="Une Hub Logo" className="h-10 w-auto" />
+            <h1 className="text-3xl font-bold text-foreground">UneHub</h1>
           </div>
           <CardTitle className="text-2xl">Crie sua Conta</CardTitle>
-          <CardDescription>Comece a usar o Une Hub hoje mesmo</CardDescription>
+          <CardDescription>Comece a usar o UneHub hoje mesmo</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSignup} className="space-y-4">

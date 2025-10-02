@@ -26,8 +26,8 @@ export function Sidebar() {
             href="/"
             className="flex h-9 w-9 items-center justify-center rounded-lg text-primary-foreground mb-4"
           >
-            <img src="/logo.png" alt="Une Hub Logo" className="h-8 w-auto" />
-            <span className="sr-only">Une Hub</span>
+            <span className="font-bold text-lg text-foreground">UH</span>
+            <span className="sr-only">UneHub</span>
           </Link>
 
           {navItems.map(({ href, label, icon: Icon }) => (
