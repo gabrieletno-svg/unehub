@@ -4,11 +4,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "npm-run-all --parallel next:dev genkit:watch",
     "build": "NODE_ENV=production next build",
-    "start": "next start",
+    "start": "npm-run-all --parallel start:next genkit:start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "next:dev": "next dev",
+    "start:next": "next start",
+    "genkit:start": "genkit start src/ai/dev.ts",
+    "genkit:watch": "genkit start --watch src/ai/dev.ts"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "latest",
