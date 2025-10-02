@@ -278,7 +278,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
                                     mode="single"
                                     selected={dueDate}
                                     onSelect={(date) => {
-                                        const newDueDate = date === null || date === undefined ? null : Timestamp.fromDate(date);
+                                        const newDueDate = date === undefined || date === null ? null : Timestamp.fromDate(date);
                                         setDueDate(date || undefined);
                                         handleUpdate('dueDate', newDueDate);
                                     }}
