@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -529,7 +530,7 @@ export default function TasksPage() {
     <>
         <main className="flex flex-col flex-1 h-full overflow-hidden">
             <div className="flex-1 p-6 overflow-x-auto">
-              {(isLoading || !currentUser) ? (
+              {(isLoading || !isClient) ? (
                   <div className="flex gap-6 h-full">
                   {Array.from({ length: 3 }).map((_, i) => (
                       <div key={i} className="bg-card rounded-xl w-80 md:w-96 flex-shrink-0 p-1">
@@ -545,8 +546,7 @@ export default function TasksPage() {
                   ))}
                   </div>
               ) : (
-                isClient && !isLoading && (
-                  <DragDropContext onDragEnd={onDragEnd}>
+                  <DragDropContext onDragEnd={onDragEnd} key={tasks.length}>
                       <div className="flex gap-6 h-full">
                           {memoizedColumns.map((col) => (
                             <Droppable droppableId={col.id} key={col.id}>
@@ -586,7 +586,6 @@ export default function TasksPage() {
                           ))}
                       </div>
                   </DragDropContext>
-                )
               )}
             </div>
         </main>
