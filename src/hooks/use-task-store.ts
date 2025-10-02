@@ -13,9 +13,9 @@ export function useTaskStore() {
   const { currentUser } = useAuth();
 
   const tasksQuery = useMemoFirebase(() => {
-    if (!currentUser) return null;
+    if (!currentUser?.uid) return null;
     return query(collection(db, 'tasks'), where('uid', '==', currentUser.uid));
-  }, [currentUser]);
+  }, [currentUser?.uid]);
 
   const { data: tasks, isLoading, error } = useFirestoreQuery<Task>(tasksQuery);
 

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -12,13 +13,13 @@ export function useSummaries() {
   const { currentUser } = useAuth();
 
   const summariesQuery = useMemoFirebase(() => {
-    if (!currentUser) return null;
+    if (!currentUser?.uid) return null;
     return query(
       collection(db, 'summaries'),
       where('uid', '==', currentUser.uid),
       orderBy('createdAt', 'desc')
     );
-  }, [currentUser]);
+  }, [currentUser?.uid]);
   
   const { data: summaries, isLoading } = useFirestoreQuery<Summary>(summariesQuery);
 

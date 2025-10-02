@@ -12,7 +12,7 @@ export function useFirestoreQuery<T>(query: Query<DocumentData> | null) {
   const { toast } = useToast();
 
   useEffect(() => {
-    // If the query is not ready, don't do anything
+    // If the query is null (e.g., user not logged in), stop loading and return empty.
     if (!query) {
       setData([]);
       setIsLoading(false);

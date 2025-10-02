@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback } from 'react';
@@ -12,14 +13,14 @@ export function useNotifications() {
   const { currentUser } = useAuth();
 
   const notificationsQuery = useMemoFirebase(() => {
-    if (!currentUser) return null;
+    if (!currentUser?.uid) return null;
 
     return query(
       collection(db, 'notifications'),
       where('uid', '==', currentUser.uid),
       orderBy('createdAt', 'desc')
     );
-  }, [currentUser]);
+  }, [currentUser?.uid]);
 
   const { data: notifications, isLoading, error } = useFirestoreQuery<Notification>(notificationsQuery);
 

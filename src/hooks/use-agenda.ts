@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo } from 'react';
@@ -13,7 +14,7 @@ export function useAgenda() {
   const { currentUser } = useAuth();
   
   const agendaQuery = useMemoFirebase(() => {
-    if (!currentUser) return null;
+    if (!currentUser?.uid) return null;
 
     const todayStart = startOfDay(new Date());
     const todayEnd = endOfDay(new Date());
@@ -25,7 +26,7 @@ export function useAgenda() {
       where('date', '<=', todayEnd),
       orderBy('date', 'asc')
     );
-  }, [currentUser]);
+  }, [currentUser?.uid]);
 
   const { data: agendaItems, isLoading, error } = useFirestoreQuery<AgendaItem>(agendaQuery);
 
