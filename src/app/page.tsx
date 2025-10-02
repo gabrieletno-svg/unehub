@@ -43,7 +43,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
-import type { Task } from '@/app/tasks/page';
+import type { Task } from '@/lib/types';
 import type { AgendaItem, Notification } from '@/lib/types';
 
 import { useTasks } from '@/hooks/use-tasks';

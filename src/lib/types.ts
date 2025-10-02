@@ -42,3 +42,36 @@ export type Notification = {
     read: boolean;
     createdAt: Timestamp;
 };
+
+export type ChecklistItem = {
+  text: string;
+  completed: boolean;
+};
+
+export type ActivityLog = {
+  text: string;
+  timestamp: Timestamp;
+};
+
+export type Task = {
+  id: string;
+  title: string;
+  description: string;
+  tag: string;
+  dueDate: Timestamp | null;
+  assignee: string;
+  column: ColumnId;
+  uid: string;
+  order: number;
+  createdAt: Timestamp;
+  checklist?: ChecklistItem[];
+  activity?: ActivityLog[];
+};
+
+export type ColumnId = 'todo' | 'in-progress' | 'done';
+
+export type Column = {
+  id: ColumnId;
+  title: string;
+  tasks: Task[];
+};
