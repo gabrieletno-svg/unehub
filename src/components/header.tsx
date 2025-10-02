@@ -53,8 +53,8 @@ export function Header() {
 
     return (
         <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center p-4 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
-            <Link href="/">
-                <img src="/logo.png" alt="Une Hub Logo" style={{ height: '32px', width: 'auto' }} />
+            <Link href="/" className="text-2xl font-bold text-foreground no-underline">
+                UneHub
             </Link>
             <div className="flex items-center gap-2">
                 <LanguageSwitcher />
