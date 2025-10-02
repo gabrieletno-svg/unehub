@@ -550,7 +550,7 @@ export default function TasksPage() {
                   <DragDropContext onDragEnd={onDragEnd} key={tasks.length}>
                       <div className="flex gap-6 h-full">
                           {memoizedColumns.map((col) => (
-                            <Droppable droppableId={col.id} key={col.id} isDropDisabled={false}>
+                            <Droppable droppableId={col.id} key={col.id} isDropDisabled={false} isCombineEnabled={false}>
                               {(provided, snapshot) => (
                                 <div 
                                   {...provided.droppableProps}
