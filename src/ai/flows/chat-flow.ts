@@ -21,7 +21,7 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 // The main chat function that will be called from the frontend.
 export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
   const response = await ai.generate({
-    model: 'googleai/gemini-pro',
+    model: 'googleai/gemini-2.5-flash',
     system: systemPrompt,
     messages: history,
   });
