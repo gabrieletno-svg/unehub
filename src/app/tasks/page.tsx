@@ -118,7 +118,28 @@ const Combobox = ({
   notFoundMessage: string;
 }) => {
   const [open, setOpen] = useState(false);
-  const [inputValue, setInputValue] = useState(value);
+  const [inputValue, setInputValue] = useState('');
+
+  // Sincroniza o valor do input com a prop `value` quando não está aberto.
+  // Assim, se o valor for resetado de fora, o input reflete isso.
+  useEffect(() => {
+    if (!open) {
+      setInputValue('');
+    }
+  }, [value, open]);
+
+
+  const handleSelect = (selectedValue: string) => {
+    onSelect(selectedValue);
+    setInputValue(''); // Limpa o input após a seleção
+    setOpen(false);
+  };
+  
+  const handleCreate = () => {
+    if (inputValue.trim()) {
+      handleSelect(inputValue.trim().toLowerCase());
+    }
+  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -131,7 +152,7 @@ const Combobox = ({
         >
           <span className="capitalize">
             {value
-              ? items.find((item) => item.value === value)?.label
+              ? items.find((item) => item.value === value)?.label || value
               : placeholder}
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -139,22 +160,25 @@ const Combobox = ({
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
         <Command
-            filter={(value, search) => {
-              if (value.includes(search)) return 1;
+            filter={(itemValue, search) => {
+              if (itemValue.toLowerCase().includes(search.toLowerCase())) return 1;
               return 0;
             }}
         >
           <CommandInput placeholder={placeholder} value={inputValue} onValueChange={setInputValue}/>
           <CommandList>
-            <CommandEmpty onSelect={() => {
-                if (inputValue.trim()) {
-                    onSelect(inputValue.trim().toLowerCase());
-                }
-                setOpen(false);
-            }}>
-                <div className="p-2 text-sm cursor-pointer">
-                    {notFoundMessage} <span className="font-semibold capitalize">{`"${inputValue}"`}</span>
-                </div>
+            <CommandEmpty>
+                 {inputValue.trim() ? (
+                    <CommandItem
+                        onSelect={handleCreate}
+                        className="cursor-pointer"
+                    >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Criar: "{inputValue}"
+                    </CommandItem>
+                ) : (
+                    <div className="p-2 text-center text-sm text-muted-foreground">Nenhum item encontrado.</div>
+                )}
             </CommandEmpty>
             <CommandGroup>
               {items.map((item) => (
@@ -162,10 +186,7 @@ const Combobox = ({
                   key={item.value}
                   value={item.value}
                   onSelect={(currentValue) => {
-                    const newValue = currentValue === value ? '' : currentValue
-                    onSelect(newValue);
-                    setInputValue(newValue);
-                    setOpen(false);
+                    handleSelect(currentValue === value ? '' : currentValue);
                   }}
                   className="flex justify-between items-center"
                 >
@@ -640,7 +661,7 @@ export default function TasksPage() {
                                 value={newTaskTag}
                                 onSelect={setNewTaskTag}
                                 placeholder="Selecione ou crie uma tag"
-                                notFoundMessage="Pressione Enter para adicionar:"
+                                notFoundMessage="Criar nova tag:"
                             />
                         </div>
                     </div>
@@ -652,7 +673,7 @@ export default function TasksPage() {
                                 value={newTaskAssignee}
                                 onSelect={setNewTaskAssignee}
                                 placeholder="Selecione ou crie um responsável"
-                                notFoundMessage="Pressione Enter para adicionar:"
+                                notFoundMessage="Adicionar novo responsável:"
                             />
                         </div>
                     </div>
@@ -675,3 +696,4 @@ export default function TasksPage() {
     </>
   );
 }
+
