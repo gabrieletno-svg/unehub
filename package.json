@@ -4,9 +4,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 9002 --hostname 0.0.0.0",
+    "dev": "npm-run-all --parallel next:dev genkit:watch",
+    "next:dev": "next dev --port 9002 --hostname 0.0.0.0",
     "build": "NODE_ENV=production next build",
-    "start": "next start",
+    "start": "npm-run-all --parallel start:next genkit:start",
+    "start:next": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "genkit:start": "genkit start src/ai/dev.ts",
