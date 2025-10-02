@@ -58,6 +58,13 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
           summary: result.summary,
           createdAt: Timestamp.now(),
         });
+        await addDoc(collection(db, 'notifications'), {
+            uid: currentUser.uid,
+            message: `O resumo da sua reunião "${roomName}" está pronto.`,
+            href: "/meetings",
+            read: false,
+            createdAt: Timestamp.now(),
+        });
         toast({
           title: 'Resumo da IA Salvo!',
           description: 'Você pode encontrá-lo na página de Reuniões.',
