@@ -20,16 +20,15 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Calendar as CalendarPicker } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
-import { useTasks } from '@/hooks/use-tasks';
+import { useTaskStore } from '@/hooks/use-task-store';
 import type { Task, ColumnId, Column, ChecklistItem, ActivityLog } from '@/lib/types';
 import { Progress } from '@/components/ui/progress';
 import { format, isPast } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 type SelectableItem = {
-    id: string;
-    name: string;
-    uid: string;
+    value: string;
+    label: string;
 };
 
 
@@ -40,9 +39,9 @@ const initialColumns: Omit<Column, 'tasks'>[] = [
 ];
 
 const tagColors: {[key: string]: string} = {
-    'Marketing': 'bg-orange-400/20 text-orange-500 border-orange-400/30',
-    'Desenvolvimento': 'bg-blue-400/20 text-blue-500 border-blue-400/30',
-    'Design': 'bg-purple-400/20 text-purple-500 border-purple-400/30',
+    'marketing': 'bg-orange-400/20 text-orange-500 border-orange-400/30',
+    'desenvolvimento': 'bg-blue-400/20 text-blue-500 border-blue-400/30',
+    'design': 'bg-purple-400/20 text-purple-500 border-purple-400/30',
 }
 
 const TaskCard = ({ task, index, onOpenDetail }: { task: Task, index: number, onOpenDetail: (task: Task) => void }) => {
@@ -73,7 +72,7 @@ const TaskCard = ({ task, index, onOpenDetail }: { task: Task, index: number, on
                 <h3 className="font-semibold text-card-foreground text-sm">{task.title}</h3>
               </div>
               <div className="flex flex-wrap gap-1 mb-3">
-                <Badge variant="secondary" className={cn('text-xs', tagColors[task.tag] || 'bg-gray-400/20 text-gray-500 border-gray-400/30', 'capitalize')}>{task.tag}</Badge>
+                <Badge variant="secondary" className={cn('text-xs', tagColors[task.tag.toLowerCase()] || 'bg-gray-400/20 text-gray-500 border-gray-400/30', 'capitalize')}>{task.tag}</Badge>
               </div>
               
               {task.checklist && task.checklist.length > 0 && (
@@ -109,27 +108,17 @@ const Combobox = ({
   items,
   value,
   onSelect,
-  onDelete,
   placeholder,
   notFoundMessage,
 }: {
   items: SelectableItem[];
   value: string;
   onSelect: (value: string) => void;
-  onDelete: (id: string, collectionName: string) => void;
   placeholder: string;
   notFoundMessage: string;
 }) => {
   const [open, setOpen] = useState(false);
   const [inputValue, setInputValue] = useState(value);
-
-  const formattedItems = useMemo(() => items.map(item => ({
-    value: item.name.toLowerCase(),
-    label: item.name,
-    id: item.id
-  })), [items]);
-
-  const collectionName = placeholder === 'Selecione uma tag' ? 'tags' : 'assignees';
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -142,7 +131,7 @@ const Combobox = ({
         >
           <span className="capitalize">
             {value
-              ? formattedItems.find((item) => item.value === value.toLowerCase())?.label
+              ? items.find((item) => item.value === value)?.label
               : placeholder}
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -158,7 +147,9 @@ const Combobox = ({
           <CommandInput placeholder={placeholder} value={inputValue} onValueChange={setInputValue}/>
           <CommandList>
             <CommandEmpty onSelect={() => {
-                onSelect(inputValue);
+                if (inputValue.trim()) {
+                    onSelect(inputValue.trim().toLowerCase());
+                }
                 setOpen(false);
             }}>
                 <div className="p-2 text-sm cursor-pointer">
@@ -166,9 +157,9 @@ const Combobox = ({
                 </div>
             </CommandEmpty>
             <CommandGroup>
-              {formattedItems.map((item) => (
+              {items.map((item) => (
                 <CommandItem
-                  key={item.id}
+                  key={item.value}
                   value={item.value}
                   onSelect={(currentValue) => {
                     const newValue = currentValue === value ? '' : currentValue
@@ -182,14 +173,11 @@ const Combobox = ({
                     <Check
                       className={cn(
                         'mr-2 h-4 w-4',
-                        value.toLowerCase() === item.value ? 'opacity-100' : 'opacity-0'
+                        value === item.value ? 'opacity-100' : 'opacity-0'
                       )}
                     />
                     <span className="capitalize">{item.label}</span>
                   </div>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); onDelete(item.id, collectionName);}}>
-                      <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive"/>
-                  </Button>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -362,8 +350,8 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
 
 
 export default function TasksPage() {
+  const { tasks, isLoading } = useTaskStore();
   const [columns, setColumns] = useState<Column[]>(initialColumns.map(col => ({ ...col, tasks: [] })));
-  const { tasks, isLoading } = useTasks();
   const [isClient, setIsClient] = useState(false);
 
   const [isNewTaskDialogOpen, setIsNewTaskDialogOpen] = useState(false);
@@ -382,33 +370,18 @@ export default function TasksPage() {
     setIsClient(true);
   }, []);
 
-  const useCollection = (collectionName: string) => {
-    const [items, setItems] = useState<SelectableItem[]>([]);
-    
-    useEffect(() => {
-        if (!currentUser) {
-            setItems([]);
-            return;
-        }
-
-        const q = query(
-            collection(db, collectionName), 
-            where("uid", "==", currentUser.uid),
-            orderBy("name", "asc")
-        );
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const fetchedItems = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SelectableItem));
-            setItems(fetchedItems);
-        });
-
-        return () => unsubscribe();
-    }, [currentUser, collectionName]);
-
-    return items;
-  };
-  
-  const tags = useCollection('tags');
-  const assignees = useCollection('assignees');
+  const { tags, assignees } = useMemo(() => {
+    const tagSet = new Set<string>();
+    const assigneeSet = new Set<string>();
+    tasks.forEach(task => {
+        tagSet.add(task.tag.toLowerCase());
+        assigneeSet.add(task.assignee.toLowerCase());
+    });
+    return {
+        tags: Array.from(tagSet).map(t => ({ value: t, label: t })),
+        assignees: Array.from(assigneeSet).map(a => ({ value: a, label: a })),
+    };
+  }, [tasks]);
 
 
   useEffect(() => {
@@ -490,28 +463,6 @@ export default function TasksPage() {
     }
   };
 
-
-  const manageItem = useCallback(async (collectionName: string, itemName: string) => {
-    if (!currentUser || !itemName) return null;
-    
-    const itemNameLower = itemName.toLowerCase();
-    const currentItems = collectionName === 'tags' ? tags : assignees;
-    
-    const existingItem = currentItems.find(item => item.name.toLowerCase() === itemNameLower);
-    
-    if (existingItem) {
-        return existingItem.name;
-    }
-
-    const docRef = await addDoc(collection(db, collectionName), {
-        uid: currentUser.uid,
-        name: itemName,
-        createdAt: Timestamp.now()
-    });
-
-    return itemName;
-  }, [currentUser, tags, assignees]);
-
   const handleAddNewTask = useCallback(async () => {
     if (!currentUser || !newTaskTitle || !newTaskTag || !newTaskAssignee) {
       toast({
@@ -523,19 +474,14 @@ export default function TasksPage() {
     }
 
     try {
-        const finalTag = await manageItem('tags', newTaskTag);
-        const finalAssignee = await manageItem('assignees', newTaskAssignee);
-        
-        if(!finalTag || !finalAssignee) return;
-
         const tasksInTodo = columns.find(c => c.id === 'todo')?.tasks.length || 0;
 
         await addDoc(collection(db, "tasks"), {
             uid: currentUser.uid,
             title: newTaskTitle,
             description: newTaskDescription,
-            tag: finalTag,
-            assignee: finalAssignee,
+            tag: newTaskTag,
+            assignee: newTaskAssignee,
             dueDate: null,
             column: 'todo',
             order: tasksInTodo,
@@ -565,7 +511,7 @@ export default function TasksPage() {
             title: "Erro ao adicionar tarefa",
         });
     }
-  }, [currentUser, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, manageItem, toast, columns]);
+  }, [currentUser, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, toast, columns]);
 
   const handleDeleteTask = useCallback(async (taskId: string) => {
       if (!confirm("Tem certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.")) {
@@ -581,21 +527,6 @@ export default function TasksPage() {
           toast({
               variant: "destructive",
               title: "Erro ao excluir tarefa",
-          });
-      }
-  }, [toast]);
-
-  const handleDeleteSelectableItem = useCallback(async (id: string, collectionName: string) => {
-      if (!confirm(`Tem certeza que deseja excluir este item?`)) return;
-      try {
-          await deleteDoc(doc(db, collectionName, id));
-           toast({
-              title: "Item excluído!",
-          });
-      } catch (error) {
-          toast({
-              variant: "destructive",
-              title: "Erro ao excluir item",
           });
       }
   }, [toast]);
@@ -708,8 +639,7 @@ export default function TasksPage() {
                                 items={tags}
                                 value={newTaskTag}
                                 onSelect={setNewTaskTag}
-                                onDelete={handleDeleteSelectableItem}
-                                placeholder="Selecione uma tag"
+                                placeholder="Selecione ou crie uma tag"
                                 notFoundMessage="Pressione Enter para adicionar:"
                             />
                         </div>
@@ -721,8 +651,7 @@ export default function TasksPage() {
                                 items={assignees}
                                 value={newTaskAssignee}
                                 onSelect={setNewTaskAssignee}
-                                onDelete={handleDeleteSelectableItem}
-                                placeholder="Selecione um responsável"
+                                placeholder="Selecione ou crie um responsável"
                                 notFoundMessage="Pressione Enter para adicionar:"
                             />
                         </div>
@@ -746,4 +675,3 @@ export default function TasksPage() {
     </>
   );
 }
-

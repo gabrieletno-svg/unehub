@@ -46,7 +46,7 @@ import { ptBR } from 'date-fns/locale';
 import type { Task } from '@/lib/types';
 import type { AgendaItem, Notification } from '@/lib/types';
 
-import { useTasks } from '@/hooks/use-tasks';
+import { useTaskStore } from '@/hooks/use-task-store';
 import { useAgenda } from '@/hooks/use-agenda';
 import { useNotifications } from '@/hooks/use-notifications';
 import { getDailyCoaching } from '@/ai/flows/daily-coaching-flow';
@@ -437,7 +437,7 @@ export default function HomePage() {
   const [userRole] = useState<UserRole>('employee');
   const [coachingQuote, setCoachingQuote] = useState('');
   const [isCoachingLoading, setIsCoachingLoading] = useState(true);
-  const { tasks, isLoading: isLoadingTasks } = useTasks();
+  const { tasks, isLoading: isLoadingTasks } = useTaskStore();
   const { agendaItems, isLoading: isLoadingAgenda } = useAgenda();
   const { createDailyAgendaNotification } = useNotifications();
   const { language } = useLanguage();

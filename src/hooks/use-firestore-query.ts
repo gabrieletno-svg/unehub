@@ -1,0 +1,52 @@
+
+'use client';
+
+import { useState, useEffect } from 'react';
+import { onSnapshot, Query, DocumentData } from 'firebase/firestore';
+import { useToast } from './use-toast';
+
+export function useFirestoreQuery<T>(query: Query<DocumentData> | null) {
+  const [data, setData] = useState<T[] | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    // If the query is not ready, don't do anything
+    if (!query) {
+      setData([]);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+
+    const unsubscribe = onSnapshot(
+      query,
+      (snapshot) => {
+        const result = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as T[];
+        setData(result);
+        setIsLoading(false);
+        setError(null);
+      },
+      (err) => {
+        console.error("Firestore query error:", err);
+        setError(err);
+        toast({
+          variant: "destructive",
+          title: "Erro ao carregar dados",
+          description: "Não foi possível buscar as informações em tempo real.",
+        });
+        setIsLoading(false);
+      }
+    );
+
+    // Cleanup subscription on unmount
+    return () => unsubscribe();
+  }, [query, toast]); // Re-run effect if query or toast function changes
+
+  return { data, isLoading, error };
+}

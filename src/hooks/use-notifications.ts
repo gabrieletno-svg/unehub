@@ -1,52 +1,27 @@
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
-import { collection, query, where, onSnapshot, orderBy, addDoc, Timestamp, limit } from 'firebase/firestore';
+import { useCallback } from 'react';
+import { collection, query, where, onSnapshot, orderBy, addDoc, Timestamp } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { useToast } from './use-toast';
 import type { Notification, AgendaItem } from '@/lib/types';
+import { useFirestoreQuery } from './use-firestore-query';
+import { useMemoFirebase } from './use-memo-firebase';
 
 export function useNotifications() {
   const { currentUser } = useAuth();
-  const { toast } = useToast();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    if (!currentUser) {
-      setNotifications([]);
-      setIsLoading(false);
-      return;
-    }
+  const notificationsQuery = useMemoFirebase(() => {
+    if (!currentUser) return null;
 
-    setIsLoading(true);
-    const q = query(
+    return query(
       collection(db, 'notifications'),
       where('uid', '==', currentUser.uid),
       orderBy('createdAt', 'desc')
     );
+  }, [currentUser]);
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const userNotifications = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
-        setNotifications(userNotifications);
-        setIsLoading(false);
-      },
-      (error) => {
-        console.error("Error fetching notifications:", error);
-        toast({
-          variant: "destructive",
-          title: "Erro ao carregar notificações",
-        });
-        setIsLoading(false);
-      }
-    );
-
-    // Cleanup function to unsubscribe from the listener when the component unmounts
-    return () => unsubscribe();
-  }, [currentUser, toast]);
+  const { data: notifications, isLoading, error } = useFirestoreQuery<Notification>(notificationsQuery);
 
   const createDailyAgendaNotification = useCallback(async (agenda: AgendaItem[]) => {
     if (!currentUser || agenda.length === 0) return;
@@ -73,5 +48,5 @@ export function useNotifications() {
     }
   }, [currentUser]);
 
-  return { notifications, isLoading, createDailyAgendaNotification };
+  return { notifications: notifications || [], isLoading, createDailyAgendaNotification };
 }
