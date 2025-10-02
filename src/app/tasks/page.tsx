@@ -347,7 +347,6 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
 
 export default function TasksPage() {
   const { tasks, isLoading } = useTaskStore();
-  const [columns, setColumns] = useState<Column[]>(initialColumns.map(col => ({ ...col, tasks: [] })));
   const [isClient, setIsClient] = useState(false);
 
   const [isNewTaskDialogOpen, setIsNewTaskDialogOpen] = useState(false);
@@ -390,11 +389,6 @@ export default function TasksPage() {
   }, [tasks]);
 
 
-  useEffect(() => {
-    setColumns(memoizedColumns);
-  }, [memoizedColumns]);
-
-
   const handleUpdateTask = useCallback(async (taskId: string, updates: Partial<Task>) => {
     const taskRef = doc(db, 'tasks', taskId);
     try {
@@ -419,25 +413,14 @@ export default function TasksPage() {
     const sourceColId = source.droppableId as ColumnId;
     const destColId = destination.droppableId as ColumnId;
 
-    const startCol = columns.find(c => c.id === sourceColId);
-    const endCol = columns.find(c => c.id === destColId);
+    const startCol = memoizedColumns.find(c => c.id === sourceColId);
+    const endCol = memoizedColumns.find(c => c.id === destColId);
 
     if (!startCol || !endCol) return;
 
-    const sourceTasks = [...startCol.tasks];
-    const [removed] = sourceTasks.splice(source.index, 1);
-    
     // Different column
     if (sourceColId !== destColId) {
-        const endTasks = [...endCol.tasks];
-        endTasks.splice(destination.index, 0, removed);
-        
-        const newColumns = columns.map(c => {
-            if (c.id === sourceColId) return { ...c, tasks: sourceTasks };
-            if (c.id === destColId) return { ...c, tasks: endTasks };
-            return c;
-        });
-        setColumns(newColumns);
+        const [removed] = startCol.tasks.splice(source.index, 1);
         
         const activityLog: ActivityLog = {
             text: `moveu de "${startCol.title}" para "${endCol.title}"`,
@@ -450,15 +433,11 @@ export default function TasksPage() {
         });
 
     } else { // Same column
-        sourceTasks.splice(destination.index, 0, removed);
-        const newColumns = columns.map(c => {
-            if (c.id === sourceColId) return { ...c, tasks: sourceTasks };
-            return c;
-        });
-        setColumns(newColumns);
+        const [removed] = startCol.tasks.splice(source.index, 1);
+        startCol.tasks.splice(destination.index, 0, removed);
         
         // Update order for all tasks in the column
-        sourceTasks.forEach((task, index) => {
+        startCol.tasks.forEach((task, index) => {
             updateDoc(doc(db, 'tasks', task.id), { order: index });
         });
     }
@@ -475,7 +454,7 @@ export default function TasksPage() {
     }
 
     try {
-        const tasksInTodo = columns.find(c => c.id === 'todo')?.tasks.length || 0;
+        const tasksInTodo = memoizedColumns.find(c => c.id === 'todo')?.tasks.length || 0;
 
         await addDoc(collection(db, "tasks"), {
             uid: currentUser.uid,
@@ -512,7 +491,7 @@ export default function TasksPage() {
             title: "Erro ao adicionar tarefa",
         });
     }
-  }, [currentUser, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, toast, columns]);
+  }, [currentUser, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, toast, memoizedColumns]);
 
   const handleDeleteTask = useCallback(async (taskId: string) => {
       if (!confirm("Tem certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.")) {
@@ -569,7 +548,7 @@ export default function TasksPage() {
                 isClient && (
                   <DragDropContext onDragEnd={onDragEnd}>
                       <div className="flex gap-6 h-full">
-                          {columns.map((col) => (
+                          {memoizedColumns.map((col) => (
                             <Droppable droppableId={col.id} key={col.id}>
                               {(provided, snapshot) => (
                                 <div 
