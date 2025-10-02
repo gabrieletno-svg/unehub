@@ -6,6 +6,7 @@
  */
 
 import { ai } from '@/ai/genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 import type { ChatMessage } from '@/ai/types';
 import { z } from 'zod';
 
@@ -23,7 +24,7 @@ export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
   // Generate a response using the model directly.
   const response = await ai.generate({
     // Specify the model to use.
-    model: 'googleai/gemini-pro',
+    model: googleAI('gemini-pro'),
     // Define the system message for the AI
     system: systemPrompt,
     // Pass the history to the model.
