@@ -1,6 +1,5 @@
 
 import { useMemo, useEffect, useRef } from 'react';
-import { isEqual } from 'lodash-es';
 
 type Factory<T> = () => T;
 
@@ -16,10 +15,10 @@ type Factory<T> = () => T;
 export function useMemoFirebase<T>(factory: Factory<T>, deps: readonly unknown[]): T {
   const previousDeps = useRef<readonly unknown[]>(deps);
 
-  // useMemo's dependency array uses referential equality (Object.is), which is
-  // not suitable for complex objects like Firestore queries. We need to perform
-  // a deep comparison to see if the dependencies have actually changed.
-  const dependenciesMatch = isEqual(previousDeps.current, deps);
+  // A simple but effective way to deep-compare dependencies for Firestore queries
+  // without adding external libraries. It's safe for the JSON-compatible objects
+  // used in query definitions.
+  const dependenciesMatch = JSON.stringify(previousDeps.current) === JSON.stringify(deps);
   
   // We store the memoized value in a ref to persist it across renders.
   const memoizedValueRef = useRef<T>();
