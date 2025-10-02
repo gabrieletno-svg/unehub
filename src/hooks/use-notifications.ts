@@ -24,8 +24,7 @@ export function useNotifications() {
     const q = query(
       collection(db, 'notifications'),
       where('uid', '==', currentUser.uid),
-      orderBy('createdAt', 'desc'),
-      limit(5)
+      orderBy('createdAt', 'desc')
     );
 
     const unsubscribe = onSnapshot(

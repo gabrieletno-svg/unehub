@@ -366,15 +366,17 @@ const AgendaCard = () => {
     );
 }
 
-const NotificationsCard = () => {
+export const NotificationsCard = () => {
     const { notifications, isLoading } = useNotifications();
     const router = useRouter();
     const { toast } = useToast();
 
     const handleNotificationClick = useCallback(async (notification: Notification) => {
         try {
-            const notifRef = doc(db, 'notifications', notification.id);
-            await updateDoc(notifRef, { read: true });
+            if (!notification.read) {
+                const notifRef = doc(db, 'notifications', notification.id);
+                await updateDoc(notifRef, { read: true });
+            }
             router.push(notification.href);
         } catch (error) {
             console.error("Error marking notification as read:", error);
@@ -382,33 +384,42 @@ const NotificationsCard = () => {
         }
     }, [router, toast]);
 
+    const twentyFourHoursAgo = useMemo(() => {
+        const date = new Date();
+        date.setDate(date.getDate() - 1);
+        return date;
+    }, []);
+
+    const recentNotifications = useMemo(() => {
+        return notifications.filter(n => n.createdAt.toDate() > twentyFourHoursAgo);
+    }, [notifications, twentyFourHoursAgo]);
+
     return (
-        <Card className="bg-card border-card">
-            <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="bg-card border-card shadow-none border-0">
+            <CardHeader className="flex flex-row items-center justify-between p-2">
                 <div className="flex items-center gap-3">
-                    <Bell className="w-6 h-6 text-primary" />
-                    <CardTitle>Notificações</CardTitle>
+                    <Bell className="w-5 h-5 text-primary" />
+                    <CardTitle className="text-base">Notificações</CardTitle>
                 </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-0">
                 {isLoading ? (
-                    <div className="space-y-3">
-                        <Skeleton className="h-10 w-full" />
+                    <div className="space-y-3 p-2">
                         <Skeleton className="h-10 w-full" />
                         <Skeleton className="h-10 w-full" />
                     </div>
-                ) : notifications.length === 0 ? (
-                    <div className="text-center text-muted-foreground py-4">Nenhuma notificação nova.</div>
+                ) : recentNotifications.length === 0 ? (
+                    <div className="text-center text-muted-foreground py-4 px-2 text-sm">Nenhuma notificação nova.</div>
                 ) : (
-                     <div className="space-y-2">
-                        {notifications.map(notif => (
+                     <div className="space-y-1">
+                        {recentNotifications.map(notif => (
                             <div 
                                 key={notif.id}
                                 onClick={() => handleNotificationClick(notif)}
-                                className="flex items-start gap-3 p-3 rounded-lg cursor-pointer hover:bg-accent"
+                                className="flex items-start gap-3 p-2 rounded-lg cursor-pointer hover:bg-accent"
                             >
                                 {!notif.read && <div className="w-2 h-2 mt-1.5 rounded-full bg-primary flex-shrink-0"></div>}
-                                <p className={cn("text-sm", notif.read ? 'text-muted-foreground' : 'text-foreground')}>{notif.message}</p>
+                                <p className={cn("text-sm", notif.read ? 'text-muted-foreground' : 'text-foreground', !notif.read && 'pl-0.5')}>{notif.message}</p>
                             </div>
                         ))}
                     </div>
@@ -516,7 +527,6 @@ export default function HomePage() {
           </div>
 
           <div className="space-y-6">
-            <NotificationsCard />
             <AgendaCard />
             <PrioritiesCard tasks={tasks} isLoading={isLoadingTasks} />
           </div>
