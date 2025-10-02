@@ -49,6 +49,7 @@ import type { AgendaItem, Notification } from '@/lib/types';
 import { useTasks } from '@/hooks/use-tasks';
 import { useAgenda } from '@/hooks/use-agenda';
 import { useNotifications } from '@/hooks/use-notifications';
+import { getDailyCoaching } from '@/ai/flows/daily-coaching-flow';
 
 
 const QuickActionButton = ({
@@ -433,6 +434,8 @@ export const NotificationsCard = () => {
 export default function HomePage() {
   const [currentDate, setCurrentDate] = useState('');
   const [userRole] = useState<UserRole>('employee');
+  const [coachingQuote, setCoachingQuote] = useState('');
+  const [isCoachingLoading, setIsCoachingLoading] = useState(true);
   const { tasks, isLoading: isLoadingTasks } = useTasks();
   const { agendaItems, isLoading: isLoadingAgenda } = useAgenda();
   const { createDailyAgendaNotification } = useNotifications();
@@ -445,6 +448,35 @@ export default function HomePage() {
             setCurrentDate(now.toLocaleDateString('pt-BR', options));
         };
         updateDate();
+
+        const fetchOrGetCachedQuote = async () => {
+          const today = new Date().toISOString().split('T')[0];
+          const cachedData = localStorage.getItem('dailyCoaching');
+          if (cachedData) {
+            const { date, quote } = JSON.parse(cachedData);
+            if (date === today) {
+              setCoachingQuote(quote);
+              setIsCoachingLoading(false);
+              return;
+            }
+          }
+
+          try {
+            const result = await getDailyCoaching();
+            if (result.quote) {
+              setCoachingQuote(result.quote);
+              localStorage.setItem('dailyCoaching', JSON.stringify({ date: today, quote: result.quote }));
+            }
+          } catch (error) {
+            console.error("Error fetching daily coaching quote:", error);
+            // Fallback quote in case of API error
+            setCoachingQuote('"A persistência é o caminho do êxito." - Charles Chaplin');
+          } finally {
+            setIsCoachingLoading(false);
+          }
+        };
+
+        fetchOrGetCachedQuote();
     }
   }, []);
 
@@ -484,7 +516,11 @@ export default function HomePage() {
               <Lightbulb className="w-5 h-5 text-primary" />
               <h3 className="font-semibold text-card-foreground">Micro-coaching Diário</h3>
             </div>
-            <p className="text-sm text-muted-foreground mt-2 ml-8">"Você está 20% mais produtivo esta semana! Tente usar a técnica Pomodoro para manter o foco nas próximas tarefas."</p>
+            {isCoachingLoading ? (
+              <Skeleton className="h-5 w-3/4 mt-2 ml-8" />
+            ) : (
+              <p className="text-sm text-muted-foreground mt-2 ml-8">{coachingQuote}</p>
+            )}
         </div>
 
 
