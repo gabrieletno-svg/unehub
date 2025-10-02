@@ -23,7 +23,7 @@ export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
   // Generate a response using the model directly.
   const response = await ai.generate({
     // Specify the model to use.
-    model: 'gemini-1.5-flash',
+    model: 'googleai/gemini-1.5-flash',
     // Define the system message for the AI
     system: systemPrompt,
     // Pass the history to the model.
