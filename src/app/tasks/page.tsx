@@ -346,9 +346,9 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
 
 
 export default function TasksPage() {
-  const { tasks, isLoading } = useTaskStore();
+  const { currentUser } = useAuth();
   const [isClient, setIsClient] = useState(false);
-
+  
   const [isNewTaskDialogOpen, setIsNewTaskDialogOpen] = useState(false);
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -358,36 +358,11 @@ export default function TasksPage() {
   const [newTaskTag, setNewTaskTag] = useState('');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
   
-  const { currentUser } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
     setIsClient(true);
   }, []);
-
-  const { tags, assignees } = useMemo(() => {
-    const tagSet = new Set<string>();
-    const assigneeSet = new Set<string>();
-    tasks.forEach(task => {
-        tagSet.add(task.tag.toLowerCase());
-        assigneeSet.add(task.assignee.toLowerCase());
-    });
-    return {
-        tags: Array.from(tagSet).map(t => ({ value: t, label: t })),
-        assignees: Array.from(assigneeSet).map(a => ({ value: a, label: a })),
-    };
-  }, [tasks]);
-
-
-  const memoizedColumns = useMemo(() => {
-    return initialColumns.map(col => ({
-        ...col,
-        tasks: tasks
-            .filter(task => task.column === col.id)
-            .sort((a, b) => (a.order || 0) - (b.order || 0))
-    }));
-  }, [tasks]);
-
 
   const handleUpdateTask = useCallback(async (taskId: string, updates: Partial<Task>) => {
     const taskRef = doc(db, 'tasks', taskId);
@@ -405,6 +380,86 @@ export default function TasksPage() {
     }
   }, [toast]);
   
+
+  const resetAndCloseDialog = () => {
+    setNewTaskTitle('');
+    setNewTaskDescription('');
+    setNewTaskTag('');
+    setNewTaskAssignee('');
+    setIsNewTaskDialogOpen(false);
+  }
+
+  const handleOpenTaskDetail = (task: Task) => {
+    setSelectedTask(task);
+    setIsDetailDialogOpen(true);
+  }
+
+  const handleDeleteTask = useCallback(async (taskId: string) => {
+      if (!confirm("Tem certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.")) {
+          return;
+      }
+      try {
+          await deleteDoc(doc(db, "tasks", taskId));
+          toast({
+              title: "Tarefa Excluída",
+          });
+      } catch (error) {
+          console.error("Error deleting task: ", error);
+          toast({
+              variant: "destructive",
+              title: "Erro ao excluir tarefa",
+          });
+      }
+  }, [toast]);
+
+
+  if (!currentUser) {
+      return (
+        <main className="flex flex-col flex-1 h-full overflow-hidden">
+             <div className="flex-1 p-6 overflow-x-auto">
+                <div className="flex gap-6 h-full">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                        <div key={i} className="bg-card rounded-xl w-80 md:w-96 flex-shrink-0 p-1">
+                            <div className="p-4 space-y-2">
+                                <Skeleton className="h-6 w-1/2" />
+                                <Skeleton className="h-4 w-1/4" />
+                            </div>
+                            <div className="flex-1 px-4 pb-4 space-y-4">
+                                <Skeleton className="h-24 w-full" />
+                                <Skeleton className="h-24 w-full" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </main>
+      );
+  }
+  
+  const { tasks, isLoading } = useTaskStore();
+  
+  const { tags, assignees } = useMemo(() => {
+    const tagSet = new Set<string>();
+    const assigneeSet = new Set<string>();
+    tasks.forEach(task => {
+        tagSet.add(task.tag.toLowerCase());
+        assigneeSet.add(task.assignee.toLowerCase());
+    });
+    return {
+        tags: Array.from(tagSet).map(t => ({ value: t, label: t })),
+        assignees: Array.from(assigneeSet).map(a => ({ value: a, label: a })),
+    };
+  }, [tasks]);
+  
+  const memoizedColumns = useMemo(() => {
+    return initialColumns.map(col => ({
+        ...col,
+        tasks: tasks
+            .filter(task => task.column === col.id)
+            .sort((a, b) => (a.order || 0) - (b.order || 0))
+    }));
+  }, [tasks]);
+
   const onDragEnd = (result: DropResult) => {
     const { source, destination } = result;
 
@@ -492,37 +547,6 @@ export default function TasksPage() {
         });
     }
   }, [currentUser, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, toast, memoizedColumns]);
-
-  const handleDeleteTask = useCallback(async (taskId: string) => {
-      if (!confirm("Tem certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.")) {
-          return;
-      }
-      try {
-          await deleteDoc(doc(db, "tasks", taskId));
-          toast({
-              title: "Tarefa Excluída",
-          });
-      } catch (error) {
-          console.error("Error deleting task: ", error);
-          toast({
-              variant: "destructive",
-              title: "Erro ao excluir tarefa",
-          });
-      }
-  }, [toast]);
-
-  const resetAndCloseDialog = () => {
-    setNewTaskTitle('');
-    setNewTaskDescription('');
-    setNewTaskTag('');
-    setNewTaskAssignee('');
-    setIsNewTaskDialogOpen(false);
-  }
-
-  const handleOpenTaskDetail = (task: Task) => {
-    setSelectedTask(task);
-    setIsDetailDialogOpen(true);
-  }
 
 
   return (
