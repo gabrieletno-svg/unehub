@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "(npm run genkit:start &) && npm run next:dev --",
-    "next:dev": "next dev --port 9002 --hostname 0.0.0.0",
+    "dev": "(npm run genkit:start &) && npm run next:dev -- --port 9002 --hostname 0.0.0.0",
+    "next:dev": "next dev",
     "next:start": "next start",
     "genkit:start": "genkit start src/ai/dev.ts",
     "build": "NODE_ENV=production next build",
