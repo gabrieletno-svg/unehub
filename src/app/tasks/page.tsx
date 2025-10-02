@@ -278,8 +278,8 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
                                     mode="single"
                                     selected={dueDate}
                                     onSelect={(date) => {
-                                        const newDueDate = date ? Timestamp.fromDate(date) : null;
-                                        setDueDate(date);
+                                        const newDueDate = date === null || date === undefined ? null : Timestamp.fromDate(date);
+                                        setDueDate(date || undefined);
                                         handleUpdate('dueDate', newDueDate);
                                     }}
                                     initialFocus
@@ -370,10 +370,12 @@ export default function TasksPage() {
     const taskRef = doc(db, 'tasks', taskId);
     try {
         const dataToUpdate = { ...updates };
-        // Ensure dueDate is either a Timestamp or deleted, not null/undefined
-        if ('dueDate' in dataToUpdate && !dataToUpdate.dueDate) {
-            dataToUpdate.dueDate = null;
+        
+        // Ensure dueDate is either a Timestamp or null for deletion.
+        if (dataToUpdate.dueDate === undefined) {
+          delete dataToUpdate.dueDate;
         }
+
         await updateDoc(taskRef, dataToUpdate);
         toast({
             title: "Tarefa atualizada!",
@@ -424,8 +426,8 @@ export default function TasksPage() {
     const tagSet = new Set<string>();
     const assigneeSet = new Set<string>();
     tasks.forEach(task => {
-        tagSet.add(task.tag.toLowerCase());
-        assigneeSet.add(task.assignee.toLowerCase());
+        if(task.tag) tagSet.add(task.tag.toLowerCase());
+        if(task.assignee) assigneeSet.add(task.assignee.toLowerCase());
     });
     return {
         tags: Array.from(tagSet).map(t => ({ value: t, label: t })),
@@ -493,7 +495,7 @@ export default function TasksPage() {
     try {
         const tasksInTodo = memoizedColumns.find(c => c.id === 'todo')?.tasks.length || 0;
 
-        await addDoc(collection(db, "tasks"), {
+        const newTaskData: any = {
             uid: currentUser.uid,
             title: newTaskTitle,
             description: newTaskDescription,
@@ -504,7 +506,15 @@ export default function TasksPage() {
             createdAt: Timestamp.now(),
             activity: [],
             checklist: [],
-        });
+            dueDate: null, // Explicitly set to null for clarity
+        };
+        
+        // Remove dueDate if it's null to avoid Firestore serialization issues
+        if (newTaskData.dueDate === null) {
+            delete newTaskData.dueDate;
+        }
+
+        await addDoc(collection(db, "tasks"), newTaskData);
         
         await addDoc(collection(db, "notifications"), {
             uid: currentUser.uid,
@@ -657,5 +667,3 @@ export default function TasksPage() {
     </>
   );
 }
-
-    
