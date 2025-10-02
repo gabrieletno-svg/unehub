@@ -50,6 +50,7 @@ import { useTasks } from '@/hooks/use-tasks';
 import { useAgenda } from '@/hooks/use-agenda';
 import { useNotifications } from '@/hooks/use-notifications';
 import { getDailyCoaching } from '@/ai/flows/daily-coaching-flow';
+import { useLanguage } from '@/context/language-context';
 
 
 const QuickActionButton = ({
@@ -439,6 +440,7 @@ export default function HomePage() {
   const { tasks, isLoading: isLoadingTasks } = useTasks();
   const { agendaItems, isLoading: isLoadingAgenda } = useAgenda();
   const { createDailyAgendaNotification } = useNotifications();
+  const { language } = useLanguage();
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -451,7 +453,9 @@ export default function HomePage() {
 
         const fetchOrGetCachedQuote = async () => {
           const today = new Date().toISOString().split('T')[0];
-          const cachedData = localStorage.getItem('dailyCoaching');
+          const cacheKey = `dailyCoaching_${language}`;
+          const cachedData = localStorage.getItem(cacheKey);
+
           if (cachedData) {
             const { date, quote } = JSON.parse(cachedData);
             if (date === today) {
@@ -460,12 +464,13 @@ export default function HomePage() {
               return;
             }
           }
-
+          
+          setIsCoachingLoading(true);
           try {
-            const result = await getDailyCoaching();
+            const result = await getDailyCoaching({ language });
             if (result.quote) {
               setCoachingQuote(result.quote);
-              localStorage.setItem('dailyCoaching', JSON.stringify({ date: today, quote: result.quote }));
+              localStorage.setItem(cacheKey, JSON.stringify({ date: today, quote: result.quote }));
             }
           } catch (error) {
             console.error("Error fetching daily coaching quote:", error);
@@ -478,7 +483,7 @@ export default function HomePage() {
 
         fetchOrGetCachedQuote();
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     if (!isLoadingAgenda) {

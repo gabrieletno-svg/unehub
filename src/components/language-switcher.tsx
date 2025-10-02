@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -9,15 +10,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/context/language-context';
 
 export function LanguageSwitcher() {
-  const [language, setLanguage] = React.useState('BR');
-
-  const handleLanguageChange = (lang: string) => {
-    setLanguage(lang);
-    // Here you would typically implement the logic to change the app's language
-    console.log(`Language changed to: ${lang}`);
-  };
+  const { language, setLanguage } = useLanguage();
 
   return (
     <DropdownMenu>
@@ -28,13 +24,13 @@ export function LanguageSwitcher() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => handleLanguageChange('BR')}>
+        <DropdownMenuItem onClick={() => setLanguage('BR')}>
           Português (BR)
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleLanguageChange('EN')}>
+        <DropdownMenuItem onClick={() => setLanguage('EN')}>
           English
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleLanguageChange('ES')}>
+        <DropdownMenuItem onClick={() => setLanguage('ES')}>
           Español
         </DropdownMenuItem>
       </DropdownMenuContent>
