@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -347,7 +346,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
 
 export default function TasksPage() {
   const { tasks, isLoading } = useTaskStore();
-  const [columns, setColumns] = useState<Column[]>(() => initialColumns.map(col => ({ ...col, tasks: [] })));
+  const [columns, setColumns] = useState<Column[]>(initialColumns.map(col => ({ ...col, tasks: [] })));
   const [isClient, setIsClient] = useState(false);
 
   const [isNewTaskDialogOpen, setIsNewTaskDialogOpen] = useState(false);
@@ -380,15 +379,20 @@ export default function TasksPage() {
   }, [tasks]);
 
 
-  useEffect(() => {
-    const newColumns = initialColumns.map(col => ({
+  const memoizedColumns = useMemo(() => {
+    return initialColumns.map(col => ({
         ...col,
         tasks: tasks
             .filter(task => task.column === col.id)
             .sort((a, b) => (a.order || 0) - (b.order || 0))
     }));
-    setColumns(newColumns);
   }, [tasks]);
+
+
+  useEffect(() => {
+    setColumns(memoizedColumns);
+  }, [memoizedColumns]);
+
 
   const handleUpdateTask = useCallback(async (taskId: string, updates: Partial<Task>) => {
     const taskRef = doc(db, 'tasks', taskId);
