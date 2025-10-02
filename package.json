@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "npm run genkit:start & next dev --port 9002 --hostname 0.0.0.0",
     "build": "NODE_ENV=production next build",
-    "start": "npm run genkit:start & next start --port 9002 --hostname 0.0.0.0",
+    "start": "npm run genkit:start & next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "genkit:start": "genkit start src/ai/dev.ts"
