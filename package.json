@@ -4,13 +4,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "npm-run-all --parallel next:dev genkit:watch",
+    "next:dev": "next dev",
     "build": "NODE_ENV=production next build",
-    "start": "next start",
+    "start": "npm-run-all --parallel start:next genkit:start",
+    "start:next": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "genkit:start": "genkit start src/ai/dev.ts",
-    "genkit:watch": "genkit start --watch src/ai/dev.ts"
+    "genkit:watch": "genkit start --watch src/ai/dev.ts",
+    "postinstall": "next build"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "latest",
@@ -50,6 +53,7 @@
     "livekit-server-sdk": "^2.2.0",
     "lucide-react": "^0.475.0",
     "next": "15.3.3",
+    "npm-run-all": "^4.1.5",
     "react": "^18.3.1",
     "react-day-picker": "^8.10.1",
     "react-dom": "^18.3.1",
