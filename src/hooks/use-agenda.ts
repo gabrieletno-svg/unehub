@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo } from 'react';
@@ -29,9 +28,6 @@ export function useAgenda() {
   }, [currentUser?.uid]);
 
   const { data: agendaItems, isLoading, error } = useFirestoreQuery<AgendaItem>(agendaQuery);
-
-  // Optional: You can handle the error here, e.g., by showing a toast
-  // The useFirestoreQuery hook already logs the error to the console.
 
   return { agendaItems: agendaItems || [], isLoading };
 }

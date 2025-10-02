@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -12,7 +11,7 @@ export function useFirestoreQuery<T>(query: Query<DocumentData> | null) {
   const { toast } = useToast();
 
   useEffect(() => {
-    // If the query is null (e.g., user not logged in), stop loading and return empty.
+    // If the query is null (e.g., user not logged in yet), stop loading and return empty.
     if (!query) {
       setData([]);
       setIsLoading(false);
