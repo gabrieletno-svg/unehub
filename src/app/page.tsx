@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -395,14 +396,14 @@ export const NotificationsCard = () => {
     }, [notifications, twentyFourHoursAgo]);
 
     return (
-        <Card className="bg-card border-card shadow-none border-0">
-            <CardHeader className="flex flex-row items-center justify-between p-2">
+        <Card className="bg-card border-card">
+            <CardHeader className="flex flex-row items-center justify-between p-4">
                 <div className="flex items-center gap-3">
                     <Bell className="w-5 h-5 text-primary" />
                     <CardTitle className="text-base">Notificações</CardTitle>
                 </div>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="p-2">
                 {isLoading ? (
                     <div className="space-y-3 p-2">
                         <Skeleton className="h-10 w-full" />
@@ -529,6 +530,7 @@ export default function HomePage() {
           <div className="space-y-6">
             <AgendaCard />
             <PrioritiesCard tasks={tasks} isLoading={isLoadingTasks} />
+            <NotificationsCard />
           </div>
         </div>
     </main>

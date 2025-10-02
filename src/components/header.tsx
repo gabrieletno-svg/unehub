@@ -26,17 +26,12 @@ import { LanguageSwitcher } from '@/components/language-switcher';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { NotificationsCard } from '@/app/page';
-import { useNotifications } from '@/hooks/use-notifications';
+
 
 export function Header() {
     const { logout, currentUser } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
-    const { notifications } = useNotifications();
-    const unreadCount = notifications.filter(n => !n.read).length;
-
 
     const handleLogout = async () => {
         try {
@@ -62,23 +57,6 @@ export function Header() {
                 <img src="/logo.png" alt="Une Hub Logo" style={{ height: '32px', width: 'auto' }} />
             </Link>
             <div className="flex items-center gap-2">
-                <Popover>
-                    <PopoverTrigger asChild>
-                         <Button variant="ghost" size="icon" className="relative">
-                            <Bell className="h-6 w-6" />
-                            {unreadCount > 0 && (
-                                <span className="absolute top-1 right-1 flex h-2 w-2">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
-                                </span>
-                            )}
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-80" align="end">
-                        <NotificationsCard />
-                    </PopoverContent>
-                </Popover>
-
                 <LanguageSwitcher />
                 <ThemeSwitcher />
                 {currentUser && (
