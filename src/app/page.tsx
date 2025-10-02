@@ -545,7 +545,7 @@ export default function HomePage() {
                 />
                 <QuickActionButton
                   icon={<Zap className="h-6 w-6 text-primary" />}
-                  title="Reunião Rápida"
+                  title="Reunião"
                   description="Iniciar reunião com IA"
                   href="/meetings"
                 />
