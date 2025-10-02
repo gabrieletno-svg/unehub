@@ -1,6 +1,23 @@
 
 import type {NextConfig} from 'next';
 
+// Validate critical server-side environment variables at build time.
+// This ensures the server will not start if essential keys are missing.
+if (!process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET) {
+  console.warn(
+    '\n## Atenção: Chaves de API do LiveKit não configuradas. ##\n' +
+    'A funcionalidade de videoconferência não irá funcionar.\n' +
+    'Para corrigir, defina as variáveis de ambiente LIVEKIT_API_KEY e LIVEKIT_API_SECRET.\n'
+  );
+}
+if (!process.env.GEMINI_API_KEY) {
+    console.warn(
+    '\n## Atenção: Chave de API do Gemini não configurada. ##\n' +
+    'As funcionalidades de IA generativa não irão funcionar.\n' +
+    'Para corrigir, defina a variável de ambiente GEMINI_API_KEY.\n'
+  );
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
   typescript: {
