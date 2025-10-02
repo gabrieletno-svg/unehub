@@ -22,10 +22,8 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
   const response = await ai.generate({
     model: 'googleai/gemini-1.0-pro',
-    prompt: {
-        system: systemPrompt,
-        messages: history,
-    }
+    system: systemPrompt,
+    messages: history,
   });
 
   const responseText = response.text;
