@@ -8,7 +8,6 @@
 import { ai } from '@/ai/genkit';
 import type { ChatMessage } from '@/ai/types';
 import { z } from 'zod';
-import { googleAI } from '@genkit-ai/google-genai';
 
 const systemPrompt = `You are UneAI, a helpful and friendly AI assistant integrated within the "Une Hub" productivity platform. Your goal is to assist users.
 
@@ -24,7 +23,7 @@ export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
   // Generate a response using the model directly.
   const response = await ai.generate({
     // Specify the model to use.
-    model: googleAI('gemini-1.5-flash'),
+    model: 'googleai/gemini-1.5-flash',
     // Define the system message for the AI
     system: systemPrompt,
     // Pass the history to the model.
