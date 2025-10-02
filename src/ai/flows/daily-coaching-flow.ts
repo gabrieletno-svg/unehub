@@ -21,6 +21,7 @@ export async function getDailyCoaching(): Promise<DailyCoachingOutput> {
 
 const prompt = ai.definePrompt({
   name: 'dailyCoachingPrompt',
+  model: 'googleai/gemini-2.5-flash',
   output: {schema: DailyCoachingOutputSchema},
   prompt: `You are a motivational coach. Your task is to provide a single, powerful, and concise motivational quote from a famous and successful entrepreneur (e.g., Steve Jobs, Bill Gates, Elon Musk, Oprah Winfrey).
 
