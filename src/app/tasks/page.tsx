@@ -104,34 +104,23 @@ const TaskCard = ({ task, index, onOpenDetail }: { task: Task, index: number, on
 };
 
 
-const Combobox = ({
+const CreationCombobox = ({
   items,
   value,
   onSelect,
   placeholder,
-  notFoundMessage,
 }: {
   items: SelectableItem[];
   value: string;
   onSelect: (value: string) => void;
   placeholder: string;
-  notFoundMessage: string;
 }) => {
   const [open, setOpen] = useState(false);
   const [inputValue, setInputValue] = useState('');
 
-  // Sincroniza o valor do input com a prop `value` quando não está aberto.
-  // Assim, se o valor for resetado de fora, o input reflete isso.
-  useEffect(() => {
-    if (!open) {
-      setInputValue('');
-    }
-  }, [value, open]);
-
-
   const handleSelect = (selectedValue: string) => {
     onSelect(selectedValue);
-    setInputValue(''); // Limpa o input após a seleção
+    setInputValue(''); 
     setOpen(false);
   };
   
@@ -159,26 +148,17 @@ const Combobox = ({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-        <Command
-            filter={(itemValue, search) => {
-              if (itemValue.toLowerCase().includes(search.toLowerCase())) return 1;
-              return 0;
-            }}
-        >
+        <Command filter={(itemValue, search) => itemValue.toLowerCase().includes(search.toLowerCase()) ? 1 : 0 }>
           <CommandInput placeholder={placeholder} value={inputValue} onValueChange={setInputValue}/>
           <CommandList>
             <CommandEmpty>
-                 {inputValue.trim() ? (
-                    <CommandItem
-                        onSelect={handleCreate}
-                        className="cursor-pointer"
-                    >
-                        <Plus className="mr-2 h-4 w-4" />
-                        Criar: "{inputValue}"
-                    </CommandItem>
-                ) : (
-                    <div className="p-2 text-center text-sm text-muted-foreground">Nenhum item encontrado.</div>
-                )}
+                <div
+                    onClick={handleCreate}
+                    className="flex items-center justify-center p-2 text-sm text-center rounded-md cursor-pointer hover:bg-accent"
+                >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Criar: "{inputValue}"
+                </div>
             </CommandEmpty>
             <CommandGroup>
               {items.map((item) => (
@@ -191,12 +171,7 @@ const Combobox = ({
                   className="flex justify-between items-center"
                 >
                   <div className="flex items-center">
-                    <Check
-                      className={cn(
-                        'mr-2 h-4 w-4',
-                        value === item.value ? 'opacity-100' : 'opacity-0'
-                      )}
-                    />
+                    <Check className={cn('mr-2 h-4 w-4', value === item.value ? 'opacity-100' : 'opacity-0')} />
                     <span className="capitalize">{item.label}</span>
                   </div>
                 </CommandItem>
@@ -372,7 +347,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
 
 export default function TasksPage() {
   const { tasks, isLoading } = useTaskStore();
-  const [columns, setColumns] = useState<Column[]>(initialColumns.map(col => ({ ...col, tasks: [] })));
+  const [columns, setColumns] = useState<Column[]>(() => initialColumns.map(col => ({ ...col, tasks: [] })));
   const [isClient, setIsClient] = useState(false);
 
   const [isNewTaskDialogOpen, setIsNewTaskDialogOpen] = useState(false);
@@ -656,24 +631,22 @@ export default function TasksPage() {
                     <div className="grid grid-cols-4 items-center gap-4">
                         <Label htmlFor="tag" className="text-right">Tag</Label>
                          <div className="col-span-3">
-                            <Combobox
+                            <CreationCombobox
                                 items={tags}
                                 value={newTaskTag}
                                 onSelect={setNewTaskTag}
                                 placeholder="Selecione ou crie uma tag"
-                                notFoundMessage="Criar nova tag:"
                             />
                         </div>
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
                         <Label htmlFor="assignee" className="text-right">Responsável</Label>
                         <div className="col-span-3">
-                           <Combobox
+                           <CreationCombobox
                                 items={assignees}
                                 value={newTaskAssignee}
                                 onSelect={setNewTaskAssignee}
                                 placeholder="Selecione ou crie um responsável"
-                                notFoundMessage="Adicionar novo responsável:"
                             />
                         </div>
                     </div>
@@ -696,4 +669,3 @@ export default function TasksPage() {
     </>
   );
 }
-
