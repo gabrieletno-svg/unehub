@@ -616,71 +616,73 @@ export default function TasksPage() {
 
   return (
     <>
-        <main className="flex-1 p-6 overflow-x-auto">
-            {isLoading ? (
-                <div className="flex gap-6">
-                {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="bg-card rounded-xl w-80 md:w-96 flex-shrink-0 p-1">
-                        <div className="p-4 space-y-2">
-                            <Skeleton className="h-6 w-1/2" />
-                            <Skeleton className="h-4 w-1/4" />
-                        </div>
-                        <div className="flex-1 px-4 pb-4 space-y-4">
-                           <Skeleton className="h-24 w-full" />
-                           <Skeleton className="h-24 w-full" />
-                        </div>
-                    </div>
-                ))}
-                </div>
-            ) : (
-              isClient && (
-                <DragDropContext onDragEnd={onDragEnd}>
-                    <div className="flex gap-6">
-                        {columns.map((col) => (
-                          <Droppable droppableId={col.id} key={col.id}>
-                            {(provided, snapshot) => (
-                              <div 
-                                {...provided.droppableProps}
-                                ref={provided.innerRef}
-                                className={cn(
-                                    "bg-card rounded-xl w-80 md:w-96 flex flex-col p-1 flex-shrink-0",
-                                    snapshot.isDraggingOver && "bg-accent"
-                                )}
-                              >
-                                <div className="flex items-center justify-between p-4">
-                                    <div className="flex items-center gap-2">
-                                        <div className={`w-2.5 h-2.5 rounded-full ${
-                                            col.id === 'todo' ? 'bg-gray-400' : 
-                                            col.id === 'in-progress' ? 'bg-blue-500' : 'bg-green-500'
-                                        }`}></div>
-                                        <h2 className="font-semibold">{col.title}</h2>
-                                    </div>
-                                    <Badge variant="secondary" className="text-muted-foreground">{col.tasks.length}</Badge>
+        <main className="flex flex-col flex-1 h-full overflow-hidden">
+            <div className="flex-1 p-6 overflow-x-auto">
+              {isLoading ? (
+                  <div className="flex gap-6 h-full">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} className="bg-card rounded-xl w-80 md:w-96 flex-shrink-0 p-1">
+                          <div className="p-4 space-y-2">
+                              <Skeleton className="h-6 w-1/2" />
+                              <Skeleton className="h-4 w-1/4" />
+                          </div>
+                          <div className="flex-1 px-4 pb-4 space-y-4">
+                            <Skeleton className="h-24 w-full" />
+                            <Skeleton className="h-24 w-full" />
+                          </div>
+                      </div>
+                  ))}
+                  </div>
+              ) : (
+                isClient && (
+                  <DragDropContext onDragEnd={onDragEnd}>
+                      <div className="flex gap-6 h-full">
+                          {columns.map((col) => (
+                            <Droppable droppableId={col.id} key={col.id}>
+                              {(provided, snapshot) => (
+                                <div 
+                                  {...provided.droppableProps}
+                                  ref={provided.innerRef}
+                                  className={cn(
+                                      "bg-card rounded-xl w-[90vw] max-w-sm md:w-96 flex flex-col p-1 flex-shrink-0",
+                                      snapshot.isDraggingOver && "bg-accent"
+                                  )}
+                                >
+                                  <div className="flex items-center justify-between p-4">
+                                      <div className="flex items-center gap-2">
+                                          <div className={`w-2.5 h-2.5 rounded-full ${
+                                              col.id === 'todo' ? 'bg-gray-400' : 
+                                              col.id === 'in-progress' ? 'bg-blue-500' : 'bg-green-500'
+                                          }`}></div>
+                                          <h2 className="font-semibold">{col.title}</h2>
+                                      </div>
+                                      <Badge variant="secondary" className="text-muted-foreground">{col.tasks.length}</Badge>
+                                  </div>
+                                  <div className="flex-1 px-4 pb-4 overflow-y-auto min-h-[100px]">
+                                      {col.tasks.map((task, index) => (
+                                          <TaskCard key={task.id} task={task} index={index} onOpenDetail={handleOpenTaskDetail} />
+                                      ))}
+                                      {provided.placeholder}
+                                      {col.tasks.length === 0 && !snapshot.isDraggingOver && (
+                                          <div className="text-center text-sm text-muted-foreground py-10">
+                                              Nenhuma tarefa aqui.
+                                          </div>
+                                      )}
+                                  </div>
                                 </div>
-                                <div className="flex-1 px-4 pb-4 overflow-y-auto min-h-[100px]">
-                                    {col.tasks.map((task, index) => (
-                                        <TaskCard key={task.id} task={task} index={index} onOpenDetail={handleOpenTaskDetail} />
-                                    ))}
-                                    {provided.placeholder}
-                                    {col.tasks.length === 0 && !snapshot.isDraggingOver && (
-                                        <div className="text-center text-sm text-muted-foreground py-10">
-                                            Nenhuma tarefa aqui.
-                                        </div>
-                                    )}
-                                </div>
-                              </div>
-                            )}
-                          </Droppable>
-                        ))}
-                    </div>
-                </DragDropContext>
-              )
-            )}
-      </main>
+                              )}
+                            </Droppable>
+                          ))}
+                      </div>
+                  </DragDropContext>
+                )
+              )}
+            </div>
+        </main>
         <Dialog open={isNewTaskDialogOpen} onOpenChange={setIsNewTaskDialogOpen}>
             <DialogTrigger asChild>
-                <Button className="fixed bottom-24 right-6 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full w-16 h-16 shadow-lg z-30">
-                    <Plus className="h-8 w-8" />
+                <Button className="fixed bottom-20 right-6 md:bottom-8 md:right-8 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full w-14 h-14 md:w-16 md:h-16 shadow-lg z-30">
+                    <Plus className="h-7 w-7 md:h-8 md:w-8" />
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[480px]" onPointerDownOutside={(e) => e.preventDefault()}>
@@ -744,3 +746,4 @@ export default function TasksPage() {
     </>
   );
 }
+
