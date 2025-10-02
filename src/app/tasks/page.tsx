@@ -369,7 +369,12 @@ export default function TasksPage() {
   const handleUpdateTask = useCallback(async (taskId: string, updates: Partial<Task>) => {
     const taskRef = doc(db, 'tasks', taskId);
     try {
-        await updateDoc(taskRef, updates);
+        const dataToUpdate = { ...updates };
+        // Ensure dueDate is either a Timestamp or deleted, not null/undefined
+        if ('dueDate' in dataToUpdate && !dataToUpdate.dueDate) {
+            dataToUpdate.dueDate = null;
+        }
+        await updateDoc(taskRef, dataToUpdate);
         toast({
             title: "Tarefa atualizada!",
         });
@@ -494,7 +499,6 @@ export default function TasksPage() {
             description: newTaskDescription,
             tag: newTaskTag,
             assignee: newTaskAssignee,
-            dueDate: null,
             column: 'todo',
             order: tasksInTodo,
             createdAt: Timestamp.now(),
@@ -521,6 +525,7 @@ export default function TasksPage() {
         toast({
             variant: "destructive",
             title: "Erro ao adicionar tarefa",
+            description: "A requisição falhou. Verifique os dados e tente novamente."
         });
     }
   }, [currentUser, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, toast, memoizedColumns]);
