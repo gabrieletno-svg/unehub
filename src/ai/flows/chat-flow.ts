@@ -47,7 +47,7 @@ export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
     // Pass the history to the prompt's input.
     input: { history },
     // Specify the model to use.
-    model: 'googleai/gemini-1.5-flash',
+    model: 'googleai/gemini-1.5-flash-latest',
   });
 
   const responseText = response.text;
