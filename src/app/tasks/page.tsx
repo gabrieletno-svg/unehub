@@ -369,14 +369,13 @@ export default function TasksPage() {
   const handleUpdateTask = useCallback(async (taskId: string, updates: Partial<Task>) => {
     const taskRef = doc(db, 'tasks', taskId);
     try {
-        const dataToUpdate: Partial<Task> & { dueDate?: Timestamp | null } = { ...updates };
+        const dataToUpdate: { [key: string]: any } = { ...updates };
         
-        // Ensure dueDate is either a Timestamp or explicitly null for deletion.
-        if ('dueDate' in dataToUpdate && (dataToUpdate.dueDate === undefined || dataToUpdate.dueDate === null)) {
-          dataToUpdate.dueDate = null;
+        if (updates.dueDate === null) {
+            dataToUpdate.dueDate = null;
         }
 
-        await updateDoc(taskRef, dataToUpdate as any);
+        await updateDoc(taskRef, dataToUpdate);
         toast({
             title: "Tarefa atualizada!",
         });
@@ -495,7 +494,7 @@ export default function TasksPage() {
     try {
         const tasksInTodo = memoizedColumns.find(c => c.id === 'todo')?.tasks.length || 0;
 
-        const newTaskData = {
+        const newTaskData: Omit<Task, 'id' | 'dueDate'> & { dueDate?: Timestamp } = {
             uid: currentUser.uid,
             title: newTaskTitle,
             description: newTaskDescription,
@@ -555,7 +554,7 @@ export default function TasksPage() {
                   ))}
                   </div>
               ) : (
-                  <DragDropContext onDragEnd={onDragEnd} key={tasks.length}>
+                  <DragDropContext onDragEnd={onDragEnd}>
                       <div className="flex gap-6 h-full">
                           {memoizedColumns.map((col) => (
                             <Droppable droppableId={col.id} key={col.id} isDropDisabled={false} isCombineEnabled={false} ignoreContainerClipping={false}>
