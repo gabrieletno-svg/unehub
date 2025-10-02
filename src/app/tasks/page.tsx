@@ -152,13 +152,14 @@ const CreationCombobox = ({
           <CommandInput placeholder={placeholder} value={inputValue} onValueChange={setInputValue}/>
           <CommandList>
             <CommandEmpty>
-                <div
-                    onClick={handleCreate}
-                    className="flex items-center justify-center p-2 text-sm text-center rounded-md cursor-pointer hover:bg-accent"
-                >
-                    <Plus className="mr-2 h-4 w-4" />
-                    Criar: "{inputValue}"
-                </div>
+              <Button
+                onClick={handleCreate}
+                variant="ghost"
+                className="w-full justify-start"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Criar: "{inputValue}"
+              </Button>
             </CommandEmpty>
             <CommandGroup>
               {items.map((item) => (
@@ -530,7 +531,7 @@ export default function TasksPage() {
     <>
         <main className="flex flex-col flex-1 h-full overflow-hidden">
             <div className="flex-1 p-6 overflow-x-auto">
-              {(isLoading || !isClient) ? (
+              {(!isClient || isLoading) ? (
                   <div className="flex gap-6 h-full">
                   {Array.from({ length: 3 }).map((_, i) => (
                       <div key={i} className="bg-card rounded-xl w-80 md:w-96 flex-shrink-0 p-1">
@@ -549,7 +550,7 @@ export default function TasksPage() {
                   <DragDropContext onDragEnd={onDragEnd} key={tasks.length}>
                       <div className="flex gap-6 h-full">
                           {memoizedColumns.map((col) => (
-                            <Droppable droppableId={col.id} key={col.id}>
+                            <Droppable droppableId={col.id} key={col.id} isDropDisabled={false}>
                               {(provided, snapshot) => (
                                 <div 
                                   {...provided.droppableProps}
@@ -652,3 +653,5 @@ export default function TasksPage() {
     </>
   );
 }
+
+    
