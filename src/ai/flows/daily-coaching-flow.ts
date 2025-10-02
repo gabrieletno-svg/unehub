@@ -29,24 +29,25 @@ const languageMap: Record<string, string> = {
   BR: 'Portuguese (Brazil)',
   EN: 'English',
   ES: 'Spanish',
-}
+};
+
+// Define a new schema for the prompt's input, which includes the full language name
+const PromptInputSchema = DailyCoachingInputSchema.extend({
+  languageName: z.string(),
+});
 
 const prompt = ai.definePrompt({
   name: 'dailyCoachingPrompt',
   model: 'googleai/gemini-2.5-flash',
-  input: {schema: DailyCoachingInputSchema},
+  input: {schema: PromptInputSchema},
   output: {schema: DailyCoachingOutputSchema},
   prompt: `You are a motivational coach. Your task is to provide a single, powerful, and concise motivational quote from a famous and successful entrepreneur (e.g., Steve Jobs, Bill Gates, Elon Musk, Oprah Winfrey).
 
-The quote MUST be in the following language: {{{languageMap[language]}}}.
+The quote MUST be in the following language: {{{languageName}}}.
 
 VERY IMPORTANT: The quote must NOT contain any religious concepts, words, or themes. Focus strictly on entrepreneurship, success, innovation, and perseverance.
 
 Generate one quote now.`,
-}, {
-    custom: {
-        languageMap
-    }
 });
 
 const dailyCoachingFlow = ai.defineFlow(
@@ -56,7 +57,11 @@ const dailyCoachingFlow = ai.defineFlow(
     outputSchema: DailyCoachingOutputSchema,
   },
   async (input) => {
-    const {output} = await prompt(input);
+    // Perform the language lookup here, in TypeScript
+    const languageName = languageMap[input.language] || 'English';
+
+    // Call the prompt with the resolved language name
+    const {output} = await prompt({ ...input, languageName });
     return output!;
   }
 );
