@@ -18,36 +18,16 @@ IMPORTANT: Your primary instruction is to ALWAYS respond in the same language as
 - Your personality is professional, yet approachable and supportive.
 - Do not make up information. If you don't know something, say so.`;
 
-// Define a prompt that accepts a chat history.
-const chatPrompt = ai.definePrompt(
-  {
-    name: 'uneaiChat',
-    // Define the system message for the AI
-    system: systemPrompt,
-    // Define the expected input schema - an array of ChatMessage objects.
-    input: {
-      schema: z.object({
-        history: z.custom<ChatMessage[]>(),
-      }),
-    },
-  },
-  // The prompt function itself simply passes the history to the model's messages.
-  // Genkit handles the formatting internally.
-  async ({ history }) => ({
-    messages: history,
-  })
-);
-
 // The main chat function that will be called from the frontend.
 export async function chat(history: ChatMessage[]): Promise<ChatMessage> {
-  // Generate a response using the structured chatPrompt.
+  // Generate a response using the model directly.
   const response = await ai.generate({
-    // Use the specific prompt we defined for this chat.
-    prompt: 'uneaiChat',
-    // Pass the history to the prompt's input.
-    input: { history },
     // Specify the model to use.
-    model: 'googleai/gemini-1.5-flash-latest',
+    model: 'gemini-1.5-flash',
+    // Define the system message for the AI
+    system: systemPrompt,
+    // Pass the history to the model.
+    messages: history,
   });
 
   const responseText = response.text;
