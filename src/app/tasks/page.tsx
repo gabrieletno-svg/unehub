@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -359,6 +358,8 @@ export default function TasksPage() {
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
   
   const { toast } = useToast();
+  const { tasks, isLoading } = useTaskStore();
+
 
   useEffect(() => {
     setIsClient(true);
@@ -413,31 +414,6 @@ export default function TasksPage() {
   }, [toast]);
 
 
-  if (!currentUser) {
-      return (
-        <main className="flex flex-col flex-1 h-full overflow-hidden">
-             <div className="flex-1 p-6 overflow-x-auto">
-                <div className="flex gap-6 h-full">
-                    {Array.from({ length: 3 }).map((_, i) => (
-                        <div key={i} className="bg-card rounded-xl w-80 md:w-96 flex-shrink-0 p-1">
-                            <div className="p-4 space-y-2">
-                                <Skeleton className="h-6 w-1/2" />
-                                <Skeleton className="h-4 w-1/4" />
-                            </div>
-                            <div className="flex-1 px-4 pb-4 space-y-4">
-                                <Skeleton className="h-24 w-full" />
-                                <Skeleton className="h-24 w-full" />
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </main>
-      );
-  }
-  
-  const { tasks, isLoading } = useTaskStore();
-  
   const { tags, assignees } = useMemo(() => {
     const tagSet = new Set<string>();
     const assigneeSet = new Set<string>();
@@ -553,7 +529,7 @@ export default function TasksPage() {
     <>
         <main className="flex flex-col flex-1 h-full overflow-hidden">
             <div className="flex-1 p-6 overflow-x-auto">
-              {isLoading ? (
+              {(isLoading || !currentUser) ? (
                   <div className="flex gap-6 h-full">
                   {Array.from({ length: 3 }).map((_, i) => (
                       <div key={i} className="bg-card rounded-xl w-80 md:w-96 flex-shrink-0 p-1">
@@ -569,7 +545,7 @@ export default function TasksPage() {
                   ))}
                   </div>
               ) : (
-                isClient && (
+                isClient && !isLoading && (
                   <DragDropContext onDragEnd={onDragEnd}>
                       <div className="flex gap-6 h-full">
                           {memoizedColumns.map((col) => (
