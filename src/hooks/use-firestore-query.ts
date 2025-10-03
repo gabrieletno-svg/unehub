@@ -11,15 +11,15 @@ export function useFirestoreQuery<T>(query: Query<DocumentData> | null) {
   const { toast } = useToast();
 
   useEffect(() => {
-    // If the query is null (e.g., user not logged in yet), we are not loading,
-    // and we ensure the data is an empty array.
+    // Se a query for nula (e.g., utilizador ainda não autenticado),
+    // não fazemos nada. Definimos o carregamento como falso e retornamos dados vazios.
     if (!query) {
       setData([]);
       setIsLoading(false);
       return;
     }
 
-    // If a valid query is provided, start loading.
+    // Se uma query válida for fornecida, começamos a carregar.
     setIsLoading(true);
 
     const unsubscribe = onSnapshot(
@@ -45,9 +45,9 @@ export function useFirestoreQuery<T>(query: Query<DocumentData> | null) {
       }
     );
 
-    // Cleanup subscription on unmount
+    // Limpa a subscrição ao desmontar
     return () => unsubscribe();
-  }, [query, toast]); // Re-run effect if the query object itself changes
+  }, [query, toast]); // Re-executa o efeito se o objeto da query mudar
 
   return { data, isLoading, error };
 }
