@@ -480,8 +480,14 @@ export default function HomePage() {
             setIsCoachingLoading(false);
           }
         };
+        
+        // Delay fetching the quote to prioritize essential data
+        const timer = setTimeout(() => {
+          fetchOrGetCachedQuote();
+        }, 1000);
 
-        fetchOrGetCachedQuote();
+        // Cleanup timer on component unmount
+        return () => clearTimeout(timer);
     }
   }, [language]);
 
@@ -579,3 +585,4 @@ export default function HomePage() {
   );
 }
 
+    
