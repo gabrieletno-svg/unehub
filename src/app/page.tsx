@@ -557,7 +557,7 @@ export default function HomePage() {
                 />
                  <QuickActionButton
                   icon={<BrainCircuit className="h-6 w-6 text-primary" />}
-                  title="Consultar UneAI"
+                  title="UneAI"
                   description="Interaja com seu assistente de IA"
                   href="/uneai"
                 />
@@ -578,3 +578,4 @@ export default function HomePage() {
     </main>
   );
 }
+
