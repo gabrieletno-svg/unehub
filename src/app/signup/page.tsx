@@ -35,8 +35,10 @@ export default function SignupPage() {
     setIsLoading(true);
     try {
       await signup(email, password);
-      toast({ title: 'Conta criada com sucesso!' });
-      router.push('/');
+      toast({ title: 'Conta criada com sucesso!', description: 'A ser redirecionado...' });
+      // O onAuthStateChanged no AuthProvider irá agora detetar o novo utilizador
+      // e o ClientLayout irá redirecionar para a página principal.
+      // Não é necessário um redirecionamento manual aqui.
     } catch (error: any) {
         let description = 'Ocorreu um erro. Tente novamente.';
         if (error.code === 'auth/email-already-in-use') {
