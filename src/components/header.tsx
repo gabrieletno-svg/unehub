@@ -63,8 +63,8 @@ export function Header() {
                 {currentUser && (
                     <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                        <Menu className="h-6 w-6" />
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <Menu className="h-5 w-5" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">

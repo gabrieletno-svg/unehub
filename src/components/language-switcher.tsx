@@ -19,7 +19,7 @@ export function LanguageSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="h-8 w-8">
-          <Globe className="h-[1.2rem] w-[1.2rem]" />
+          <Globe className="h-5 w-5" />
            <span className="sr-only">{language}</span>
         </Button>
       </DropdownMenuTrigger>
