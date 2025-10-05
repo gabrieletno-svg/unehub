@@ -68,7 +68,7 @@ export default function SignupPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-             <Image src="/logo.png" alt="UneHub Logo" width={40} height={14} className="object-contain" />
+             <Image src="/logo.png" alt="UneHub Logo" width={80} height={28} className="object-contain" />
           </div>
           <CardTitle className="text-2xl">Crie sua Conta</CardTitle>
           <CardDescription>Comece a usar o UneHub hoje mesmo</CardDescription>
