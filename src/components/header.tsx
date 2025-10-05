@@ -64,7 +64,7 @@ export function Header() {
                     <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon">
-                        <Menu className="h-5 w-5" />
+                        <Menu className="h-6 w-6" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
