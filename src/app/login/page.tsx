@@ -92,7 +92,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
             <div className="flex justify-center mb-4">
-              <Image src="/logo.png" alt="UneHub Logo" width={35} height={12} className="object-contain" />
+              <Image src="/logo.png" alt="UneHub Logo" width={38} height={13} className="object-contain" />
             </div>
           <CardTitle className="text-2xl">Bem-vindo de volta</CardTitle>
           <CardDescription>Entre com sua conta para continuar</CardDescription>
