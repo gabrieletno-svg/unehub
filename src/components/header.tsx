@@ -53,9 +53,9 @@ export function Header() {
 
 
     return (
-        <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center px-4 py-2 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
+        <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center px-4 py-3 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
             <Link href="/" className="text-xl font-semibold text-foreground no-underline">
-                <Image src="/logo.png" alt="UneHub Logo" width={25} height={9} className="object-contain" />
+                <Image src="/logo.png" alt="UneHub Logo" width={30} height={10} className="object-contain" />
             </Link>
             <div className="flex items-center gap-1 md:gap-2">
                 <LanguageSwitcher />
