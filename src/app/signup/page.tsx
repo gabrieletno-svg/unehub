@@ -38,7 +38,7 @@ export default function SignupPage() {
       toast({ title: 'Conta criada com sucesso!', description: 'A ser redirecionado...' });
       // O onAuthStateChanged no AuthProvider irá agora detetar o novo utilizador
       // e o ClientLayout irá redirecionar para a página principal.
-      // Não é necessário um redirecionamento manual aqui, pois o listener onAuthStateChanged fará o trabalho.
+      // O router.push('/') garante que somos redirecionados caso o listener demore.
       router.push('/');
     } catch (error: any) {
         let description = 'Ocorreu um erro. Tente novamente.';
