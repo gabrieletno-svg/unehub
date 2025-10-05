@@ -57,7 +57,7 @@ export function Header() {
             <Link href="/">
                 <Image src="/logo.png" alt="UneHub Logo" width="50" height="20" className="object-contain" priority />
             </Link>
-            <div className="flex items-center gap-2 md:gap-4">
+            <div className="flex items-center gap-2">
                 <LanguageSwitcher />
                 <ThemeSwitcher />
                 {currentUser && (
