@@ -55,7 +55,7 @@ export function Header() {
     return (
         <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center px-4 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
             <Link href="/" className="text-xl font-semibold text-foreground no-underline">
-                <Image src="/logo.png" alt="UneHub Logo" width={70} height={24} className="object-contain" />
+                <Image src="/logo.png" alt="UneHub Logo" width={30} height={10} className="object-contain" />
             </Link>
             <div className="flex items-center gap-1 md:gap-2">
                 <LanguageSwitcher />
@@ -63,8 +63,8 @@ export function Header() {
                 {currentUser && (
                     <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-5 w-5 md:h-6 md:w-6">
-                        <Menu className="h-3.5 w-3.5" />
+                        <Button variant="ghost" size="icon" className="h-4 w-4 md:h-5 md:w-5">
+                        <Menu className="h-3 w-3" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
