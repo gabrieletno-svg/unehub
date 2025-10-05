@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/auth-context';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Activity } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function SignupPage() {
@@ -38,7 +38,8 @@ export default function SignupPage() {
       toast({ title: 'Conta criada com sucesso!', description: 'A ser redirecionado...' });
       // O onAuthStateChanged no AuthProvider irá agora detetar o novo utilizador
       // e o ClientLayout irá redirecionar para a página principal.
-      // Não é necessário um redirecionamento manual aqui.
+      // Não é necessário um redirecionamento manual aqui, pois o listener onAuthStateChanged fará o trabalho.
+      router.push('/');
     } catch (error: any) {
         let description = 'Ocorreu um erro. Tente novamente.';
         if (error.code === 'auth/email-already-in-use') {
