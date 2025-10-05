@@ -59,7 +59,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <Sidebar />
       <div className="flex flex-col w-full md:pl-20">
         <Header />
-        <main className="flex flex-1 flex-col bg-background text-foreground pt-12 pb-20 md:pb-0">
+        <main className="flex flex-1 flex-col bg-background text-foreground pt-14 pb-20 md:pb-0">
           {children}
         </main>
         <BottomBar />
