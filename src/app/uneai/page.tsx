@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { BrainCircuit, Send, Loader2, User, Sparkles } from 'lucide-react';
 import { chat } from '@/ai/flows/chat-flow';
@@ -101,6 +101,7 @@ export default function UneaiPage() {
                 </div>
                 {message.role === 'user' && (
                    <Avatar className="w-8 h-8 flex-shrink-0">
+                    <AvatarImage src={currentUser?.photoURL || undefined} alt={currentUser?.displayName || 'User'} />
                     <AvatarFallback>
                       {currentUser?.email?.[0].toUpperCase() || <User />}
                     </AvatarFallback>

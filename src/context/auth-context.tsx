@@ -11,6 +11,7 @@ import {
   User,
   GoogleAuthProvider,
   signInWithPopup,
+  updateProfile,
 } from 'firebase/auth';
 import { app, auth as firebaseAuth } from '@/lib/firebase'; // Import auth from your firebase config
 
@@ -23,6 +24,7 @@ interface AuthContextType {
   signup: typeof createUserWithEmailAndPassword;
   logout: typeof signOut;
   loginWithGoogle: () => Promise<any>;
+  updateUserProfile: (updates: { displayName?: string; photoURL?: string }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -48,6 +50,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, []); 
 
+  const updateUserProfile = async (updates: { displayName?: string; photoURL?: string }) => {
+    if (firebaseAuth.currentUser) {
+      await updateProfile(firebaseAuth.currentUser, updates);
+      // Manually update the state to trigger re-render
+      setCurrentUser(prevUser => prevUser ? ({ ...prevUser, ...updates } as User) : null);
+    }
+  };
+
   const value = useMemo(() => ({
     currentUser,
     loading,
@@ -55,6 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signup: (email, password) => createUserWithEmailAndPassword(firebaseAuth, email, password),
     logout: () => signOut(firebaseAuth),
     loginWithGoogle: () => signInWithPopup(firebaseAuth, googleProvider),
+    updateUserProfile,
   }), [currentUser, loading]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

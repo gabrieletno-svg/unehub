@@ -1,16 +1,14 @@
 'use client';
 
 import {
-    Activity,
     Folder,
-    LineChart,
+    LogOut,
     Menu,
     MessageSquare,
     Settings,
+    User,
     Users,
-    LogOut,
-    Bell,
-  } from 'lucide-react';
+} from 'lucide-react';
 import Image from 'next/image';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import {
@@ -28,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 
 export function Header() {
@@ -57,15 +56,14 @@ export function Header() {
     useEffect(() => {
         const controlNavbar = () => {
             if (typeof window !== 'undefined') {
-                // Esconde a barra apenas em dispositivos móveis
                 if (window.innerWidth < 768) {
-                    if (window.scrollY > lastScrollY && window.scrollY > 50) { // scrolling down
+                    if (window.scrollY > lastScrollY && window.scrollY > 50) { 
                         setIsVisible(false);
-                    } else { // scrolling up
+                    } else { 
                         setIsVisible(true);
                     }
                 } else {
-                    setIsVisible(true); // Sempre visível em desktop
+                    setIsVisible(true);
                 }
                 setLastScrollY(window.scrollY);
             }
@@ -74,7 +72,6 @@ export function Header() {
         if (typeof window !== 'undefined') {
             window.addEventListener('scroll', controlNavbar);
 
-            // cleanup function
             return () => {
                 window.removeEventListener('scroll', controlNavbar);
             };
@@ -98,34 +95,24 @@ export function Header() {
                 {currentUser && (
                     <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="w-9 h-9">
-                          <Menu className="h-5 w-5" />
+                        <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+                            <Avatar className='h-8 w-8'>
+                                <AvatarImage src={currentUser.photoURL || undefined} alt={currentUser.displayName || "User"} />
+                                <AvatarFallback><User className='h-4 w-4'/></AvatarFallback>
+                            </Avatar>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild>
+                        <Link href="/profile">
+                            <User className="mr-2 h-4 w-4" />
+                            <span>Perfil</span>
+                        </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
                         <Link href="#">
                             <Folder className="mr-2 h-4 w-4" />
                             Projetos
-                        </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                        <Link href="#">
-                            <Users className="mr-2 h-4 w-4" />
-                            Equipe
-                        </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild>
-                        <Link href="#">
-                            <LineChart className="mr-2 h-4 w-4" />
-                            Análises
-                        </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                        <Link href="#">
-                            <MessageSquare className="mr-2 h-4 w-4" />
-                            Comunidades
                         </Link>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
