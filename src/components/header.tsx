@@ -12,6 +12,7 @@ import {
     LogOut,
     Bell,
   } from 'lucide-react';
+import Image from 'next/image';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import {
     DropdownMenu,
@@ -54,7 +55,7 @@ export function Header() {
     return (
         <header className="fixed top-0 left-0 z-40 w-full flex justify-between items-center p-4 border-b border-border bg-background/95 backdrop-blur-sm md:pl-24">
             <Link href="/" className="text-xl font-semibold text-foreground no-underline">
-                UneHub
+                <Image src="/logo.png" alt="UneHub Logo" width={100} height={32} className="object-contain" />
             </Link>
             <div className="flex items-center gap-2">
                 <LanguageSwitcher />

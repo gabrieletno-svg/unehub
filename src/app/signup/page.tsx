@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default function SignupPage() {
   const [email, setEmail] = useState('');
@@ -18,7 +19,7 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   
-  const { signup } = useAuth();
+  const { signup, login } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -35,7 +36,11 @@ export default function SignupPage() {
     setIsLoading(true);
     try {
       await signup(email, password);
+      // Após o signup, faz o login automaticamente para criar a sessão
+      await login(email, password);
+      
       toast({ title: 'Conta criada com sucesso!', description: 'A ser redirecionado...' });
+      
       // O onAuthStateChanged no AuthProvider irá agora detetar o novo utilizador
       // e o ClientLayout irá redirecionar para a página principal.
       // O router.push('/') garante que somos redirecionados caso o listener demore.
@@ -63,7 +68,7 @@ export default function SignupPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <h1 className="text-3xl font-bold text-foreground">UneHub</h1>
+             <Image src="/logo.png" alt="UneHub Logo" width={120} height={40} className="object-contain" />
           </div>
           <CardTitle className="text-2xl">Crie sua Conta</CardTitle>
           <CardDescription>Comece a usar o UneHub hoje mesmo</CardDescription>
