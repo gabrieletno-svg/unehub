@@ -12,8 +12,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "genkit:start": "genkit start src/ai/dev.ts",
-    "genkit:watch": "genkit start --watch src/ai/dev.ts",
-    "postinstall": "next build"
+    "genkit:watch": "genkit start --watch src/ai/dev.ts"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "latest",
