@@ -10,6 +10,7 @@ import { BottomBar } from '@/components/bottom-bar';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMeeting } from '@/context/meeting-context';
 import LiveKitVideoContainer from '@/components/livekit-video';
+import { cn } from '@/lib/utils';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const { currentUser, loading } = useAuth();
@@ -54,12 +55,17 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
+  const isChatPage = pathname === '/chat';
+
   return (
-    <div className="flex min-h-screen w-full">
+     <div className={cn("flex min-h-screen w-full", isChatPage && "h-screen")}>
       <Sidebar />
-      <div className="flex flex-col w-full md:pl-20">
+      <div className={cn("flex flex-col w-full md:pl-20", isChatPage && "h-screen")}>
         <Header />
-        <main className="flex flex-1 flex-col bg-background text-foreground pt-14 pb-20 md:pb-0">
+        <main className={cn(
+            "flex flex-1 flex-col bg-background text-foreground pt-14",
+             isChatPage ? "h-[calc(100vh_-_56px)]" : "pb-20 md:pb-0"
+        )}>
           {children}
         </main>
         <BottomBar />
