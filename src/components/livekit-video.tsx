@@ -89,7 +89,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
        <VideoConference
-        chatMessageFormatter={message => `${message.from?.name || 'Desconhecido'}: ${message.message}`}
+        chatMessageFormatter={message => `${message.from?.identity || 'Desconhecido'}: ${message.message}`}
        >
         <ControlBar
           variation="minimal"
