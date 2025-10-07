@@ -1,6 +1,6 @@
 'use client';
 
-import { ControlBar, LiveKitRoom, useChat, VideoConference } from '@livekit/components-react';
+import { ControlBar, useChat, VideoConference } from '@livekit/components-react';
 import { useState, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { BrainCircuit, Loader2, PhoneOff } from 'lucide-react';
