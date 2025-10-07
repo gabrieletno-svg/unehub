@@ -1,0 +1,151 @@
+
+'use client';
+
+import { useState, useRef, useEffect } from 'react';
+import { useAuth } from '@/context/auth-context';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Loader2, User, Camera } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+
+export default function ProfilePage() {
+    const { currentUser, updateUserProfile } = useAuth();
+    const { toast } = useToast();
+
+    const [displayName, setDisplayName] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        if (currentUser) {
+            setDisplayName(currentUser.displayName || '');
+        }
+    }, [currentUser]);
+
+    if (!currentUser) {
+        return (
+            <div className="flex h-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
+    
+    const handleAvatarClick = () => {
+        fileInputRef.current?.click();
+    };
+
+    const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        setIsUploading(true);
+        try {
+            const storage = getStorage();
+            const storageRef = ref(storage, `avatars/${currentUser.uid}/${file.name}`);
+            
+            const snapshot = await uploadBytes(storageRef, file);
+            const photoURL = await getDownloadURL(snapshot.ref);
+
+            await updateUserProfile({ photoURL });
+
+            toast({ title: "Foto de perfil atualizada!" });
+        } catch (error) {
+            console.error("Error uploading file:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Erro no Upload',
+                description: 'Não foi possível carregar a sua nova foto de perfil.',
+            });
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+
+    const handleSaveChanges = async () => {
+        if (displayName === currentUser.displayName) return;
+
+        setIsSaving(true);
+        try {
+            await updateUserProfile({ displayName });
+            toast({ title: "Perfil atualizado com sucesso!" });
+        } catch (error) {
+            console.error("Error updating profile:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Erro ao Salvar',
+                description: 'Não foi possível atualizar o seu perfil.',
+            });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <main className="flex-1 p-4 md:p-6 lg:p-8">
+            <div className="max-w-2xl mx-auto">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Perfil</CardTitle>
+                        <CardDescription>Personalize as informações da sua conta.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-8">
+                        <div className="flex items-center gap-6">
+                            <div className='relative'>
+                                <Avatar className="h-24 w-24 border-2 border-primary/50">
+                                    <AvatarImage src={currentUser.photoURL || undefined} alt={currentUser.displayName || 'User'} />
+                                    <AvatarFallback className="text-3xl">
+                                        <User />
+                                    </AvatarFallback>
+                                </Avatar>
+                                <Button 
+                                    size="icon" 
+                                    className="absolute bottom-0 right-0 rounded-full h-8 w-8"
+                                    onClick={handleAvatarClick}
+                                    disabled={isUploading}
+                                >
+                                    {isUploading ? <Loader2 className="h-4 w-4 animate-spin"/> : <Camera className="h-4 w-4" />}
+                                </Button>
+                                <input
+                                    type="file"
+                                    ref={fileInputRef}
+                                    onChange={handleFileChange}
+                                    className="hidden"
+                                    accept="image/png, image/jpeg"
+                                />
+                            </div>
+                            <div>
+                                <h2 className="text-2xl font-bold">{currentUser.displayName || 'Utilizador'}</h2>
+                                <p className="text-muted-foreground">{currentUser.email}</p>
+                            </div>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="displayName">Nome de Exibição</Label>
+                                <Input
+                                    id="displayName"
+                                    value={displayName}
+                                    onChange={(e) => setDisplayName(e.target.value)}
+                                    placeholder="Como quer ser chamado?"
+                                    disabled={isSaving}
+                                />
+                            </div>
+                            
+                            <Button onClick={handleSaveChanges} disabled={isSaving || displayName === (currentUser.displayName || '')}>
+                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Salvar Alterações
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </main>
+    );
+}

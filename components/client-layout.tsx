@@ -1,0 +1,69 @@
+
+'use client';
+
+import { useAuth } from '@/context/auth-context';
+import React, { useEffect } from 'react';
+import { Loader2 } from 'lucide-react';
+import { Sidebar } from '@/components/sidebar';
+import { Header } from '@/components/header';
+import { BottomBar } from '@/components/bottom-bar';
+import { usePathname, useRouter } from 'next/navigation';
+import { useMeeting } from '@/context/meeting-context';
+import LiveKitVideoContainer from '@/components/livekit-video';
+
+export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  const { currentUser, loading } = useAuth();
+  const { isInMeeting, meetingDetails, leaveMeeting } = useMeeting();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (loading) return;
+
+    const isAuthPage = pathname === '/login' || pathname === '/signup';
+
+    if (!currentUser && !isAuthPage) {
+      router.push('/login');
+    }
+    if (currentUser && isAuthPage) {
+      router.push('/');
+    }
+  }, [currentUser, loading, pathname, router]);
+
+  if (loading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const isAuthPage = pathname === '/login' || pathname === '/signup';
+  
+  if (isAuthPage) {
+    return <>{children}</>;
+  }
+
+  if (isInMeeting && meetingDetails) {
+    return (
+        <LiveKitVideoContainer
+          roomName={meetingDetails.roomName}
+          userName={meetingDetails.userName}
+          onLeave={leaveMeeting}
+        />
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen w-full">
+      <Sidebar />
+      <div className="flex flex-col w-full md:pl-20">
+        <Header />
+        <main className="flex flex-1 flex-col bg-background text-foreground pt-14 pb-20 md:pb-0">
+          {children}
+        </main>
+        <BottomBar />
+      </div>
+    </div>
+  );
+};
