@@ -119,7 +119,7 @@ export default function MeetingsPage() {
               <CardTitle>Resumos de Reuniões (IA)</CardTitle>
             </div>
             <CardDescription>
-              Aqui ficam os resumos inteligentes gerados pela IA após cada reunião.
+              Aqui ficam os resumos inteligentes gerados pela IA após cada reunião. Use o chat durante a chamada para anotar pontos-chave.
             </CardDescription>
           </CardHeader>
           <CardContent>

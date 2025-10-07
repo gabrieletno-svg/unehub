@@ -29,14 +29,20 @@ const prompt = ai.definePrompt({
   name: 'summarizeTranscriptPrompt',
   input: {schema: SummarizeTranscriptInputSchema},
   output: {schema: SummarizeTranscriptOutputSchema},
-  prompt: `You are an expert in summarizing meetings. Your task is to process a meeting's chat transcript.
+  prompt: `You are an expert meeting assistant. Your task is to process a meeting's chat transcript, where participants have noted down key information.
 
-Generate a concise summary that includes key points, decisions, and action items based on the provided text.
+Your goal is to generate a concise, well-structured summary. Focus on identifying and organizing:
+- **Key Points:** The main ideas and topics discussed.
+- **Decisions Made:** Any resolutions or agreements reached.
+- **Action Items:** Specific tasks assigned to individuals or the group.
+
+Format the output clearly using markdown (e.g., headings, bullet points).
 
 Chat Transcript:
 {{{transcript}}}
 
-Summary:`,
+---
+Structured Summary:`,
 });
 
 const summarizeTranscriptFlow = ai.defineFlow(

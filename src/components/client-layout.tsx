@@ -9,7 +9,7 @@ import { Header } from '@/components/header';
 import { BottomBar } from '@/components/bottom-bar';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMeeting } from '@/context/meeting-context';
-import LiveKitVideo from '@/components/livekit-video';
+import LiveKitVideoContainer from '@/components/livekit-video';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const { currentUser, loading } = useAuth();
@@ -46,7 +46,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   if (isInMeeting && meetingDetails) {
     return (
-        <LiveKitVideo
+        <LiveKitVideoContainer
           roomName={meetingDetails.roomName}
           userName={meetingDetails.userName}
           onLeave={leaveMeeting}
