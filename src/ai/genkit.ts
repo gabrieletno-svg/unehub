@@ -1,7 +1,7 @@
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/google-genai';
 
-// Retrieve the API key from environment variables.
+// Retrieve API key from environment variables.
 const geminiApiKey = process.env.GEMINI_API_KEY;
 
 // Throw a clear error if the API key is not configured.
