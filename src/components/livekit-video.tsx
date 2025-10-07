@@ -24,6 +24,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const [isSummarizing, setIsSummarizing] = useState(false);
+  // Utiliza o hook useChat para aceder ao estado e às mensagens do chat de forma fiável.
   const { chatMessages } = useChat();
 
 
