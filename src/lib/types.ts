@@ -2,6 +2,14 @@ import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
 
+export type UserProfile = {
+  uid: string;
+  email: string;
+  displayName?: string;
+  photoURL?: string;
+};
+
+
 export type Category = 'Trabalho' | 'Pessoal' | 'Ideias' | 'Urgente' | 'Reunião';
 
 export type Note = {
@@ -75,3 +83,23 @@ export type Column = {
   title: string;
   tasks: Task[];
 };
+
+export type Channel = {
+  id: string;
+  uid: string;
+  type: 'channel' | 'dm';
+  name: string;
+  unread: number;
+  online?: boolean;
+  avatar?: string;
+  members?: string[];
+};
+
+export type ChatMessage = {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar?: string;
+  text: string;
+  timestamp: Timestamp;
+}

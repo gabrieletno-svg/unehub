@@ -13,7 +13,9 @@ import {
   signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
-import { app, auth as firebaseAuth } from '@/lib/firebase'; // Import auth from your firebase config
+import { app, auth as firebaseAuth, db } from '@/lib/firebase';
+import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+
 
 const googleProvider = new GoogleAuthProvider();
 
@@ -37,6 +39,24 @@ export function useAuth() {
   return context;
 }
 
+const createUserInFirestore = async (user: User) => {
+    const userRef = doc(db, 'users', user.uid);
+    const docSnap = await getDoc(userRef);
+
+    if (!docSnap.exists()) {
+        const { displayName, email, photoURL } = user;
+        await setDoc(userRef, {
+            displayName,
+            email,
+            photoURL,
+            createdAt: serverTimestamp(),
+            lastLogin: serverTimestamp(),
+        });
+    } else {
+         await setDoc(userRef, { lastLogin: serverTimestamp() }, { merge: true });
+    }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,15 +64,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(firebaseAuth, (user) => {
       setCurrentUser(user);
+      if (user) {
+          createUserInFirestore(user);
+      }
       setLoading(false);
     });
 
     return () => unsubscribe();
   }, []); 
 
+  const handleAuthAction = async (authPromise: Promise<any>) => {
+      try {
+          const userCredential = await authPromise;
+          if (userCredential.user) {
+              await createUserInFirestore(userCredential.user);
+          }
+          return userCredential;
+      } catch (error) {
+          throw error;
+      }
+  };
+
   const updateUserProfile = async (updates: { displayName?: string; photoURL?: string }) => {
     if (firebaseAuth.currentUser) {
       await updateProfile(firebaseAuth.currentUser, updates);
+      // Also update in Firestore
+      const userRef = doc(db, 'users', firebaseAuth.currentUser.uid);
+      await setDoc(userRef, updates, { merge: true });
       // Manually update the state to trigger re-render
       setCurrentUser(prevUser => prevUser ? ({ ...prevUser, ...updates } as User) : null);
     }
@@ -61,10 +99,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({
     currentUser,
     loading,
-    login: (email, password) => signInWithEmailAndPassword(firebaseAuth, email, password),
-    signup: (email, password) => createUserWithEmailAndPassword(firebaseAuth, email, password),
+    login: (email, password) => handleAuthAction(signInWithEmailAndPassword(firebaseAuth, email, password)),
+    signup: (email, password) => handleAuthAction(createUserWithEmailAndPassword(firebaseAuth, email, password)),
     logout: () => signOut(firebaseAuth),
-    loginWithGoogle: () => signInWithPopup(firebaseAuth, googleProvider),
+    loginWithGoogle: () => handleAuthAction(signInWithPopup(firebaseAuth, googleProvider)),
     updateUserProfile,
   }), [currentUser, loading]);
 

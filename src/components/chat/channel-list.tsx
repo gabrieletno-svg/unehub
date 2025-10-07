@@ -1,30 +1,149 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Search, Hash } from 'lucide-react';
+import { Search, Hash, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import type { Channel, UserProfile } from '@/lib/types';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/context/auth-context';
 
-export type Channel = {
-  id: string;
-  type: 'channel' | 'dm';
-  name: string;
-  unread: number;
-  online?: boolean;
-  avatar?: string;
-};
 
 interface ChannelListProps {
   channels: Channel[];
   directMessages: Channel[];
   selectedChat: Channel | null;
   onSelectChat: (chat: Channel) => void;
+  onAddChannel: (name: string) => void;
+  onAddDirectMessage: (user: UserProfile) => void;
 }
 
-export function ChannelList({ channels, directMessages, selectedChat, onSelectChat }: ChannelListProps) {
+const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserProfile) => void }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [searchEmail, setSearchEmail] = useState('');
+    const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+    const { toast } = useToast();
+    const { currentUser } = useAuth();
+
+    const handleSearch = async () => {
+        if (!searchEmail.trim() || searchEmail.trim() === currentUser?.email) {
+            setSearchResults([]);
+            return;
+        };
+        setIsLoading(true);
+        try {
+            const q = query(collection(db, 'users'), where('email', '==', searchEmail.trim().toLowerCase()));
+            const querySnapshot = await getDocs(q);
+            const users = querySnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as UserProfile));
+            setSearchResults(users);
+             if (users.length === 0) {
+                toast({ variant: 'destructive', title: 'Nenhum utilizador encontrado.' });
+            }
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Erro ao procurar utilizador.' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleSelectUser = (user: UserProfile) => {
+        onAddDirectMessage(user);
+        setIsOpen(false);
+        setSearchEmail('');
+        setSearchResults([]);
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                 <Button variant="ghost" size="icon" className="h-6 w-6">
+                    <PlusCircle className="h-4 w-4 text-muted-foreground" />
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Nova Conversa</DialogTitle>
+                    <DialogDescription>Procure por um utilizador pelo e-mail para iniciar uma conversa.</DialogDescription>
+                </DialogHeader>
+                <div className="flex gap-2 mt-4">
+                    <Input 
+                        placeholder="email@exemplo.com"
+                        value={searchEmail}
+                        onChange={(e) => setSearchEmail(e.target.value)}
+                    />
+                    <Button onClick={handleSearch} disabled={isLoading}>Procurar</Button>
+                </div>
+                <div className="mt-4 space-y-2">
+                    {searchResults.map(user => (
+                        <div key={user.uid} onClick={() => handleSelectUser(user)} className="flex items-center gap-2 p-2 rounded-md hover:bg-accent cursor-pointer">
+                            <Avatar className="h-8 w-8">
+                                <AvatarImage src={user.photoURL || undefined} />
+                                <AvatarFallback>{user.displayName?.[0] || user.email[0]}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <p className="font-semibold">{user.displayName}</p>
+                                <p className="text-sm text-muted-foreground">{user.email}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
+
+const AddChannelDialog = ({ onAddChannel }: { onAddChannel: (name: string) => void }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [name, setName] = useState('');
+
+    const handleAdd = () => {
+        if (name.trim()) {
+            onAddChannel(name.trim());
+            setIsOpen(false);
+            setName('');
+        }
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-6 w-6">
+                    <PlusCircle className="h-4 w-4 text-muted-foreground" />
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Novo Canal de Setor</DialogTitle>
+                    <DialogDescription>Crie um novo canal para discussões em grupo.</DialogDescription>
+                </DialogHeader>
+                <div className="mt-4">
+                    <Label htmlFor="channel-name">Nome do Canal</Label>
+                    <Input 
+                        id="channel-name" 
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Ex: marketing-campanha-x"
+                    />
+                </div>
+                <DialogFooter className="mt-4">
+                    <Button onClick={handleAdd}>Criar Canal</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export function ChannelList({ channels, directMessages, selectedChat, onSelectChat, onAddChannel, onAddDirectMessage }: ChannelListProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
   const filterItems = (items: Channel[]) =>
@@ -80,9 +199,12 @@ export function ChannelList({ channels, directMessages, selectedChat, onSelectCh
         <div className="space-y-4 p-2">
           {/* Canais de Setor */}
           <div>
-            <h3 className="mb-2 px-3 text-xs font-semibold uppercase text-muted-foreground">
-              Canais de Setor
-            </h3>
+            <div className="flex justify-between items-center mb-2 px-3">
+                <h3 className="text-xs font-semibold uppercase text-muted-foreground">
+                Canais de Setor
+                </h3>
+                <AddChannelDialog onAddChannel={onAddChannel} />
+            </div>
             <div className="space-y-1">
               {filterItems(channels).map((channel) => (
                 <ListItem key={channel.id} item={channel} />
@@ -92,9 +214,12 @@ export function ChannelList({ channels, directMessages, selectedChat, onSelectCh
 
           {/* Mensagens Diretas */}
           <div>
-            <h3 className="mb-2 px-3 text-xs font-semibold uppercase text-muted-foreground">
-              Mensagens Diretas
-            </h3>
+            <div className="flex justify-between items-center mb-2 px-3">
+                <h3 className="text-xs font-semibold uppercase text-muted-foreground">
+                Mensagens Diretas
+                </h3>
+                <AddDMDialog onAddDirectMessage={onAddDirectMessage} />
+            </div>
             <div className="space-y-1">
               {filterItems(directMessages).map((dm) => (
                 <ListItem key={dm.id} item={dm} />

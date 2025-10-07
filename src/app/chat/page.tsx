@@ -1,37 +1,138 @@
 
 'use client';
 
-import React, { useState } from 'react';
-import { ChannelList, type Channel } from '@/components/chat/channel-list';
+import React, { useState, useEffect } from 'react';
+import { ChannelList } from '@/components/chat/channel-list';
 import { ConversationWindow } from '@/components/chat/conversation-window';
 import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
-
-
-// Mock data for demonstration
-const channels: Channel[] = [
-  { id: '1', type: 'channel', name: 'Desenvolvimento', unread: 3 },
-  { id: '2', type: 'channel', name: 'Marketing', unread: 0 },
-  { id: '3', type: 'channel', name: 'Design', unread: 1 },
-  { id: '4', type: 'channel', name: 'Vendas', unread: 0 },
-];
-
-const directMessages: Channel[] = [
-  { id: '5', type: 'dm', name: 'Alice', unread: 1, online: true, avatar: '/avatars/01.png' },
-  { id: '6', type: 'dm', name: 'Bob', unread: 0, online: false, avatar: '/avatars/02.png' },
-  { id: '7', type: 'dm', name: 'Charlie', unread: 0, online: true, avatar: '/avatars/03.png' },
-];
+import type { Channel, UserProfile } from '@/lib/types';
+import { useAuth } from '@/context/auth-context';
+import { useToast } from '@/hooks/use-toast';
+import {
+  collection,
+  query,
+  where,
+  onSnapshot,
+  addDoc,
+  serverTimestamp,
+  doc,
+  getDoc,
+  setDoc,
+} from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 export default function ChatPage() {
-  const [selectedChat, setSelectedChat] = useState<Channel | null>(channels[0]);
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [directMessages, setDirectMessages] = useState<Channel[]>([]);
+  const [selectedChat, setSelectedChat] = useState<Channel | null>(null);
+  
   const isMobile = useIsMobile();
+  const { currentUser } = useAuth();
+  const { toast } = useToast();
 
+  useEffect(() => {
+    if (!currentUser) return;
+
+    // Listener para canais de setor
+    const channelsQuery = query(collection(db, 'channels'));
+    const unsubscribeChannels = onSnapshot(channelsQuery, (snapshot) => {
+      const channelsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Channel));
+      setChannels(channelsData);
+    });
+
+    // Listener para conversas diretas
+    const dmsQuery = query(collection(db, 'directMessages'), where('members', 'array-contains', currentUser.uid));
+    const unsubscribeDMs = onSnapshot(dmsQuery, async (snapshot) => {
+      const dmsData: Channel[] = await Promise.all(snapshot.docs.map(async (docData) => {
+        const data = docData.data();
+        const otherUserId = data.members.find((uid: string) => uid !== currentUser.uid);
+        let name = 'Conversa';
+        let avatar = '';
+
+        if (otherUserId) {
+          const userDoc = await getDoc(doc(db, 'users', otherUserId));
+          if (userDoc.exists()) {
+            name = userDoc.data().displayName || userDoc.data().email;
+            avatar = userDoc.data().photoURL;
+          }
+        }
+        
+        return {
+          id: docData.id,
+          ...data,
+          name,
+          avatar,
+          type: 'dm'
+        } as Channel;
+      }));
+      setDirectMessages(dmsData);
+    });
+
+    return () => {
+      unsubscribeChannels();
+      unsubscribeDMs();
+    };
+  }, [currentUser]);
+  
+  
   const handleSelectChat = (chat: Channel) => {
     setSelectedChat(chat);
   };
+
+  const handleAddChannel = async (name: string) => {
+    if (!currentUser) return;
+    try {
+      await addDoc(collection(db, 'channels'), {
+        name,
+        type: 'channel',
+        createdBy: currentUser.uid,
+        createdAt: serverTimestamp(),
+      });
+      toast({ title: 'Canal criado com sucesso!' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Erro ao criar canal.' });
+    }
+  };
+
+  const handleAddDirectMessage = async (user: UserProfile) => {
+     if (!currentUser) return;
+
+    // Check if a DM already exists
+    const existingDM = directMessages.find(dm => dm.members?.includes(user.uid));
+    if (existingDM) {
+        setSelectedChat(existingDM);
+        return;
+    }
+
+    try {
+      const newDMRef = await addDoc(collection(db, 'directMessages'), {
+        type: 'dm',
+        members: [currentUser.uid, user.uid],
+        createdAt: serverTimestamp(),
+      });
+      
+      const newDM: Channel = {
+          id: newDMRef.id,
+          uid: newDMRef.id,
+          type: 'dm',
+          name: user.displayName || user.email,
+          avatar: user.photoURL,
+          members: [currentUser.uid, user.uid],
+          unread: 0,
+      }
+      setSelectedChat(newDM);
+
+      toast({ title: `Conversa com ${user.displayName} iniciada!` });
+    } catch (error) {
+        console.error(error);
+      toast({ variant: 'destructive', title: 'Erro ao iniciar conversa.' });
+    }
+  };
+
 
   const channelListComponent = (
     <ChannelList
@@ -39,6 +140,8 @@ export default function ChatPage() {
       directMessages={directMessages}
       selectedChat={selectedChat}
       onSelectChat={handleSelectChat}
+      onAddChannel={handleAddChannel}
+      onAddDirectMessage={handleAddDirectMessage}
     />
   );
   
@@ -52,6 +155,7 @@ export default function ChatPage() {
          ) : (
            <div className="flex-1">
               <ConversationWindow
+                key={selectedChat.id}
                 chat={selectedChat}
                 onBack={() => setSelectedChat(null)}
               />
@@ -63,18 +167,16 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-full border-t">
-      {/* Coluna 2: Canais & DMs */}
       <div className="hidden md:flex flex-col w-80 border-r bg-card/50">
         {channelListComponent}
       </div>
 
-      {/* Coluna 3: Janela de Conversa */}
       <div className="flex-1 flex flex-col">
         {selectedChat ? (
-          <ConversationWindow chat={selectedChat} />
+          <ConversationWindow key={selectedChat.id} chat={selectedChat} />
         ) : (
           <div className="flex flex-1 items-center justify-center text-muted-foreground">
-            <p>Selecione uma conversa para começar</p>
+            <p>Selecione ou crie uma conversa para começar</p>
           </div>
         )}
       </div>
