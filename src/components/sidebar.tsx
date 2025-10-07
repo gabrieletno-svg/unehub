@@ -2,7 +2,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { Home, Video, FileText, CheckCircle, BrainCircuit, Activity } from 'lucide-react';
+import { Home, Video, FileText, CheckCircle, BrainCircuit, MessageSquare, Activity } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/t
 const navItems = [
   { href: '/', label: 'Inicial', icon: Home },
   { href: '/meetings', label: 'Reuniões', icon: Video },
+  { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/notes', label: 'Notas', icon: FileText },
   { href: '/tasks', label: 'Tarefas', icon: CheckCircle },
   { href: '/uneai', label: 'UneAI', icon: BrainCircuit },
@@ -37,7 +38,7 @@ export function Sidebar() {
                   href={href}
                   className={cn(
                     'flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground md:h-8 md:w-8',
-                    pathname === href ? 'bg-accent text-accent-foreground' : ''
+                    pathname.startsWith(href) && href !== '/' || pathname === href ? 'bg-accent text-accent-foreground' : ''
                   )}
                 >
                   <Icon className="h-5 w-5" />
