@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "npm-run-all --parallel next:dev genkit:watch",
+    "next:dev": "next dev",
     "build": "NODE_ENV=production next build",
     "start": "npm-run-all --parallel start:next genkit:start",
     "start:next": "next start",
