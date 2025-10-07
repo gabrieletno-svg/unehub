@@ -28,7 +28,8 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
 
 
   const handleSummarizeAndLeave = useCallback(async () => {
-    const chatHistory = chatMessages.map(msg => `${msg.from?.identity}: ${msg.message}`).join('\n');
+    // Constrói o histórico do chat a partir das mensagens recebidas pelo hook useChat
+    const chatHistory = chatMessages.map(msg => `${msg.from?.identity || 'Desconhecido'}: ${msg.message}`).join('\n');
     
     if (!currentUser) {
       onLeave();
