@@ -43,20 +43,20 @@ export function useAuth() {
 
 const createUserInFirestore = async (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
-    const docSnap = await getDoc(userRef);
-
-    if (!docSnap.exists()) {
-        const { displayName, email, photoURL } = user;
-        await setDoc(userRef, {
-            displayName,
-            email,
-            photoURL,
-            createdAt: serverTimestamp(),
-            lastLogin: serverTimestamp(),
-        });
-    } else {
-         await setDoc(userRef, { lastLogin: serverTimestamp() }, { merge: true });
-    }
+    const { displayName, email, photoURL } = user;
+    
+    // Usar setDoc com merge: true garante que os dados são criados ou atualizados
+    // a cada login, mantendo o perfil do utilizador sincronizado.
+    await setDoc(userRef, {
+        displayName,
+        email,
+        photoURL,
+        lastLogin: serverTimestamp(),
+        // O `createdAt` só será definido se o documento não existir,
+        // graças à lógica interna do `serverTimestamp` em operações de `merge`.
+        // Para ser mais explícito, pode-se verificar a existência primeiro apenas para este campo.
+        createdAt: (await getDoc(userRef)).exists() ? undefined : serverTimestamp(),
+    }, { merge: true });
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -65,12 +65,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
       if (user) {
-        // Não aguardamos aqui para não bloquear a UI, mas garantimos que o setLoading(false)
-        // só acontece depois que o estado do utilizador é definido.
-        createUserInFirestore(db, user);
+        // Agora, esta função também atualiza os dados em cada login,
+        // garantindo que o perfil no Firestore está sempre sincronizado.
+        await createUserInFirestore(db, user);
       }
+      setCurrentUser(user);
       setLoading(false);
     });
 
