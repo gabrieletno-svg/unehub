@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (user) {
         // Não aguardamos aqui para não bloquear a UI, mas garantimos que o setLoading(false)
         // só acontece depois que o estado do utilizador é definido.
-        await createUserInFirestore(db, user);
+        createUserInFirestore(db, user);
       }
       setLoading(false);
     });
@@ -116,18 +116,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     db
   }), [currentUser, loading, auth, db]);
 
-  // O AuthProvider agora atua como um "portão".
-  // Ele renderiza um ecrã de carregamento em vez dos seus filhos
-  // até que o estado de autenticação inicial seja resolvido.
-  // A verificação `loading` aqui é a guarda principal contra "race conditions".
-  if (loading) {
-    return (
-        <div className="flex h-screen w-full items-center justify-center bg-background">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-    );
-  }
-
-  // Apenas quando o carregamento estiver concluído, renderizamos os componentes filhos.
+  // Apenas renderiza os filhos, o ClientLayout será responsável por mostrar o spinner.
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
