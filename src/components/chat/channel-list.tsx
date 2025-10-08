@@ -44,8 +44,7 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
         try {
             const term = searchTerm.trim();
             
-            // Firestore does not support 'OR' queries on different fields easily.
-            // We will perform two separate queries and merge the results.
+            // Duas consultas separadas para email e displayName
             const emailQuery = query(collection(db, 'users'), where('email', '==', term));
             const nameQuery = query(collection(db, 'users'), where('displayName', '==', term));
 
@@ -56,21 +55,18 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
 
             const usersMap = new Map<string, UserProfile>();
 
-            // Add results from email query
+            // Adiciona resultados da consulta de email ao Map
             emailSnapshot.forEach(doc => {
-                // Don't add the current user to the search results
-                if(doc.id !== currentUser.uid) {
-                  usersMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
-                }
+                usersMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
             });
 
-            // Add results from name query
+            // Adiciona resultados da consulta de nome ao Map (substitui se já existir, desduplicando)
             nameSnapshot.forEach(doc => {
-                // Don't add the current user to the search results
-                if(doc.id !== currentUser.uid) {
-                  usersMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
-                }
+                usersMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
             });
+            
+            // Remove o utilizador atual dos resultados
+            usersMap.delete(currentUser.uid);
 
             const users = Array.from(usersMap.values());
             
@@ -292,3 +288,5 @@ export function ChannelList({ channels, directMessages, selectedChat, onSelectCh
     </div>
   );
 }
+
+    
