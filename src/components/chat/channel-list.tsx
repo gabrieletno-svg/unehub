@@ -45,12 +45,13 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
         };
         setIsLoading(true);
         try {
+            const searchTermLower = searchTerm.trim().toLowerCase();
             const q = query(
                 collection(db, 'users'), 
                 or(
-                  where('email', '==', searchTerm.trim().toLowerCase()),
+                  where('email', '==', searchTerm.trim()),
                   where('displayName', '>=', searchTerm.trim()),
-                  where('displayName', '<=', searchTerm.trim() + '\uf8ff')
+                  where('displayName', '<', searchTerm.trim() + 'z')
                 )
             );
             const querySnapshot = await getDocs(q);
@@ -63,6 +64,7 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
             }
             setSearchResults(users);
         } catch (error) {
+            console.error(error);
             toast({ variant: 'destructive', title: 'Erro ao procurar utilizador.' });
         } finally {
             setIsLoading(false);
@@ -275,5 +277,3 @@ export function ChannelList({ channels, directMessages, selectedChat, onSelectCh
     </div>
   );
 }
-
-    
