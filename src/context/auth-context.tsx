@@ -44,7 +44,7 @@ export function useAuth() {
 const createUserInFirestore = (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
     const { displayName, photoURL } = user;
-    // Normalize email to lowercase for case-insensitive searching.
+    // Normalize email to lowercase for case-insensitive searching. This is critical.
     const email = user.email?.toLowerCase() || '';
     
     // Use setDoc with merge: true to create or update the user document.

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useCallback } from 'react';
@@ -19,19 +20,18 @@ interface SearchUserModalProps {
 
 /**
  * Firestore Data Structure for User Search
- * Collection: /users (or the path defined in USERS_COLLECTION_PATH)
+ * Collection: /users 
  * This collection stores user profile information. Each document ID is the user's UID from Firebase Auth.
  *
  * Document: {uid} -> {
- *   email: "user@example.com", (string, used for exact match search)
- *   displayName: "User Name", (string, used for exact match search)
+ *   email: "user@example.com", (string, SHOULD BE STORED IN LOWERCASE)
+ *   displayName: "User Name", (string)
  *   uid: "firebase-auth-uid" (string, the user's unique ID)
  *   ... other fields
  * }
  */
 const searchUserByQuery = async (db: Firestore, searchTerm: string, currentUserUid: string): Promise<UserProfile | null> => {
     // --- Critical Search Configurations ---
-    // Adjust these variables if your Firestore structure is different.
     const USERS_COLLECTION_PATH = 'users';
     const EMAIL_FIELD_NAME = 'email';
     const DISPLAY_NAME_FIELD_NAME = 'displayName';
@@ -46,6 +46,7 @@ const searchUserByQuery = async (db: Firestore, searchTerm: string, currentUserU
     
     if (!searchTerm.trim()) return null;
     const term = searchTerm.trim();
+    // Normalize search term for email to be case-insensitive, matching the stored data.
     const lowercasedTerm = term.toLowerCase();
 
     try {
@@ -165,7 +166,7 @@ export function SearchUserModal({ isOpen, onClose, onUserSelect }: SearchUserMod
                 
                 <div className="h-24 flex flex-col items-center justify-center">
                     {status === 'not_found' && (
-                        <p className="text-destructive">Nenhum utilizador encontrado.</p>
+                        <p className="text-sm text-destructive">Nenhum utilizador encontrado.</p>
                     )}
                     {status === 'found' && foundUser && (
                          <div className="flex flex-col items-center justify-center h-full gap-3 w-full">
