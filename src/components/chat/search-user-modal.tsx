@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useCallback } from 'react';
@@ -54,32 +53,45 @@ const searchUserByQuery = async (db: Firestore, searchTerm: string, currentUserU
         
         // Tentativa 1 (Prioridade): Busca exata por email (normalizado para minúsculas)
         const emailQuery = query(usersRef, where(EMAIL_FIELD_NAME, '==', lowercasedTerm));
-        const emailSnapshot = await getDocs(emailQuery);
-
-        if (emailSnapshot.size > 0) {
-            console.log(`Sucesso na busca por E-mail: ${emailSnapshot.size} resultado(s) encontrado(s).`);
-            const userDoc = emailSnapshot.docs.find(doc => doc.id !== currentUserUid); // Encontra o primeiro que não seja o próprio usuário
-            if(userDoc) {
-                console.log("--- Fim da Busca (Usuário encontrado por E-mail) ---");
-                return { uid: userDoc.id, ...userDoc.data() } as UserProfile;
-            }
-        } else {
-             console.log("Falha na busca por E-mail: 0 resultados.");
-        }
-
+        
         // Tentativa 2 (Alternativa): Busca exata por nome
         const nameQuery = query(usersRef, where(DISPLAY_NAME_FIELD_NAME, '==', term));
-        const nameSnapshot = await getDocs(nameQuery);
-        
-        if (nameSnapshot.size > 0) {
-            console.log(`Sucesso na busca por Nome: ${nameSnapshot.size} resultado(s) encontrado(s).`);
-            const userDoc = nameSnapshot.docs.find(doc => doc.id !== currentUserUid); // Encontra o primeiro que não seja o próprio usuário
-             if(userDoc) {
-                console.log("--- Fim da Busca (Usuário encontrado por Nome) ---");
-                return { uid: userDoc.id, ...userDoc.data() } as UserProfile;
-            }
+
+        const [emailSnapshot, nameSnapshot] = await Promise.all([
+            getDocs(emailQuery),
+            getDocs(nameQuery),
+        ]);
+
+        if (emailSnapshot.empty) {
+            console.log("Falha na busca por E-mail: 0 resultados.");
         } else {
-             console.log("Falha na busca por Nome: 0 resultados.");
+            console.log(`Sucesso na busca por E-mail: ${emailSnapshot.size} resultado(s) encontrado(s).`);
+        }
+        
+        if (nameSnapshot.empty) {
+            console.log("Falha na busca por Nome: 0 resultados.");
+        } else {
+            console.log(`Sucesso na busca por Nome: ${nameSnapshot.size} resultado(s) encontrado(s).`);
+        }
+        
+        const userMap = new Map<string, UserProfile>();
+
+        emailSnapshot.forEach(doc => {
+            if (doc.id !== currentUserUid) {
+                userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
+            }
+        });
+
+        nameSnapshot.forEach(doc => {
+            if (doc.id !== currentUserUid) {
+                userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
+            }
+        });
+
+        if (userMap.size > 0) {
+            const foundUser = userMap.values().next().value; // Retorna o primeiro utilizador encontrado
+            console.log("--- Fim da Busca (Usuário encontrado) ---");
+            return foundUser;
         }
 
         console.log("--- Fim da Busca (Nenhum usuário encontrado) ---");
