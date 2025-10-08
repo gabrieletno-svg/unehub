@@ -1,6 +1,9 @@
 
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApps, getApp, type FirebaseOptions } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+
 
 // Your web app's Firebase configuration
 // In the App Router, publicRuntimeConfig is not available on the client.
@@ -29,4 +32,8 @@ for (const [key, value] of Object.entries(firebaseConfig)) {
 // This pattern ensures that initializeApp is called only once.
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-export { app };
+// Initialize and export Firebase services as singletons
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+export { app, auth, db };

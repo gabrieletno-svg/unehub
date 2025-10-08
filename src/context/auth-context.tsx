@@ -3,7 +3,6 @@
 
 import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
 import {
-  getAuth,
   onAuthStateChanged,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -14,9 +13,8 @@ import {
   updateProfile,
   Auth,
 } from 'firebase/auth';
-import { app } from '@/lib/firebase'; // Apenas o app
-import { getFirestore, doc, setDoc, getDoc, serverTimestamp, Firestore } from 'firebase/firestore';
-import { Loader2 } from 'lucide-react';
+import { auth, db } from '@/lib/firebase'; // Import singletons
+import { doc, setDoc, getDoc, serverTimestamp, Firestore } from 'firebase/firestore';
 
 
 const googleProvider = new GoogleAuthProvider();
@@ -65,11 +63,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Inicializa o auth e o db aqui e garante que são as mesmas instâncias
-  const auth = useMemo(() => getAuth(app), []);
-  const db = useMemo(() => getFirestore(app), []);
-
-
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
@@ -82,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => unsubscribe();
-  }, [auth, db]); 
+  }, []); 
 
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
@@ -114,8 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     updateUserProfile,
     auth,
     db
-  }), [currentUser, loading, auth, db]);
+  }), [currentUser, loading]);
 
-  // Apenas renderiza os filhos, o ClientLayout será responsável por mostrar o spinner.
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
