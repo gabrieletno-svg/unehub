@@ -86,13 +86,17 @@ export type Column = {
 
 export type Channel = {
   id: string;
-  uid: string;
+  uid: string; // Kept for some legacy components, id is preferred
   type: 'channel' | 'dm';
   name: string;
-  unread: number;
+  unreadCount?: { [key: string]: number }; // Maps userId to unread count
   online?: boolean;
   avatar?: string;
   members?: string[];
+  lastMessage?: {
+      text: string;
+      timestamp: Timestamp;
+  }
 };
 
 export type ChatMessage = {

@@ -35,8 +35,11 @@ const AddDMDialog = ({ onAddDirectMessage, onSelectChat }: { onAddDirectMessage:
     const { currentUser, db } = useAuth();
 
     const handleSearch = async () => {
-        if (!searchEmail.trim() || searchEmail.trim().toLowerCase() === currentUser?.email?.toLowerCase()) {
+        if (!currentUser || !db || !searchEmail.trim() || searchEmail.trim().toLowerCase() === currentUser.email?.toLowerCase()) {
             setSearchResults([]);
+            if (searchEmail.trim().toLowerCase() === currentUser.email?.toLowerCase()) {
+              toast({ variant: 'default', title: 'Não pode iniciar uma conversa consigo mesmo.'});
+            }
             return;
         };
         setIsLoading(true);
@@ -158,39 +161,44 @@ const AddChannelDialog = ({ onAddChannel }: { onAddChannel: (name: string) => vo
 
 export function ChannelList({ channels, directMessages, selectedChat, onSelectChat, onAddChannel, onAddDirectMessage }: ChannelListProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const { currentUser } = useAuth();
 
   const filterItems = (items: Channel[]) =>
     items.filter((item) => item.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
-  const ListItem = ({ item }: { item: Channel }) => (
-    <button
-      onClick={() => onSelectChat(item)}
-      className={cn(
-        'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors',
-        selectedChat?.id === item.id ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/80'
-      )}
-    >
-      {item.type === 'channel' ? (
-        <Hash className="h-5 w-5 text-muted-foreground" />
-      ) : (
-        <div className="relative">
-          <Avatar className="h-8 w-8">
-            <AvatarImage src={item.avatar} alt={item.name} />
-            <AvatarFallback>{item.name?.charAt(0)?.toUpperCase() || '?'}</AvatarFallback>
-          </Avatar>
-          {item.online && (
-            <span className="absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-card" />
-          )}
-        </div>
-      )}
-      <span className="flex-1 truncate font-medium">{item.name}</span>
-      {item.unread > 0 && (
-        <Badge className="flex h-5 w-5 items-center justify-center rounded-full bg-primary p-0 text-xs text-primary-foreground">
-          {item.unread}
-        </Badge>
-      )}
-    </button>
-  );
+  const ListItem = ({ item }: { item: Channel }) => {
+    const unreadCount = currentUser ? item.unreadCount?.[currentUser.uid] || 0 : 0;
+    
+    return (
+      <button
+        onClick={() => onSelectChat(item)}
+        className={cn(
+          'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors',
+          selectedChat?.id === item.id ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/80'
+        )}
+      >
+        {item.type === 'channel' ? (
+          <Hash className="h-5 w-5 text-muted-foreground" />
+        ) : (
+          <div className="relative">
+            <Avatar className="h-8 w-8">
+              <AvatarImage src={item.avatar} alt={item.name} />
+              <AvatarFallback>{item.name?.charAt(0)?.toUpperCase() || '?'}</AvatarFallback>
+            </Avatar>
+            {item.online && (
+              <span className="absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-card" />
+            )}
+          </div>
+        )}
+        <span className="flex-1 truncate font-medium">{item.name}</span>
+        {unreadCount > 0 && (
+          <Badge className="flex h-5 items-center justify-center rounded-full bg-primary p-1.5 text-xs text-primary-foreground">
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </Badge>
+        )}
+      </button>
+    );
+  };
 
   return (
     <div className="flex h-full flex-col">

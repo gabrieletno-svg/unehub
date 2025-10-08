@@ -1,3 +1,4 @@
+
 'use client';
 
 import { cn } from '@/lib/utils';
@@ -5,6 +6,7 @@ import { Home, Video, FileText, CheckCircle, BrainCircuit, MessageSquare } from 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useChatNotifications } from '@/hooks/use-chat-notifications';
 
 
 const navItems = [
@@ -38,6 +40,8 @@ const navItems = [
 export function BottomBar() {
   const pathname = usePathname();
   const isMobile = useIsMobile();
+  const { totalUnreadCount } = useChatNotifications();
+
 
   if (!isMobile) {
     return null;
@@ -57,11 +61,16 @@ export function BottomBar() {
             key={label}
             href={href}
             className={cn(
-                'inline-flex flex-col items-center justify-center px-5 hover:bg-accent group',
-                pathname.startsWith(href) && href !== '/' || pathname === href ? 'text-primary' : 'text-muted-foreground'
+                'relative inline-flex flex-col items-center justify-center px-5 hover:bg-accent group',
+                (pathname.startsWith(href) && href !== '/') || pathname === href ? 'text-primary' : 'text-muted-foreground'
             )}
           >
             <Icon className="w-5 h-5 mb-1" />
+             {label === 'Chat' && totalUnreadCount > 0 && (
+                <span className="absolute top-1 right-3 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] text-destructive-foreground">
+                    {totalUnreadCount > 9 ? '9+' : totalUnreadCount}
+                </span>
+             )}
             <span className="text-xs">{label}</span>
           </Link>
         ))}

@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { ChannelList } from '@/components/chat/channel-list';
 import { ConversationWindow } from '@/components/chat/conversation-window';
-import { Menu } from 'lucide-react';
+import { Menu, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
@@ -21,7 +21,11 @@ import {
   serverTimestamp,
   doc,
   getDoc,
-  setDoc,
+  writeBatch,
+  getDocs,
+  limit,
+  orderBy,
+  updateDoc
 } from 'firebase/firestore';
 
 
@@ -34,6 +38,7 @@ export default function ChatPage() {
   const isMobile = useIsMobile();
   const { currentUser, db } = useAuth();
   const { toast } = useToast();
+  
 
   useEffect(() => {
     if (!currentUser || !db) return;
@@ -46,7 +51,11 @@ export default function ChatPage() {
     });
 
     // Listener para conversas diretas
-    const dmsQuery = query(collection(db, 'directMessages'), where('members', 'array-contains', currentUser.uid));
+    const dmsQuery = query(
+        collection(db, 'directMessages'), 
+        where('members', 'array-contains', currentUser.uid)
+    );
+
     const unsubscribeDMs = onSnapshot(dmsQuery, async (snapshot) => {
       const dmsData: Channel[] = await Promise.all(snapshot.docs.map(async (docData) => {
         const data = docData.data();
@@ -83,11 +92,17 @@ export default function ChatPage() {
     };
   }, [currentUser, db]);
   
-  
-  const handleSelectChat = (chat: Channel) => {
+  const handleSelectChat = async (chat: Channel) => {
     setSelectedChat(chat);
     if (isMobile) {
       setIsSheetOpen(false);
+    }
+    // Marcar mensagens como lidas
+    if (currentUser && db && chat.unreadCount && chat.unreadCount[currentUser.uid] > 0) {
+      const chatRef = doc(db, chat.type === 'channel' ? 'channels' : 'directMessages', chat.id);
+      await updateDoc(chatRef, {
+        [`unreadCount.${currentUser.uid}`]: 0
+      });
     }
   };
 
@@ -99,6 +114,8 @@ export default function ChatPage() {
         type: 'channel',
         createdBy: currentUser.uid,
         createdAt: serverTimestamp(),
+        members: [currentUser.uid],
+        unreadCount: { [currentUser.uid]: 0 },
       });
       toast({ title: 'Canal criado com sucesso!' });
     } catch (error) {
@@ -109,29 +126,38 @@ export default function ChatPage() {
   const handleAddDirectMessage = async (user: UserProfile) => {
      if (!currentUser || !db) return;
 
-    // Check if a DM already exists
-    const existingDM = directMessages.find(dm => dm.members?.includes(user.uid));
-    if (existingDM) {
-        handleSelectChat(existingDM);
+    // Combinação de UIDs para um ID de documento consistente
+    const dmId = [currentUser.uid, user.uid].sort().join('_');
+    const dmRef = doc(db, 'directMessages', dmId);
+    const dmSnap = await getDoc(dmRef);
+
+    if (dmSnap.exists()) {
+        handleSelectChat(dmSnap.data() as Channel);
         return;
     }
 
     try {
-      const newDMRef = await addDoc(collection(db, 'directMessages'), {
+      const newDMData = {
+        id: dmId,
+        uid: dmId,
         type: 'dm',
+        name: user.displayName || user.email, // Será atualizado dinamicamente no cliente
+        avatar: user.photoURL,
         members: [currentUser.uid, user.uid],
+        unreadCount: {
+            [currentUser.uid]: 0,
+            [user.uid]: 0
+        },
         createdAt: serverTimestamp(),
-      });
-      
-      const newDM: Channel = {
-          id: newDMRef.id,
-          uid: newDMRef.id,
-          type: 'dm',
-          name: user.displayName || user.email,
-          avatar: user.photoURL,
-          members: [currentUser.uid, user.uid],
-          unread: 0,
       }
+      
+      await setDoc(dmRef, newDMData);
+
+      const newDM = {
+          ...newDMData,
+          id: dmId, // Garantir que o id está aqui para o cliente
+      } as Channel
+
       handleSelectChat(newDM);
 
       toast({ title: `Conversa com ${user.displayName || user.email} iniciada!` });
@@ -178,7 +204,8 @@ export default function ChatPage() {
               />
             ) : (
               <div className="flex flex-1 items-center justify-center text-center">
-                <div className='flex flex-col items-center gap-2'>
+                <div className='flex flex-col items-center gap-4'>
+                  <MessageSquare className="w-16 h-16 text-muted-foreground/50" />
                   <p className="text-muted-foreground">Selecione uma conversa para começar</p>
                   <Button onClick={() => setIsSheetOpen(true)}>
                     <Menu className="mr-2 h-4 w-4" />
@@ -203,7 +230,10 @@ export default function ChatPage() {
           <ConversationWindow key={selectedChat.id} chat={selectedChat} />
         ) : (
           <div className="flex flex-1 items-center justify-center text-muted-foreground">
-            <p>Selecione ou crie uma conversa para começar</p>
+             <div className='flex flex-col items-center gap-4'>
+                <MessageSquare className="w-20 h-20 text-muted-foreground/50" />
+                <p>Selecione ou crie uma conversa para começar</p>
+            </div>
           </div>
         )}
       </div>

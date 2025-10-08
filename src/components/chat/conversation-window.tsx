@@ -1,17 +1,30 @@
 
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Paperclip, Send, Users, ArrowLeft, Loader2 } from 'lucide-react';
-import type { Channel, ChatMessage } from '@/lib/types';
+import { Paperclip, Send, Users, ArrowLeft, Loader2, Trash2 } from 'lucide-react';
+import type { Channel, ChatMessage as MessageType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/auth-context';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
+import { 
+    collection, 
+    query, 
+    orderBy, 
+    onSnapshot, 
+    addDoc, 
+    serverTimestamp, 
+    doc, 
+    getDoc, 
+    writeBatch,
+    updateDoc,
+    deleteDoc
+} from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 
 interface ConversationWindowProps {
@@ -19,10 +32,43 @@ interface ConversationWindowProps {
   onBack?: () => void;
 }
 
+const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: { message: MessageType, isCurrentUser: boolean, chat: Channel, onDelete: (id: string) => void }) => {
+    return (
+        <div className={cn('flex items-end gap-3 group', isCurrentUser && 'flex-row-reverse')}>
+            <Avatar className="h-8 w-8">
+                <AvatarImage src={message.senderAvatar} alt={message.senderName} />
+                <AvatarFallback>{message.senderName?.charAt(0) || 'U'}</AvatarFallback>
+            </Avatar>
+            <div className="flex items-end gap-2">
+                <div
+                    className={cn(
+                        'max-w-xs rounded-xl px-4 py-2 md:max-w-md break-words',
+                        isCurrentUser
+                            ? 'rounded-br-none bg-primary text-primary-foreground'
+                            : 'rounded-bl-none bg-card text-card-foreground'
+                    )}
+                >
+                    {chat.type === 'channel' && !isCurrentUser && (
+                        <p className="text-xs font-bold text-primary/80 mb-1">{message.senderName}</p>
+                    )}
+                    <p className="text-sm whitespace-pre-wrap">{message.text}</p>
+                </div>
+                 {isCurrentUser && (
+                    <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100" onClick={() => onDelete(message.id)}>
+                        <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive"/>
+                    </Button>
+                 )}
+            </div>
+        </div>
+    );
+});
+MemoizedMessage.displayName = 'MemoizedMessage';
+
 export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
   const { currentUser, db } = useAuth();
+  const { toast } = useToast();
   const isMobile = useIsMobile();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<MessageType[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const scrollViewportRef = useRef<HTMLDivElement>(null);
@@ -34,22 +80,26 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
         return;
     };
 
+    setIsLoading(true);
     const collectionName = chat.type === 'channel' ? `channels/${chat.id}/messages` : `directMessages/${chat.id}/messages`;
-    
     const messagesQuery = query(collection(db, collectionName), orderBy('timestamp', 'asc'));
     
     const unsubscribe = onSnapshot(messagesQuery, async (snapshot) => {
-        const newMessages: ChatMessage[] = await Promise.all(snapshot.docs.map(async (docData) => {
+        const newMessages: MessageType[] = await Promise.all(snapshot.docs.map(async (docData) => {
             const data = docData.data();
             let senderName = data.senderName;
             let senderAvatar = data.senderAvatar;
 
-            // Cache for user data to avoid repeated Firestore reads
             if ((!senderName || !senderAvatar) && db) {
-                const userDoc = await getDoc(doc(db, 'users', data.senderId));
-                if(userDoc.exists()) {
-                    senderName = userDoc.data().displayName || userDoc.data().email;
-                    senderAvatar = userDoc.data().photoURL;
+                try {
+                    const userDoc = await getDoc(doc(db, 'users', data.senderId));
+                    if(userDoc.exists()) {
+                        senderName = userDoc.data().displayName || userDoc.data().email;
+                        senderAvatar = userDoc.data().photoURL;
+                    }
+                } catch(e) {
+                    console.error("Error fetching sender details:", e);
+                    senderName = "Utilizador desconhecido"
                 }
             }
             return {
@@ -57,21 +107,21 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
                 ...data,
                 senderName,
                 senderAvatar
-            } as ChatMessage;
+            } as MessageType;
         }));
         
         setMessages(newMessages);
         setIsLoading(false);
     }, (error) => {
-        console.error(error);
+        console.error("Error fetching messages:", error);
+        toast({ variant: 'destructive', title: 'Erro ao carregar mensagens.' });
         setIsLoading(false);
     });
 
     return () => unsubscribe();
-  }, [chat.id, chat.type, db]);
+  }, [chat.id, chat.type, db, toast]);
 
   useEffect(() => {
-    // Scroll to bottom when messages change
     if (scrollViewportRef.current) {
       scrollViewportRef.current.scrollTop = scrollViewportRef.current.scrollHeight;
     }
@@ -81,17 +131,58 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
     if (!newMessage.trim() || !currentUser || !db) return;
 
     const collectionName = chat.type === 'channel' ? `channels/${chat.id}/messages` : `directMessages/${chat.id}/messages`;
+    const chatRef = doc(db, chat.type === 'channel' ? 'channels' : 'directMessages', chat.id);
     
-    await addDoc(collection(db, collectionName), {
+    const messageData = {
       text: newMessage,
       senderId: currentUser.uid,
-      senderName: currentUser.displayName,
+      senderName: currentUser.displayName || currentUser.email,
       senderAvatar: currentUser.photoURL,
       timestamp: serverTimestamp(),
-    });
+    };
     
+    // Increment unread count for other members
+    const unreadCountUpdates: {[key: string]: any} = {};
+    chat.members?.forEach(memberId => {
+        if (memberId !== currentUser.uid) {
+            unreadCountUpdates[`unreadCount.${memberId}`] = (chat.unreadCount?.[memberId] || 0) + 1;
+        }
+    });
+
+    const batch = writeBatch(db);
+    batch.set(doc(collection(db, collectionName)), messageData);
+    batch.update(chatRef, { 
+        ...unreadCountUpdates,
+        lastMessage: {
+            text: newMessage,
+            timestamp: serverTimestamp()
+        }
+    });
+
+    await batch.commit();
     setNewMessage('');
   };
+  
+  const handleDeleteMessage = async (messageId: string) => {
+      if (!db || !chat.id) return;
+      if (!confirm("Tem a certeza que quer apagar esta mensagem?")) return;
+
+      const collectionName = chat.type === 'channel' ? `channels/${chat.id}/messages` : `directMessages/${chat.id}/messages`;
+      const messageRef = doc(db, collectionName, messageId);
+
+      try {
+          await deleteDoc(messageRef);
+          toast({ title: "Mensagem apagada." });
+      } catch (error) {
+          console.error("Error deleting message:", error);
+          toast({ variant: 'destructive', title: "Erro ao apagar mensagem." });
+      }
+  }
+
+  const memoizedMessages = useMemo(() => messages.map((message) => {
+    const isCurrentUser = message.senderId === currentUser?.uid;
+    return <MemoizedMessage key={message.id} message={message} isCurrentUser={isCurrentUser} chat={chat} onDelete={handleDeleteMessage} />;
+  }), [messages, currentUser?.uid, chat, handleDeleteMessage]);
 
 
   return (
@@ -126,7 +217,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
 
       {/* Messages Area */}
       <ScrollArea className="flex-1 p-4" viewportRef={scrollViewportRef}>
-        <div className="space-y-6">
+        <div className="space-y-4">
           {isLoading ? (
               <div className="flex justify-center items-center h-full">
                   <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -137,38 +228,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
                   <p>Seja o primeiro a dizer olá!</p>
               </div>
           ) : (
-            messages.map((message) => {
-                const isCurrentUser = message.senderId === currentUser?.uid;
-                return (
-                <div
-                    key={message.id}
-                    className={cn('flex items-end gap-3', isCurrentUser && 'flex-row-reverse')}
-                >
-                    <Avatar className="h-8 w-8">
-                    <AvatarImage src={message.senderAvatar} alt={message.senderName} />
-                    <AvatarFallback>{message.senderName?.charAt(0) || 'U'}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col">
-                    <div
-                        className={cn(
-                        'max-w-xs rounded-xl px-4 py-2 md:max-w-md',
-                        isCurrentUser
-                            ? 'rounded-br-none bg-primary text-primary-foreground'
-                            : 'rounded-bl-none bg-card text-card-foreground'
-                        )}
-                    >
-                        {chat.type === 'channel' && !isCurrentUser && (
-                        <p className="text-xs font-bold text-primary/80 mb-1">{message.senderName}</p>
-                        )}
-                        <p className="text-sm">{message.text}</p>
-                    </div>
-                    <span className={cn("mt-1 text-xs text-muted-foreground", isCurrentUser ? "text-right" : "text-left")}>
-                        {message.timestamp?.toDate().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) || 'Enviando...'}
-                    </span>
-                    </div>
-                </div>
-                );
-            })
+            memoizedMessages
           )}
         </div>
       </ScrollArea>
@@ -187,7 +247,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
             <Button variant="ghost" size="icon">
               <Paperclip className="h-5 w-5 text-muted-foreground" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={handleSendMessage}>
+            <Button variant="ghost" size="icon" onClick={handleSendMessage} disabled={!newMessage.trim()}>
               <Send className="h-5 w-5 text-muted-foreground" />
             </Button>
           </div>
