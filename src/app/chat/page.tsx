@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { getAuth, onAuthStateChanged, signInAnonymously, type User } from 'firebase/auth';
-import { app } from '@/lib/firebase'; // Assuming your firebase app instance is exported from here
+import { app } from '@/lib/firebase'; // Assumindo que a sua instância da app Firebase é exportada daqui
 import PubNub from 'pubnub';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,12 +12,12 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Send, Loader2, MessageSquare, User as UserIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// --- CONFIGURATION ---
+// --- CONFIGURAÇÃO ---
 // Chaves de API da PubNub fornecidas por si.
 const PUB_KEY = 'pub-c-80effd9c-090e-4e59-9870-f5b92773277b';
 const SUB_KEY = 'sub-c-96fc744f-bcaf-4149-881d-2b629dc6a61e';
 
-// --- MAIN DIAGNOSTIC COMPONENT ---
+// --- COMPONENTE PRINCIPAL DE DIAGNÓSTICO ---
 export default function ChatDiagnosticsPage() {
   const [user, setUser] = useState<User | null>(null);
   const [pubnubClient, setPubnubClient] = useState<PubNub | null>(null);
