@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import type { Channel, UserProfile } from '@/lib/types';
-import { collection, query, where, getDocs, or } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/auth-context';
 import { useChatNotifications } from '@/hooks/use-chat-notifications';
@@ -45,19 +45,34 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
         };
         setIsLoading(true);
         try {
-            const searchTermLower = searchTerm.trim().toLowerCase();
-            const q = query(
-                collection(db, 'users'), 
-                or(
-                  where('email', '==', searchTerm.trim()),
-                  where('displayName', '>=', searchTerm.trim()),
-                  where('displayName', '<', searchTerm.trim() + 'z')
-                )
+            const term = searchTerm.trim();
+            
+            const emailQuery = query(collection(db, 'users'), where('email', '==', term));
+            
+            const nameQuery = query(collection(db, 'users'), 
+                where('displayName', '>=', term),
+                where('displayName', '<=', term + '\uf8ff')
             );
-            const querySnapshot = await getDocs(q);
-            const users = querySnapshot.docs
-                .map(doc => ({ uid: doc.id, ...doc.data() } as UserProfile))
-                .filter(user => user.uid !== currentUser.uid); // Filtra o próprio utilizador
+
+            const [emailSnapshot, nameSnapshot] = await Promise.all([
+                getDocs(emailQuery),
+                getDocs(nameQuery),
+            ]);
+
+            const usersMap = new Map<string, UserProfile>();
+
+            emailSnapshot.forEach(doc => {
+                if(doc.id !== currentUser.uid) {
+                  usersMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
+                }
+            });
+            nameSnapshot.forEach(doc => {
+                if(doc.id !== currentUser.uid) {
+                  usersMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
+                }
+            });
+
+            const users = Array.from(usersMap.values());
             
             if (users.length === 0) {
                 toast({ variant: 'destructive', title: 'Nenhum utilizador encontrado.' });
