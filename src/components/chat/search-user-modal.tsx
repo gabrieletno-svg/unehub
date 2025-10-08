@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useAuth } from '@/context/auth-context';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { collection, query, where, getDocs, Firestore } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -20,57 +20,74 @@ interface SearchUserModalProps {
 
 /**
  * Firestore Data Structure for User Search
- * Collection: /users
+ * Collection: /users (or the path defined in USERS_COLLECTION_PATH)
  * This collection stores user profile information. Each document ID is the user's UID from Firebase Auth.
- * 
+ *
  * Document: {uid} -> {
  *   email: "user@example.com", (string, used for exact match search)
  *   displayName: "User Name", (string, used for exact match search)
- *   photoURL: "http://...", (string, user's avatar)
  *   uid: "firebase-auth-uid" (string, the user's unique ID)
  *   ... other fields
  * }
  */
-const searchUserByQuery = async (db: any, searchTerm: string, currentUserUid: string): Promise<UserProfile | null> => {
+const searchUserByQuery = async (db: Firestore, searchTerm: string, currentUserUid: string): Promise<UserProfile | null> => {
+    // --- Critical Search Configurations ---
+    // Adjust these variables if your Firestore structure is different.
+    const USERS_COLLECTION_PATH = 'users';
+    const EMAIL_FIELD_NAME = 'email';
+    const DISPLAY_NAME_FIELD_NAME = 'displayName';
+    // --- End of Configurations ---
+
+    // Advanced Debug Logs
+    console.log("--- Iniciando Busca de Usuário ---");
+    console.log("Caminho da Coleção:", USERS_COLLECTION_PATH);
+    console.log("Campo de E-mail:", EMAIL_FIELD_NAME);
+    console.log("Campo de Nome:", DISPLAY_NAME_FIELD_NAME);
+    console.log("Termo Buscado:", searchTerm);
+    
     if (!searchTerm.trim()) return null;
     const term = searchTerm.trim();
-    
-    // As a best practice for email searching, we should normalize to lowercase
     const lowercasedTerm = term.toLowerCase();
 
     try {
-        const usersRef = collection(db, 'users');
+        const usersRef = collection(db, USERS_COLLECTION_PATH);
         
-        // Firestore queries are case-sensitive. The most reliable way is to query for both
-        // the exact term (for displayName) and the lowercased term (for email).
-        const emailQuery = query(usersRef, where('email', '==', lowercasedTerm));
-        const nameQuery = query(usersRef, where('displayName', '==', term));
+        // Tentativa 1 (Prioridade): Busca exata por email
+        const emailQuery = query(usersRef, where(EMAIL_FIELD_NAME, '==', lowercasedTerm));
+        const emailSnapshot = await getDocs(emailQuery);
 
-        const [emailSnapshot, nameSnapshot] = await Promise.all([
-            getDocs(emailQuery),
-            getDocs(nameQuery)
-        ]);
+        if (emailSnapshot.size > 0) {
+            console.log(`Sucesso na busca por E-mail: ${emailSnapshot.size} resultado(s) encontrado(s).`);
+            const userDoc = emailSnapshot.docs.find(doc => doc.id !== currentUserUid); // Encontra o primeiro que não seja o próprio usuário
+            if(userDoc) {
+                console.log("--- Fim da Busca (Usuário encontrado por E-mail) ---");
+                return { uid: userDoc.id, ...userDoc.data() } as UserProfile;
+            }
+        } else {
+             console.log("Falha na busca por E-mail: 0 resultados.");
+        }
 
-        const userMap = new Map<string, UserProfile>();
-
-        emailSnapshot.forEach((doc) => {
-            userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
-        });
-
-        nameSnapshot.forEach((doc) => {
-            userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
-        });
-
-        // Filter out the current user
-        userMap.delete(currentUserUid);
+        // Tentativa 2 (Alternativa): Busca exata por nome
+        const nameQuery = query(usersRef, where(DISPLAY_NAME_FIELD_NAME, '==', term));
+        const nameSnapshot = await getDocs(nameQuery);
         
-        const foundUsers = Array.from(userMap.values());
-        
-        return foundUsers.length > 0 ? foundUsers[0] : null;
+        if (nameSnapshot.size > 0) {
+            console.log(`Sucesso na busca por Nome: ${nameSnapshot.size} resultado(s) encontrado(s).`);
+            const userDoc = nameSnapshot.docs.find(doc => doc.id !== currentUserUid); // Encontra o primeiro que não seja o próprio usuário
+             if(userDoc) {
+                console.log("--- Fim da Busca (Usuário encontrado por Nome) ---");
+                return { uid: userDoc.id, ...userDoc.data() } as UserProfile;
+            }
+        } else {
+             console.log("Falha na busca por Nome: 0 resultados.");
+        }
 
-    } catch (error) {
-        console.error("Error searching for user in Firestore:", error);
-        throw new Error("Falha ao buscar usuário. Verifique sua conexão ou as permissões.");
+        console.log("--- Fim da Busca (Nenhum usuário encontrado) ---");
+        return null;
+
+    } catch (error: any) {
+        console.error("ERRO DE PERMISSÃO/REDE NO FIRESTORE:", error.message, error);
+        throw new Error("Falha ao buscar usuário. Verifique sua conexão ou as permissões do Firestore.");
     }
 }
 
