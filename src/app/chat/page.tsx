@@ -45,12 +45,12 @@ export default function ChatDiagnosticsPage() {
   const [userId, setUserId] = useState(null);
   const [pubnubClient, setPubnubClient] = useState(null);
   const [status, setStatus] = useState('Aguardando inicialização...');
-  const [error, setError] useState('');
+  const [error, setError] = useState('');
 
-  const [messages, setMessages] useState([]);
+  const [messages, setMessages] = useState([]);
   const [messageInput, setMessageInput] = useState('');
   
-  const [chatMate, setChatMate] useState(null);
+  const [chatMate, setChatMate] = useState(null);
   const currentChannel = useMemo(() => {
     if (userId && chatMate) {
       return getChannelName(userId, chatMate.id);
