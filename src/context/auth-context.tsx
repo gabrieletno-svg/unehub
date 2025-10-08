@@ -43,19 +43,19 @@ export function useAuth() {
 
 const createUserInFirestore = async (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
+    const docSnap = await getDoc(userRef);
+
     const { displayName, email, photoURL } = user;
     
-    // Usar setDoc com merge: true garante que os dados são criados ou atualizados
-    // a cada login, mantendo o perfil do utilizador sincronizado.
+    // Usa setDoc com merge: true para criar ou atualizar o documento do utilizador.
+    // Isto garante que o perfil do utilizador no Firestore está sempre sincronizado.
     await setDoc(userRef, {
         displayName,
         email,
         photoURL,
         lastLogin: serverTimestamp(),
-        // O `createdAt` só será definido se o documento não existir,
-        // graças à lógica interna do `serverTimestamp` em operações de `merge`.
-        // Para ser mais explícito, pode-se verificar a existência primeiro apenas para este campo.
-        createdAt: (await getDoc(userRef)).exists() ? undefined : serverTimestamp(),
+        // Apenas define createdAt se o documento não existir
+        ...(!docSnap.exists() && { createdAt: serverTimestamp() })
     }, { merge: true });
 }
 
@@ -66,10 +66,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        // Agora, esta função também atualiza os dados em cada login,
-        // garantindo que o perfil no Firestore está sempre sincronizado.
+        // Aguarda a operação do Firestore ser concluída
         await createUserInFirestore(db, user);
       }
+      // Apenas depois de interagir com o Firestore (se houver user)
+      // é que atualizamos os estados, garantindo que o cliente está online.
       setCurrentUser(user);
       setLoading(false);
     });

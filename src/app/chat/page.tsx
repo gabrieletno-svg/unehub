@@ -21,7 +21,7 @@ const generateGroupChannelId = (name: string) => `channel.${name.toLowerCase().r
 
 export default function ChatPage() {
   const { pubnub, isPubNubLoading } = usePubNubContext();
-  const { currentUser, db } = useAuth();
+  const { currentUser, db, loading: isAuthLoading } = useAuth();
   const { toast } = useToast();
   const { adjustUnreadCount } = useChatNotifications();
   
@@ -58,7 +58,7 @@ export default function ChatPage() {
                         name: membership.channel.name || 'Canal',
                         description: membership.channel.custom?.description as string | undefined,
                         type: 'channel',
-                        custom: membership.custom,
+custom: membership.custom,
                     });
                 } else if (channelId.startsWith('dm.')) {
                     dmChannels.push({ id: channelId, custom: membership.custom });
@@ -126,15 +126,17 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
-    if (!isPubNubLoading) {
+    // Apenas carrega os canais quando a autenticação e o pubnub não estiverem a carregar.
+    if (!isAuthLoading && !isPubNubLoading) {
       if (pubnub && currentUser && db) {
         setIsLoading(true);
         fetchChannels();
       } else {
+        // Se alguma das dependências não estiver pronta, para de carregar.
         setIsLoading(false);
       }
     }
-  }, [isPubNubLoading, pubnub, currentUser, db, fetchChannels]);
+  }, [isAuthLoading, isPubNubLoading, pubnub, currentUser, db, fetchChannels]);
   
   const handleSelectChat = useCallback((chat: Channel) => {
     setSelectedChat(chat);
