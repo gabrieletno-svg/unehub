@@ -13,6 +13,7 @@ import { Send, Loader2, MessageSquare, User as UserIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // --- CONFIGURATION ---
+// Chaves de API da PubNub fornecidas por si.
 const PUB_KEY = 'pub-c-80effd9c-090e-4e59-9870-f5b92773277b';
 const SUB_KEY = 'sub-c-96fc744f-bcaf-4149-881d-2b629dc6a61e';
 
@@ -26,7 +27,8 @@ export default function ChatDiagnosticsPage() {
   const [channel] = useState('chat-diagnostics-channel');
   const scrollViewportRef = useRef<HTMLDivElement>(null);
 
-  // 1. Firebase Authentication Effect
+  // 1. Efeito de Autenticação do Firebase
+  // Este é o primeiro passo. O código aguarda que o Firebase confirme o estado do utilizador.
   useEffect(() => {
     const auth = getAuth(app);
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -37,7 +39,7 @@ export default function ChatDiagnosticsPage() {
         try {
           setStatus('No user found. Signing in anonymously...');
           await signInAnonymously(auth);
-          // The onAuthStateChanged listener will handle the new user state
+          // O listener onAuthStateChanged tratará do novo estado do utilizador
         } catch (error) {
           setStatus('Firebase anonymous sign-in failed.');
           console.error("Anonymous sign-in error:", error);
@@ -47,7 +49,8 @@ export default function ChatDiagnosticsPage() {
     return () => unsubscribe();
   }, []);
 
-  // 2. PubNub Initialization Effect (depends on user)
+  // 2. Efeito de Inicialização da PubNub (depende do utilizador)
+  // Este efeito SÓ É EXECUTADO DEPOIS que o 'user' for definido pelo primeiro efeito.
   useEffect(() => {
     if (user && !pubnubClient) {
       const pn = new PubNub({
@@ -71,6 +74,9 @@ export default function ChatDiagnosticsPage() {
                 } else if (response?.channels[channel]) {
                   setMessages(response.channels[channel]);
                   setStatus('Chat Ready!');
+                } else {
+                   setMessages([]);
+                   setStatus('Chat Ready!');
                 }
               }
             );
@@ -86,7 +92,7 @@ export default function ChatDiagnosticsPage() {
 
       setPubnubClient(pn);
 
-      // Cleanup on component unmount
+      // Limpeza na desmontagem do componente
       return () => {
         pn.removeListener(listener);
         pn.unsubscribeAll();
@@ -95,7 +101,7 @@ export default function ChatDiagnosticsPage() {
     }
   }, [user, channel, pubnubClient]);
 
-  // Scroll to bottom effect
+  // Efeito para rolar para o fundo
   useEffect(() => {
     if (scrollViewportRef.current) {
       scrollViewportRef.current.scrollTop = scrollViewportRef.current.scrollHeight;
@@ -126,14 +132,14 @@ export default function ChatDiagnosticsPage() {
   return (
     <div className="flex h-full flex-col bg-background p-4 md:p-6">
       <div className="mx-auto w-full max-w-2xl flex-1 flex flex-col">
-        {/* Header */}
+        {/* Cabeçalho */}
         <div className="mb-4 rounded-lg border bg-card p-4 text-center">
           <h1 className="text-xl font-bold">PubNub Chat Diagnostics</h1>
           <p className="text-sm text-muted-foreground">Status: <span className="font-semibold text-primary">{status}</span></p>
           {user && <p className="text-xs text-muted-foreground mt-1">UserID: {user.uid}</p>}
         </div>
 
-        {/* Chat Area */}
+        {/* Área do Chat */}
         <ScrollArea className="flex-1 rounded-lg border bg-card/50" viewportRef={scrollViewportRef}>
           <div className="space-y-4 p-4">
             {!pubnubClient ? (
@@ -149,6 +155,7 @@ export default function ChatDiagnosticsPage() {
             ) : (
               messages.map(msg => {
                 const isCurrentUser = msg.publisher === user?.uid;
+                // A foto do remetente está na payload da mensagem
                 const senderAvatar = msg.message.photoURL || `https://api.dicebear.com/8.x/lorelei/svg?seed=${msg.publisher}`;
                 return (
                   <div key={msg.timetoken} className={cn('flex items-end gap-3', isCurrentUser && 'flex-row-reverse')}>
@@ -166,7 +173,7 @@ export default function ChatDiagnosticsPage() {
           </div>
         </ScrollArea>
 
-        {/* Input Area */}
+        {/* Área de Input */}
         <div className="mt-4">
           <div className="relative">
             <Input
