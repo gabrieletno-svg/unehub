@@ -8,7 +8,7 @@ import { useAuth } from '@/context/auth-context';
 type UnreadCounts = { [channelId: string]: number };
 
 export function useChatNotifications() {
-  const pubnub = usePubNub(); // Este hook agora pode retornar null
+  const pubnub = usePubNub(); 
   const { currentUser } = useAuth();
   const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
 
@@ -63,7 +63,7 @@ export function useChatNotifications() {
       pubnub.removeListener(listener);
     };
 
-  }, [pubnub, currentUser]); // O efeito depende agora de `pubnub`
+  }, [pubnub, currentUser]); 
   
   const adjustUnreadCount = useCallback(async (channelId: string) => {
     // Apenas executa se a pubnub estiver disponível
@@ -77,11 +77,15 @@ export function useChatNotifications() {
     
     try {
       // Informa à PubNub que as mensagens foram lidas (zera a contagem no servidor)
-      await pubnub.setUnreadMessageCount({
-        channels: [channelId],
-        uuid: currentUser.uid,
-        lastSeenTimetoken: Date.now() * 10000,
-      });
+      // Usar Date.now() * 10000 é uma forma de obter um timetoken aproximado
+      await pubnub.setChannelUnread(
+        {
+          channels: [channelId],
+          uuid: currentUser.uid,
+          lastSeenTimetoken: Date.now() * 10000
+        }
+      );
+
     } catch (e) {
       console.error("Error setting unread count:", e);
       // Se falhar, poderia-se reverter a contagem local, mas por simplicidade mantemos assim.

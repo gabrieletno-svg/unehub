@@ -11,17 +11,21 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useMeeting } from '@/context/meeting-context';
 import LiveKitVideoContainer from '@/components/livekit-video';
 import { cn } from '@/lib/utils';
+import { usePubNubContext } from '@/context/pubnub-context';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
-  const { currentUser, loading } = useAuth();
+  const { currentUser, loading: isAuthLoading } = useAuth();
+  const { isPubNubLoading } = usePubNubContext();
   const { isInMeeting, meetingDetails, leaveMeeting } = useMeeting();
   const pathname = usePathname();
   const router = useRouter();
 
+  const isLoading = isAuthLoading || isPubNubLoading;
+
   useEffect(() => {
-    // Este efeito lida com a lógica de redirecionamento quando o carregamento da autenticação está concluído.
-    if (loading) {
-      return; // Não faz nada enquanto o estado de autenticação está a ser resolvido.
+    // Este efeito lida com a lógica de redirecionamento quando o carregamento está concluído.
+    if (isLoading) {
+      return; // Não faz nada enquanto os serviços estão a ser resolvidos.
     }
 
     const isAuthPage = pathname === '/login' || pathname === '/signup';
@@ -33,11 +37,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       // Se houver um utilizador logado e ele estiver numa página de autenticação, redireciona para a página inicial.
       router.push('/');
     }
-  }, [currentUser, loading, pathname, router]);
+  }, [currentUser, isLoading, pathname, router]);
 
-  // Enquanto o estado de autenticação inicial está a ser determinado, mostra um carregador de ecrã inteiro.
+  // Enquanto o estado de autenticação ou PubNub está a ser determinado, mostra um carregador de ecrã inteiro.
   // Esta é a principal proteção contra "race conditions".
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

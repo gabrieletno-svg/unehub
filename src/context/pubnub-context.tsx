@@ -1,53 +1,88 @@
 
 'use client';
 
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 import PubNub from 'pubnub';
 import { PubNubProvider as PubNubReactProvider } from 'pubnub-react';
 import { useAuth } from './auth-context';
 
-// O tipo é relaxado para permitir `null` durante a inicialização/logout
-const PubNubContext = createContext<PubNub | null>(null);
+interface PubNubContextType {
+  pubnub: PubNub | null;
+  isPubNubLoading: boolean;
+}
 
-export function usePubNub() {
-  // Retorna diretamente o contexto, que pode ser `null`.
-  // Os componentes que o consomem devem lidar com este caso.
-  return useContext(PubNubContext);
+const PubNubContext = createContext<PubNubContextType | undefined>(undefined);
+
+export function usePubNubContext() {
+  const context = useContext(PubNubContext);
+  if (context === undefined) {
+    throw new Error('usePubNubContext must be used within a PubNubProvider');
+  }
+  return context;
 }
 
 export function PubNubProvider({ children }: { children: React.ReactNode }) {
-    const { currentUser } = useAuth();
+    const { currentUser, loading: isAuthLoading } = useAuth();
+    const [pubnub, setPubnub] = useState<PubNub | null>(null);
+    const [isPubNubLoading, setIsPubNubLoading] = useState(true);
 
-    const pubnub = useMemo(() => {
-        // Apenas inicializa a PubNub se houver um utilizador e as chaves estiverem presentes.
-        if (!currentUser || !process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY || !process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY) {
-            return null;
+    useEffect(() => {
+        // Não faz nada enquanto a autenticação ainda está a carregar
+        if (isAuthLoading) {
+            return;
         }
 
-        return new PubNub({
-            publishKey: process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY,
-            subscribeKey: process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY,
-            uuid: currentUser.uid,
-        });
-    }, [currentUser]);
+        // Se o utilizador estiver logado e as chaves existirem, inicializa o PubNub
+        if (currentUser && process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY && process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY) {
+           const pn = new PubNub({
+                publishKey: process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY,
+                subscribeKey: process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY,
+                uuid: currentUser.uid,
+            });
+            setPubnub(pn);
+            setIsPubNubLoading(false);
+        } else {
+            // Se não houver utilizador ou chaves, destrói a instância e para de carregar
+            if (pubnub) {
+                pubnub.destroy();
+            }
+            setPubnub(null);
+            setIsPubNubLoading(false);
+        }
+        
+        return () => {
+             // Limpeza ao desmontar
+             if (pubnub) {
+                pubnub.destroy();
+             }
+        }
+    }, [currentUser, isAuthLoading]);
 
-    // Se o cliente PubNub não foi inicializado (sem utilizador logado),
-    // ainda fornecemos o nosso contexto com um valor `null` e renderizamos os filhos.
-    if (!pubnub) {
+    const value = useMemo(() => ({
+        pubnub,
+        isPubNubLoading,
+    }), [pubnub, isPubNubLoading]);
+    
+    // Se a instância do PubNub existir, envolvemos no Provider oficial da pubnub-react
+    if (pubnub) {
         return (
-            <PubNubContext.Provider value={null}>
-                {children}
-            </PubNubContext.Provider>
+            <PubNubReactProvider client={pubnub}>
+                <PubNubContext.Provider value={value}>
+                    {children}
+                </PubNubContext.Provider>
+            </PubNubReactProvider>
         );
     }
-
-    // Se o cliente PubNub EXISTE, envolvemos os filhos no provedor oficial da pubnub-react
-    // e no nosso próprio provedor de contexto.
+    
+    // Caso contrário, apenas fornecemos o nosso contexto com o cliente nulo
     return (
-        <PubNubReactProvider client={pubnub}>
-            <PubNubContext.Provider value={pubnub}>
-                {children}
-            </PubNubContext.Provider>
-        </PubNubReactProvider>
+        <PubNubContext.Provider value={value}>
+            {children}
+        </PubNubContext.Provider>
     );
+}
+
+// Hook para ser usado pelos componentes finais, que pode retornar null
+export function usePubNub() {
+  return useContext(PubNubContext)?.pubnub ?? null;
 }
