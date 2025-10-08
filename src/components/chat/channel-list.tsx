@@ -36,11 +36,8 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
     const { currentUser, db } = useAuth();
 
     const handleSearch = async () => {
-        if (!currentUser || !db || !searchTerm.trim() || searchTerm.trim().toLowerCase() === currentUser.email?.toLowerCase()) {
+        if (!currentUser || !db || !searchTerm.trim()) {
             setSearchResults([]);
-            if (searchTerm.trim().toLowerCase() === currentUser.email?.toLowerCase()) {
-              toast({ variant: 'default', title: 'Não pode iniciar uma conversa consigo mesmo.'});
-            }
             return;
         };
         setIsLoading(true);
@@ -75,7 +72,7 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
             const users = Array.from(usersMap.values());
             
             if (users.length === 0) {
-                toast({ variant: 'destructive', title: 'Nenhum utilizador encontrado.' });
+                toast({ variant: 'default', title: 'Nenhum utilizador encontrado.' });
             }
             setSearchResults(users);
         } catch (error) {
