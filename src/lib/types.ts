@@ -88,20 +88,21 @@ export type Column = {
 // Tipos para o chat com PubNub
 export type Channel = {
   id: string; // O ID do canal na PubNub (ex: 'channel.marketing' ou 'dm.user1_user2')
-  uid?: string; // Mantido para compatibilidade
   name: string; // Nome de exibição (ex: 'marketing' ou 'João Silva')
   type: 'channel' | 'dm';
   avatar?: string; // Para DMs
-  online?: boolean; // Status de presença
-  members?: string[]; // UIDs dos membros
-  unreadCount?: number; // Contagem de não lidas para o utilizador atual
+  description?: string; // Para canais
+  custom?: any; // Dados personalizados
 };
 
 export type ChatMessage = {
-  id: string; // timetoken ou uuid da mensagem
   timetoken: string;
-  senderId: string;
-  senderName: string;
-  senderAvatar?: string;
-  text: string;
+  publisher: string; // UUID do remetente
+  message: {
+    text: string;
+    senderName: string;
+    senderAvatar?: string;
+  };
 };
+
+    

@@ -1,36 +1,38 @@
 
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { usePubNub } from 'pubnub-react';
 import { useAuth } from '@/context/auth-context';
+
+type UnreadCounts = { [channelId: string]: number };
 
 export function useChatNotifications() {
   const pubnub = usePubNub();
   const { currentUser } = useAuth();
-  const [totalUnreadCount, setTotalUnreadCount] = useState(0);
+  const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
+
+  const totalUnreadCount = useMemo(() => {
+    return Object.values(unreadCounts).reduce((acc, count) => acc + count, 0);
+  }, [unreadCounts]);
 
   useEffect(() => {
     if (!pubnub || !currentUser) return;
 
     const fetchInitialUnreadCount = async () => {
       try {
-        // Obter todos os grupos de canais do utilizador (públicos, dms)
-        const result = await pubnub.channelGroups.listChannels({
-          channelGroup: 'public_channels' // Adicione outros grupos aqui se necessário
+        const memberships = await pubnub.objects.getMemberships({
+          uuid: currentUser.uid
         });
-        
-        const allChannels = [...result.channels];
-        
-        // Obter contagem de não lidas para todos os canais
-        const unreadResult = await pubnub.getUnreadMessageCount({
-          channels: allChannels,
-          channelGroups: ['public_channels']
-        });
-        
-        const total = Object.values(unreadResult.channels).reduce((acc: number, count: any) => acc + count, 0);
-        setTotalUnreadCount(total);
+        const channels = memberships.data.map(m => m.channel.id);
 
+        if (channels.length > 0) {
+          const result = await pubnub.getUnreadMessageCount({
+            channels: channels,
+            uuid: currentUser.uid,
+          });
+          setUnreadCounts(result.channels);
+        }
       } catch (e) {
         console.error("Error fetching initial unread count:", e);
       }
@@ -40,10 +42,11 @@ export function useChatNotifications() {
 
     const listener = {
       message: (messageEvent: any) => {
-        // Incrementa a contagem de não lidas quando uma nova mensagem chega
-        // Apenas se a mensagem não for do próprio utilizador
         if (messageEvent.publisher !== currentUser.uid) {
-           setTotalUnreadCount(prev => prev + 1);
+           setUnreadCounts(prev => ({
+             ...prev,
+             [messageEvent.channel]: (prev[messageEvent.channel] || 0) + 1,
+           }));
         }
       },
     };
@@ -55,38 +58,31 @@ export function useChatNotifications() {
     };
 
   }, [pubnub, currentUser]);
-
-  // Hook para decrementar a contagem quando uma conversa é lida
-  useEffect(() => {
-    const handleReset = async (channelId: string) => {
-        if (!pubnub) return;
-        try {
-            const result = await pubnub.getUnreadMessageCount({ channels: [channelId] });
-            const channelUnreadCount = result.channels[channelId] || 0;
-            if (channelUnreadCount > 0) {
-                setTotalUnreadCount(prev => Math.max(0, prev - channelUnreadCount));
-            }
-        } catch (e) {
-            console.error("Error adjusting unread count:", e);
-        }
-    }
-    
-    const originalReset = pubnub?.resetUnreadMessageCount;
-    if (pubnub && originalReset) {
-        pubnub.resetUnreadMessageCount = async (args) => {
-            handleReset(args.channel);
-            return originalReset.call(pubnub, args);
-        }
-    }
-
-    return () => {
-        if (pubnub && originalReset) {
-            pubnub.resetUnreadMessageCount = originalReset;
-        }
-    }
-
-  }, [pubnub]);
   
+  const adjustUnreadCount = useCallback(async (channelId: string) => {
+    if (!pubnub || !currentUser) return;
+    
+    // Zera a contagem localmente de imediato para uma UI mais responsiva
+    setUnreadCounts(prev => ({
+      ...prev,
+      [channelId]: 0,
+    }));
+    
+    try {
+      // Informa à PubNub que as mensagens foram lidas (zera a contagem no servidor)
+      await pubnub.setUnreadMessageCount({
+        channels: [channelId],
+        uuid: currentUser.uid,
+        lastSeenTimetoken: Date.now() * 10000,
+      });
+    } catch (e) {
+      console.error("Error setting unread count:", e);
+      // Se falhar, poderia-se reverter a contagem local, mas por simplicidade mantemos assim.
+    }
+  }, [pubnub, currentUser]);
 
-  return { totalUnreadCount };
+
+  return { unreadCounts, totalUnreadCount, adjustUnreadCount };
 }
+
+    

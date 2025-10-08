@@ -21,13 +21,16 @@ interface ConversationWindowProps {
 }
 
 const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: { message: MessageType, isCurrentUser: boolean, chat: Channel, onDelete: (timetoken: string) => void }) => {
+    const senderName = message.message.senderName;
+    const senderAvatar = message.message.senderAvatar;
+
     return (
         <div className={cn('flex items-end gap-3 group', isCurrentUser && 'flex-row-reverse')}>
             <Avatar className="h-8 w-8">
-                <AvatarImage src={message.senderAvatar} alt={message.senderName} />
-                <AvatarFallback>{message.senderName?.charAt(0) || 'U'}</AvatarFallback>
+                <AvatarImage src={senderAvatar} alt={senderName} />
+                <AvatarFallback>{senderName?.charAt(0)?.toUpperCase() || 'U'}</AvatarFallback>
             </Avatar>
-            <div className="flex items-end gap-2">
+            <div className={cn("flex items-center gap-2", isCurrentUser && 'flex-row-reverse')}>
                 <div
                     className={cn(
                         'max-w-xs rounded-xl px-4 py-2 md:max-w-md break-words',
@@ -37,12 +40,12 @@ const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: 
                     )}
                 >
                     {chat.type === 'channel' && !isCurrentUser && (
-                        <p className="text-xs font-bold text-primary/80 mb-1">{message.senderName}</p>
+                        <p className="text-xs font-bold text-primary mb-1">{senderName}</p>
                     )}
-                    <p className="text-sm whitespace-pre-wrap">{message.text}</p>
+                    <p className="text-sm whitespace-pre-wrap">{message.message.text}</p>
                 </div>
                  {isCurrentUser && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100" onClick={() => onDelete(message.timetoken)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 shrink-0" onClick={() => onDelete(message.timetoken)}>
                         <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive"/>
                     </Button>
                  )}
@@ -70,24 +73,23 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
     };
 
     setIsLoading(true);
+    setMessages([]); // Limpa as mensagens ao trocar de chat
 
     const fetchHistory = async () => {
         try {
             const history = await pubnub.fetchMessages({
                 channels: [chat.id],
                 count: 100,
+                includeMessageActions: true, // Para buscar ações como "deleted"
             });
             
-            const formattedMessages = history.channels[chat.id]?.map(msg => ({
-                id: msg.uuid || msg.timetoken, // Use timetoken as a unique id
-                timetoken: msg.timetoken,
-                senderId: msg.uuid,
-                senderName: msg.message.senderName,
-                senderAvatar: msg.message.senderAvatar,
-                text: msg.message.text,
-            })) || [];
+            const channelHistory = history.channels[chat.id] || [];
             
-            setMessages(formattedMessages);
+            // Filtra mensagens que foram "apagadas"
+            const visibleMessages = channelHistory.filter(m => !m.actions?.deleted);
+
+            setMessages(visibleMessages as MessageType[]);
+
         } catch (e) {
             console.error("Error fetching message history:", e);
             toast({ variant: 'destructive', title: 'Erro ao carregar histórico.' });
@@ -101,22 +103,14 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
     const listener = {
       message: (messageEvent: any) => {
         if (messageEvent.channel === chat.id) {
-          const newMsg: MessageType = {
-            id: messageEvent.uuid || messageEvent.timetoken,
-            timetoken: messageEvent.timetoken,
-            senderId: messageEvent.uuid,
-            senderName: messageEvent.message.senderName,
-            senderAvatar: messageEvent.message.senderAvatar,
-            text: messageEvent.message.text,
-          };
-          setMessages(prev => [...prev, newMsg]);
+          setMessages(prev => [...prev, messageEvent as MessageType]);
         }
       },
-       signal: (signalEvent: any) => {
-        if (signalEvent.channel === chat.id && signalEvent.message.type === 'delete') {
-            setMessages(prev => prev.filter(m => m.timetoken !== signalEvent.message.timetoken));
-        }
-      }
+      messageAction: (maEvent: any) => {
+          if (maEvent.channel === chat.id && maEvent.event === 'deleted') {
+              setMessages(prev => prev.filter(m => m.timetoken !== maEvent.data.messageTimetoken));
+          }
+      },
     };
 
     pubnub.addListener(listener);
@@ -129,8 +123,11 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
   }, [chat.id, pubnub, toast]);
 
   useEffect(() => {
+    // Scroll to bottom on new message
     if (scrollViewportRef.current) {
-      scrollViewportRef.current.scrollTop = scrollViewportRef.current.scrollHeight;
+      setTimeout(() => {
+        scrollViewportRef.current!.scrollTop = scrollViewportRef.current!.scrollHeight;
+      }, 100);
     }
   }, [messages]);
 
@@ -153,27 +150,28 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
     }
   };
   
-  const handleDeleteMessage = async (timetoken: string) => {
+  const handleDeleteMessage = async (messageTimetoken: string) => {
       if (!pubnub || !chat.id) return;
-      if (!confirm("Tem a certeza que quer apagar esta mensagem?")) return;
 
       try {
-          // Em vez de apagar do histórico (que pode ser caro), enviamos um sinal
-          await pubnub.signal({
+          await pubnub.addMessageAction({
               channel: chat.id,
-              message: { type: 'delete', timetoken: timetoken }
+              messageTimetoken: messageTimetoken,
+              action: {
+                  type: 'deleted',
+                  value: 'deleted' // O valor pode ser qualquer string
+              }
           });
-          // Remove a mensagem localmente
-          setMessages(prev => prev.filter(m => m.timetoken !== timetoken));
+          // A remoção da UI é feita pelo listener messageAction
           toast({ title: "Mensagem apagada." });
       } catch (error) {
-          console.error("Error sending delete signal:", error);
+          console.error("Error deleting message:", error);
           toast({ variant: 'destructive', title: "Erro ao apagar mensagem." });
       }
   }
 
   const memoizedMessages = useMemo(() => messages.map((message) => {
-    const isCurrentUser = message.senderId === currentUser?.uid;
+    const isCurrentUser = message.publisher === currentUser?.uid;
     return <MemoizedMessage key={message.timetoken} message={message} isCurrentUser={isCurrentUser} chat={chat} onDelete={handleDeleteMessage} />;
   }), [messages, currentUser?.uid, chat, handleDeleteMessage]);
 
@@ -198,7 +196,10 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
               <span className="text-xl font-semibold text-muted-foreground">#</span>
             </div>
           )}
-          <h2 className="text-lg font-semibold">{chat.name}</h2>
+          <div className='max-w-[150px] md:max-w-xs'>
+            <h2 className="text-lg font-semibold truncate">{chat.name}</h2>
+            {chat.description && <p className='text-xs text-muted-foreground truncate'>{chat.description}</p>}
+          </div>
         </div>
         {chat.type === 'channel' && (
           <Button variant="ghost" size="icon">
@@ -212,7 +213,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
       <ScrollArea className="flex-1 p-4" viewportRef={scrollViewportRef}>
         <div className="space-y-4">
           {isLoading ? (
-              <div className="flex justify-center items-center h-full">
+              <div className="flex justify-center items-center h-full pt-20">
                   <Loader2 className="w-8 h-8 animate-spin text-primary" />
               </div>
           ) : messages.length === 0 ? (
@@ -241,7 +242,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
               <Paperclip className="h-5 w-5 text-muted-foreground" />
             </Button>
             <Button variant="ghost" size="icon" onClick={handleSendMessage} disabled={!newMessage.trim()}>
-              <Send className="h-5 w-5 text-muted-foreground" />
+              <Send className="h-5 w-5 text-primary" />
             </Button>
           </div>
         </div>
@@ -249,3 +250,5 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
     </div>
   );
 }
+
+    

@@ -13,6 +13,7 @@ import type { Channel, UserProfile } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { usePubNub } from 'pubnub-react';
+import { useChatNotifications } from '@/hooks/use-chat-notifications';
 
 
 export default function ChatPage() {
@@ -25,57 +26,71 @@ export default function ChatPage() {
   const isMobile = useIsMobile();
   const { currentUser } = useAuth();
   const { toast } = useToast();
+  const { adjustUnreadCount } = useChatNotifications();
 
   useEffect(() => {
     if (!pubnub || !currentUser) return;
 
-    // Prefixo para garantir que os canais de DM sejam únicos para a aplicação
-    const dmChannelPrefix = `dm.${currentUser.uid.substring(0, 5)}`;
-
-    const fetchChannels = async () => {
+    const fetchChannelsAndDMs = async () => {
       try {
-        const result = await pubnub.channelGroups.listChannels({
-          channelGroup: 'public_channels'
+        const result = await pubnub.objects.getMemberships({
+            uuid: currentUser.uid,
+            include: {
+                custom: true,
+                channel: {
+                    custom: true,
+                }
+            }
         });
-        const appChannels = result.channels.map(ch => ({
-            id: ch,
-            name: ch.replace(/^channel\./, ''),
-            type: 'channel' as const
-        }));
-        setChannels(appChannels);
         
-        // Subscribe to public channels
-        pubnub.subscribe({ channels: result.channels });
+        const appChannels: Channel[] = [];
+        const appDMs: Channel[] = [];
+
+        result.data.forEach(membership => {
+            const channelData = membership.channel;
+            if (channelData.id.startsWith('channel.')) {
+                 appChannels.push({
+                    id: channelData.id,
+                    name: channelData.name || 'Canal sem nome',
+                    type: 'channel',
+                    custom: channelData.custom,
+                 });
+            } else if (channelData.id.startsWith('dm.')) {
+                // Para DMs, o nome e avatar são do outro utilizador
+                const otherMember = (channelData.custom?.members as UserProfile[]).find(m => m.uid !== currentUser.uid);
+                appDMs.push({
+                    id: channelData.id,
+                    name: otherMember?.displayName || otherMember?.email || 'Conversa',
+                    avatar: otherMember?.photoURL,
+                    type: 'dm',
+                    custom: channelData.custom,
+                });
+            }
+        });
+
+        setChannels(appChannels);
+        setDirectMessages(appDMs);
+        
+        const allChannelIds = result.data.map(m => m.channel.id);
+        if (allChannelIds.length > 0) {
+            pubnub.subscribe({ channels: allChannelIds });
+        }
 
       } catch (e) {
-        console.error("Error fetching public channels:", e);
+        console.error("Error fetching channels and DMs:", e);
+        toast({ variant: 'destructive', title: 'Erro ao carregar conversas.' });
       }
     };
     
-    const fetchDMs = async () => {
-        try {
-            // PubNub não tem uma forma direta de "listar" canais com base em membros.
-            // A lógica de DMs é tipicamente gerida pela UI e estado.
-            // Aqui vamos simular a busca, mas na prática, os canais de DM seriam adicionados
-            // conforme o utilizador interage com outros.
-            // Para este exemplo, vamos assumir que o utilizador já está inscrito em alguns DMs
-            // ou que eles são criados dinamicamente.
-        } catch (e) {
-            console.error("Error fetching DMs:", e);
-        }
-    }
-
-
-    fetchChannels();
-    fetchDMs();
+    fetchChannelsAndDMs();
 
     const listener = {
-      message: (messageEvent: any) => {
-          // Lógica de atualização de unreadCount, etc. será movida para o hook useChatNotifications
+      objects: (objectEvent: any) => {
+          // Atualizar a lista de canais se o utilizador for adicionado/removido
+          if (objectEvent.message.type === 'membership') {
+              fetchChannelsAndDMs();
+          }
       },
-      presence: (presenceEvent: any) => {
-        // Atualizar status online
-      }
     };
     
     pubnub.addListener(listener);
@@ -85,7 +100,7 @@ export default function ChatPage() {
       pubnub.unsubscribeAll();
     };
 
-  }, [pubnub, currentUser]);
+  }, [pubnub, currentUser, toast]);
   
   const handleSelectChat = async (chat: Channel) => {
     setSelectedChat(chat);
@@ -94,53 +109,95 @@ export default function ChatPage() {
     }
      if (pubnub && currentUser) {
       // Resetar contagem de mensagens não lidas
-       await pubnub.resetUnreadMessageCount({ channel: chat.id });
+      adjustUnreadCount(chat.id);
     }
   };
 
-  const handleAddChannel = async (name: string) => {
-    if (!pubnub) return;
-    const channelName = `channel.${name}`;
+  const handleAddChannel = async (name: string, description: string) => {
+    if (!pubnub || !currentUser) return;
+    const channelId = `channel.${name.toLowerCase().replace(/\s+/g, '-')}`;
     try {
-        await pubnub.channelGroups.addChannels({
-            channels: [channelName],
-            channelGroup: 'public_channels'
+        await pubnub.objects.setChannelMetadata({
+            channel: channelId,
+            data: {
+                name: name,
+                description: description,
+                custom: {
+                    owner: currentUser.uid,
+                }
+            }
         });
 
-        // Adicionar o canal à lista localmente para atualização da UI
-        setChannels(prev => [...prev, { id: channelName, name, type: 'channel' }]);
+        await pubnub.objects.setMemberships({
+            channels: [{ id: channelId }],
+            uuid: currentUser.uid,
+        });
 
-        pubnub.subscribe({ channels: [channelName] });
+        const newChannel: Channel = { id: channelId, name, type: 'channel' };
+        setChannels(prev => [...prev, newChannel]);
+
+        pubnub.subscribe({ channels: [channelId] });
+        handleSelectChat(newChannel);
         toast({ title: 'Canal criado com sucesso!' });
     } catch (error) {
-      toast({ variant: 'destructive', title: 'Erro ao criar canal.' });
+      console.error(error);
+      toast({ variant: 'destructive', title: 'Erro ao criar canal.', description: 'Verifique se o nome já não está em uso.' });
     }
   };
 
   const handleAddDirectMessage = async (user: UserProfile) => {
-     if (!currentUser || !pubnub) return;
+     if (!currentUser || !pubnub || !user) return;
 
-    // Cria um ID de canal consistente entre dois utilizadores
-    const dmChannelId = [currentUser.uid, user.uid].sort().join('_');
-    const channelId = `dm.${dmChannelId}`;
+    // Cria um ID de canal consistente e privado entre dois utilizadores
+    const dmChannelId = `dm.${[currentUser.uid, user.uid].sort().join('_')}`;
 
-    const newDM: Channel = {
-      id: channelId,
-      uid: channelId,
-      type: 'dm',
-      name: user.displayName || user.email,
-      avatar: user.photoURL,
-      members: [currentUser.uid, user.uid],
-    };
+    // Adiciona ambos os utilizadores como membros do canal
+    try {
+        await pubnub.objects.setChannelMetadata({
+            channel: dmChannelId,
+            data: {
+                // O nome do canal de DM não é tão importante, pois a UI mostrará o nome do outro utilizador
+                name: `DM between ${currentUser.uid} and ${user.uid}`,
+                custom: {
+                    members: [
+                        { uid: currentUser.uid, displayName: currentUser.displayName, email: currentUser.email, photoURL: currentUser.photoURL },
+                        { uid: user.uid, displayName: user.displayName, email: user.email, photoURL: user.photoURL }
+                    ]
+                }
+            }
+        });
+        
+        // Adiciona o utilizador atual como membro
+        await pubnub.objects.setMemberships({
+            channels: [{ id: dmChannelId }],
+            uuid: currentUser.uid,
+        });
 
-    // Adiciona à lista local e seleciona
-    if (!directMessages.find(dm => dm.id === channelId)) {
-        setDirectMessages(prev => [...prev, newDM]);
+        // Adiciona o outro utilizador como membro
+        await pubnub.objects.setMemberships({
+            channels: [{ id: dmChannelId }],
+            uuid: user.uid,
+        });
+
+        const newDM: Channel = {
+            id: dmChannelId,
+            type: 'dm',
+            name: user.displayName || user.email || 'Conversa',
+            avatar: user.photoURL,
+        };
+
+        if (!directMessages.find(dm => dm.id === dmChannelId)) {
+            setDirectMessages(prev => [...prev, newDM]);
+        }
+        
+        pubnub.subscribe({ channels: [dmChannelId] });
+        handleSelectChat(newDM);
+        toast({ title: `Conversa com ${newDM.name} iniciada!` });
+
+    } catch (error) {
+        console.error("Error creating DM channel:", error);
+        toast({ variant: 'destructive', title: 'Erro ao iniciar conversa.' });
     }
-
-    pubnub.subscribe({ channels: [channelId] });
-    handleSelectChat(newDM);
-    toast({ title: `Conversa com ${user.displayName || user.email} iniciada!` });
   };
 
 
@@ -216,3 +273,5 @@ export default function ChatPage() {
     </div>
   );
 }
+
+    
