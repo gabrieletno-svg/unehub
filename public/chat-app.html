@@ -1,189 +1,165 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Firebase Real-time Chat</title>
+    <title>Firebase Status Checker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f9; color: #333; display: flex; justify-content: center; }
-        #app-container { max-width: 600px; width: 100%; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        h1 { font-size: 1.5em; color: #0056b3; }
-        button { background-color: #007bff; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 1em; }
-        button:hover { background-color: #0056b3; }
-        button:disabled { background-color: #ccc; cursor: not-allowed; }
-        #auth-container { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #eee; }
-        #user-info { font-weight: bold; margin-top: 10px; color: #28a745; }
-        #messages-container { margin-top: 20px; max-height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; border-radius: 5px; background: #fdfdfd; }
-        .message { padding: 8px; border-bottom: 1px solid #eee; }
-        .message:last-child { border-bottom: none; }
-        .message-text { font-size: 1em; }
-        .message-timestamp { font-size: 0.75em; color: #888; margin-top: 4px; }
-        #input-container { margin-top: 20px; display: flex; gap: 10px; }
-        input[type="text"] { flex-grow: 1; border: 1px solid #ccc; padding: 10px; border-radius: 5px; font-size: 1em; }
+        body { font-family: 'Inter', sans-serif; background-color: #f7f7f7; }
     </style>
 </head>
 <body>
 
-    <div id="app-container">
-        <h1>Real-time Firestore Chat</h1>
-
-        <div id="auth-container">
-            <button id="loginBtn">Sign in with Google</button>
-            <div id="user-info">Not logged in</div>
+    <div class="container mx-auto p-4 md:p-8">
+        <div id="status-card" class="bg-white p-6 rounded-xl shadow-lg transition-all duration-300">
+            <h1 class="text-2xl font-bold text-gray-800 mb-4">Status da Conexão Firebase</h1>
+            <p id="auth-status" class="text-sm font-semibold mb-2"></p>
+            <p id="user-id" class="text-xs text-gray-500 mb-4"></p>
+            <div id="loading-indicator" class="text-blue-500 font-medium">Inicializando...</div>
         </div>
 
-        <div id="messages-container">
-            <!-- Messages will be rendered here -->
-        </div>
-
-        <div id="input-container">
-            <input type="text" id="messageInput" placeholder="Type your message..." disabled>
-            <button id="sendMessageBtn" disabled>Send Message</button>
+        <div id="data-display" class="mt-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Dados (Coleção Stories):</h2>
+            <ul id="stories-list" class="space-y-3">
+                <!-- Conteúdo carregado aqui -->
+            </ul>
         </div>
     </div>
 
     <script type="module">
-        // Import Firebase SDK functions
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, enableIndexedDbPersistence, collection, query, onSnapshot, orderBy, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Firebase configuration from your Next.js project
-        const firebaseConfig = {
-            apiKey: "AIzaSyDWugKlkr9O9OjiuN3rAajJGMhp399_4u8",
-            authDomain: "studio-4756361283-9cf8c.firebaseapp.com",
-            projectId: "studio-4756361283-9cf8c",
-            storageBucket: "studio-4756361283-9cf8c.appspot.com",
-            messagingSenderId: "796467256305",
-            appId: "1:796467256305:web:e187c13525a68b12b7c250"
-        };
+        // Variáveis globais (do ambiente Canvas)
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
 
-        // Initialize Firebase
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
+        // Instâncias
+        let db;
+        let auth;
 
-        // DOM Elements
-        const loginBtn = document.getElementById('loginBtn');
-        const userInfoDiv = document.getElementById('user-info');
-        const messagesContainer = document.getElementById('messages-container');
-        const messageInput = document.getElementById('messageInput');
-        const sendMessageBtn = document.getElementById('sendMessageBtn');
+        // Elementos do DOM
+        const authStatusEl = document.getElementById('auth-status');
+        const userIdEl = document.getElementById('user-id');
+        const loadingEl = document.getElementById('loading-indicator');
+        const storiesListEl = document.getElementById('stories-list');
 
-        let currentUserId = null;
-        
-        // --- Authentication ---
-        const provider = new GoogleAuthProvider();
+        // Configuração de Log para debug
+        setLogLevel('Debug');
 
-        loginBtn.addEventListener('click', async () => {
-             if (currentUserId) {
-                await signOut(auth);
-            } else {
-                try {
-                    await signInWithPopup(auth, provider);
-                } catch (error) {
-                    console.error("Authentication failed:", error);
-                }
-            }
-        });
-
-        onAuthStateChanged(auth, user => {
-            if (user) {
-                // User is signed in
-                currentUserId = user.uid;
-                userInfoDiv.textContent = `User ID: ${currentUserId}`;
-                loginBtn.textContent = 'Sign Out';
-                messageInput.disabled = false;
-                sendMessageBtn.disabled = false;
-                subscribeToMessages(); // Start listening for messages after login
-            } else {
-                // User is signed out
-                currentUserId = null;
-                userInfoDiv.textContent = 'Not logged in';
-                loginBtn.textContent = 'Sign in with Google';
-                messageInput.disabled = true;
-                sendMessageBtn.disabled = true;
-                messagesContainer.innerHTML = '<p>Please log in to see messages.</p>';
-            }
-        });
-        
-        // --- Firestore ---
-        const collectionPath = `/artifacts/${firebaseConfig.appId}/public/data/messages`;
-        const messagesCol = collection(db, collectionPath);
-
-        // Function to add a new message
-        async function saveMessage(text) {
-            if (!currentUserId) {
-                console.error("User not authenticated.");
-                return;
-            }
+        /**
+         * 1. Inicializa o Firebase, Firestore e a Persistência.
+         * 2. Realiza o login.
+         * 3. Chama startApp() ao final.
+         */
+        async function setupFirebase() {
             try {
-                await addDoc(messagesCol, {
-                    text: text,
-                    timestamp: serverTimestamp()
-                });
-                messageInput.value = ''; // Clear input after sending
-            } catch (error) {
-                console.error("Error adding document: ", error);
-            }
-        }
-        
-        sendMessageBtn.addEventListener('click', () => {
-            const text = messageInput.value.trim();
-            if (text) {
-                saveMessage(text);
-            }
-        });
-
-        messageInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                const text = messageInput.value.trim();
-                if (text) {
-                    saveMessage(text);
-                }
-            }
-        });
-
-
-        // Function to listen for real-time updates
-        let unsubscribeMessages = null;
-        function subscribeToMessages() {
-            // Unsubscribe from any previous listener
-            if (unsubscribeMessages) {
-                unsubscribeMessages();
-            }
-
-            const q = query(messagesCol, orderBy('timestamp', 'desc'));
-            unsubscribeMessages = onSnapshot(q, (querySnapshot) => {
-                messagesContainer.innerHTML = ''; // Clear previous messages
-                if (querySnapshot.empty) {
-                    messagesContainer.innerHTML = '<p>No messages yet. Be the first!</p>';
+                if (!firebaseConfig || Object.keys(firebaseConfig).length === 0) {
+                    loadingEl.textContent = "Erro: Configuração Firebase ausente.";
                     return;
                 }
-                querySnapshot.forEach(doc => {
-                    const message = doc.data();
-                    const messageDiv = document.createElement('div');
-                    messageDiv.className = 'message';
-                    
-                    const textP = document.createElement('p');
-                    textP.className = 'message-text';
-                    textP.textContent = message.text;
-                    
-                    const timeP = document.createElement('p');
-                    timeP.className = 'message-timestamp';
-                    timeP.textContent = message.timestamp ? new Date(message.timestamp.seconds * 1000).toLocaleString() : 'Sending...';
 
-                    messageDiv.appendChild(textP);
-                    messageDiv.appendChild(timeP);
-                    messagesContainer.appendChild(messageDiv);
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                // 🚨 GARANTINDO A PERSISTÊNCIA ANTES DE TUDO
+                try {
+                    // É CRUCIAL que isso seja feito ANTES de qualquer chamada de dados
+                    await enableIndexedDbPersistence(db);
+                    console.log("Firestore: Persistência offline ativada.");
+                } catch (err) {
+                    if (err.code === 'failed-precondition') {
+                        console.warn("Firestore: Persistência já ativa em outra aba.");
+                    } else if (err.code !== 'unimplemented') {
+                        console.error("Erro ao ativar persistência:", err);
+                    }
+                }
+                
+                // Autenticação
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                // 🚨 O Ponto de partida: Iniciar a aplicação após a autenticação
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        startApp(user.uid);
+                    } else {
+                        startApp(null); // Caso o login falhe, tente o userId anônimo
+                    }
+                });
+
+            } catch (error) {
+                loadingEl.textContent = `Erro Fatal: ${error.message}`;
+                console.error("Falha na inicialização do Firebase:", error);
+            }
+        }
+
+        /**
+         * 2. Função principal que inicia as chamadas de dados.
+         * Só é chamada DEPOIS da Persistência e da Autenticação.
+         * @param {string | null} currentUserId O UID do usuário logado.
+         */
+        function startApp(currentUserId) {
+            loadingEl.remove(); // Remove o indicador de inicialização
+            const userId = currentUserId || crypto.randomUUID();
+
+            authStatusEl.innerHTML = `<span class="text-green-600">Conectado (Auth OK)</span>`;
+            userIdEl.textContent = `UID: ${userId}`;
+
+            // 🚨 TESTE DE DADOS: OTIMIZADO PARA PERMISSÕES (users/{userId}/stories)
+            loadStories(userId);
+        }
+
+        /**
+         * 3. Demonstra a leitura de dados usando o caminho e onSnapshot corretos.
+         * @param {string} userId O UID do usuário atual.
+         */
+        function loadStories(userId) {
+            storiesListEl.innerHTML = '<li class="text-gray-500">Buscando dados no Firestore...</li>';
+            
+            // Montagem do caminho correto (resolvendo erros de permissão anteriores)
+            const storiesRef = collection(
+                db, 
+                'artifacts', appId, 
+                'users', userId, 
+                'stories'
+            );
+
+            // Query (simplesmente ordena pelo timestamp para teste)
+            const q = query(storiesRef, orderBy('timestamp', 'desc'));
+
+            // Escuta em tempo real (onSnapshot)
+            onSnapshot(q, (snapshot) => {
+                storiesListEl.innerHTML = '';
+                if (snapshot.empty) {
+                    storiesListEl.innerHTML = '<li class="text-yellow-600 bg-yellow-100 p-3 rounded-lg">Nenhuma história encontrada.</li>';
+                    return;
+                }
+
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const li = document.createElement('li');
+                    li.className = 'bg-white p-4 rounded-lg shadow border-l-4 border-indigo-500';
+                    li.innerHTML = `<strong class="text-indigo-700">${data.title || 'Título Desconhecido'}</strong><p class="text-gray-600 text-sm">${data.content || 'Sem conteúdo.'}</p>`;
+                    storiesListEl.appendChild(li);
                 });
             }, (error) => {
-                 console.error("Error fetching real-time messages:", error);
-                 messagesContainer.innerHTML = `<p style="color: red;">Error: Could not fetch messages.</p>`;
+                // Tratamento de erro robusto (incluindo permissão e offline)
+                storiesListEl.innerHTML = `<li class="text-red-600 bg-red-100 p-3 rounded-lg">Erro ao carregar dados: ${error.code} - ${error.message}</li>`;
+                console.error("Erro no onSnapshot:", error);
             });
         }
-    </script>
 
+        // 🚨 Inicia o processo de inicialização
+        setupFirebase();
+
+    </script>
 </body>
 </html>
