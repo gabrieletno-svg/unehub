@@ -5,7 +5,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useChatNotifications } from '@/hooks/use-chat-notifications';
-import { collection, doc, onSnapshot } from 'firebase/firestore';
+import { onSnapshot, doc } from 'firebase/firestore';
 import { Loader2, MessageSquareText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Channel, UserProfile } from '@/lib/types';
@@ -40,7 +40,6 @@ export default function ChatPage() {
         return;
     }
     
-    // Limpa listeners antigos para evitar memory leaks
     userListenersRef.current.forEach(unsubscribe => unsubscribe());
     userListenersRef.current = [];
     
@@ -58,7 +57,7 @@ export default function ChatPage() {
                         name: membership.channel.name || 'Canal',
                         description: membership.channel.custom?.description as string | undefined,
                         type: 'channel',
-custom: membership.custom,
+                        custom: membership.custom,
                     });
                 } else if (channelId.startsWith('dm.')) {
                     dmChannels.push({ id: channelId, custom: membership.custom });
@@ -66,7 +65,6 @@ custom: membership.custom,
             }
             setChannels(userChannels);
             
-            // Lógica para DMs com onSnapshot
             const dmMap = new Map<string, Channel>();
             if (dmChannels.length === 0) {
                  setDirectMessages([]);
@@ -91,7 +89,6 @@ custom: membership.custom,
                             custom: dmChannel.custom,
                         });
                         
-                         // Atualiza o estado com a lista de DMs atual
                         setDirectMessages(Array.from(dmMap.values()));
                     }
                     
@@ -119,20 +116,17 @@ custom: membership.custom,
   }, [pubnub, currentUser, db, toast]);
 
   useEffect(() => {
-    // Limpa os listeners do Firestore quando o componente desmonta
     return () => {
         userListenersRef.current.forEach(unsubscribe => unsubscribe());
     };
   }, []);
 
   useEffect(() => {
-    // Apenas carrega os canais quando a autenticação e o pubnub não estiverem a carregar.
     if (!isAuthLoading && !isPubNubLoading) {
       if (pubnub && currentUser && db) {
         setIsLoading(true);
         fetchChannels();
       } else {
-        // Se alguma das dependências não estiver pronta, para de carregar.
         setIsLoading(false);
       }
     }
@@ -163,7 +157,7 @@ custom: membership.custom,
       }
   }, [pubnub, currentUser, toast, fetchChannels]);
 
-  const handleAddDirectMessage = useCallback(async (user: UserProfile) => {
+  const handleStartDirectMessage = useCallback(async (user: UserProfile) => {
       if (!pubnub || !currentUser) return;
       const channelId = generateDMChannelId(currentUser.uid, user.uid);
       
@@ -221,7 +215,7 @@ custom: membership.custom,
             selectedChat={selectedChat}
             onSelectChat={handleSelectChat}
             onAddChannel={handleAddChannel}
-            onAddDirectMessage={handleAddDirectMessage}
+            onStartDirectMessage={handleStartDirectMessage}
          />
       </aside>
 
