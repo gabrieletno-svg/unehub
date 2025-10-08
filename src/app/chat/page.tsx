@@ -99,7 +99,7 @@ export default function ChatDiagnosticsPage() {
         setPubnubClient(null);
       };
     }
-  }, [user, channel, pubnubClient]);
+  }, [user, channel]); // A dependência pubnubClient foi removida para evitar o loop infinito
 
   // Efeito para rolar para o fundo
   useEffect(() => {
@@ -199,5 +199,3 @@ export default function ChatDiagnosticsPage() {
     </div>
   );
 }
-
-    
