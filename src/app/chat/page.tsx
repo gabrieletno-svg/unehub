@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { usePubNub } from 'pubnub-react';
+import { usePubNubContext } from '@/context/pubnub-context';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { ChannelList } from '@/components/chat/channel-list';
@@ -15,7 +15,7 @@ import { useChatNotifications } from '@/hooks/use-chat-notifications';
 
 
 export default function ChatPage() {
-  const pubnub = usePubNub();
+  const { pubnub, isPubNubLoading } = usePubNubContext();
   const { currentUser, db } = useAuth();
   const { toast } = useToast();
   const { adjustUnreadCount } = useChatNotifications();
@@ -185,7 +185,7 @@ export default function ChatPage() {
   const showConversation = selectedChat && (!isMobile || (isMobile && !!selectedChat));
   const showChannelList = !isMobile || (isMobile && !selectedChat);
   
-  if (isLoading) {
+  if (isLoading || isPubNubLoading) {
     return (
         <div className="flex h-full w-full items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -218,5 +218,3 @@ export default function ChatPage() {
     </div>
   );
 }
-
-    

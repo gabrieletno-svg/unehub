@@ -83,6 +83,3 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
         </PubNubContext.Provider>
     );
 }
-
-// Este hook foi removido para evitar confusão com o hook da biblioteca `pubnub-react`.
-// Os componentes devem usar `usePubNubContext()` para obter o cliente de forma segura.
