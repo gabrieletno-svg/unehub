@@ -36,28 +36,30 @@ export default function ChatPage() {
         const result = await pubnub.objects.getMemberships({
             uuid: currentUser.uid,
             include: {
-                custom: true,
-                channel: {
-                    custom: true,
-                }
+                channel: 'custom',
             }
         });
         
         const appChannels: Channel[] = [];
         const appDMs: Channel[] = [];
+        const allChannelIds: string[] = [];
 
         result.data.forEach(membership => {
             const channelData = membership.channel;
+            allChannelIds.push(channelData.id);
+
             if (channelData.id.startsWith('channel.')) {
                  appChannels.push({
                     id: channelData.id,
                     name: channelData.name || 'Canal sem nome',
+                    description: channelData.description,
                     type: 'channel',
                     custom: channelData.custom,
                  });
             } else if (channelData.id.startsWith('dm.')) {
                 // Para DMs, o nome e avatar são do outro utilizador
-                const otherMember = (channelData.custom?.members as UserProfile[]).find(m => m.uid !== currentUser.uid);
+                const members = channelData.custom?.members as UserProfile[] || [];
+                const otherMember = members.find(m => m.uid !== currentUser.uid);
                 appDMs.push({
                     id: channelData.id,
                     name: otherMember?.displayName || otherMember?.email || 'Conversa',
@@ -71,7 +73,6 @@ export default function ChatPage() {
         setChannels(appChannels);
         setDirectMessages(appDMs);
         
-        const allChannelIds = result.data.map(m => m.channel.id);
         if (allChannelIds.length > 0) {
             pubnub.subscribe({ channels: allChannelIds });
         }
@@ -115,7 +116,7 @@ export default function ChatPage() {
 
   const handleAddChannel = async (name: string, description: string) => {
     if (!pubnub || !currentUser) return;
-    const channelId = `channel.${name.toLowerCase().replace(/\s+/g, '-')}`;
+    const channelId = `channel.${name.toLowerCase().replace(/\s+/g, '-')}.${Date.now()}`;
     try {
         await pubnub.objects.setChannelMetadata({
             channel: channelId,
@@ -133,7 +134,7 @@ export default function ChatPage() {
             uuid: currentUser.uid,
         });
 
-        const newChannel: Channel = { id: channelId, name, type: 'channel' };
+        const newChannel: Channel = { id: channelId, name, description, type: 'channel' };
         setChannels(prev => [...prev, newChannel]);
 
         pubnub.subscribe({ channels: [channelId] });
@@ -157,7 +158,7 @@ export default function ChatPage() {
             channel: dmChannelId,
             data: {
                 // O nome do canal de DM não é tão importante, pois a UI mostrará o nome do outro utilizador
-                name: `DM between ${currentUser.uid} and ${user.uid}`,
+                name: `DM between ${currentUser.displayName} and ${user.displayName}`,
                 custom: {
                     members: [
                         { uid: currentUser.uid, displayName: currentUser.displayName, email: currentUser.email, photoURL: currentUser.photoURL },

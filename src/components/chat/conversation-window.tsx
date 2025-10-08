@@ -80,13 +80,12 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
             const history = await pubnub.fetchMessages({
                 channels: [chat.id],
                 count: 100,
-                includeMessageActions: true, // Para buscar ações como "deleted"
+                includeMessageActions: true,
             });
             
             const channelHistory = history.channels[chat.id] || [];
             
-            // Filtra mensagens que foram "apagadas"
-            const visibleMessages = channelHistory.filter(m => !m.actions?.deleted);
+            const visibleMessages = channelHistory.filter(m => !m.actions?.deleted?.some((a: any) => a.actionType === 'deleted'));
 
             setMessages(visibleMessages as MessageType[]);
 
@@ -107,7 +106,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
         }
       },
       messageAction: (maEvent: any) => {
-          if (maEvent.channel === chat.id && maEvent.event === 'deleted') {
+          if (maEvent.channel === chat.id && maEvent.data.action.type === 'deleted') {
               setMessages(prev => prev.filter(m => m.timetoken !== maEvent.data.messageTimetoken));
           }
       },
@@ -159,10 +158,10 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
               messageTimetoken: messageTimetoken,
               action: {
                   type: 'deleted',
-                  value: 'deleted' // O valor pode ser qualquer string
+                  value: `deleted_by_${currentUser?.uid}`
               }
           });
-          // A remoção da UI é feita pelo listener messageAction
+          // A UI é atualizada pelo listener de messageAction
           toast({ title: "Mensagem apagada." });
       } catch (error) {
           console.error("Error deleting message:", error);
@@ -189,7 +188,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
           {chat.type === 'dm' ? (
             <Avatar className="h-9 w-9">
               <AvatarImage src={chat.avatar} alt={chat.name} />
-              <AvatarFallback>{chat.name.charAt(0)}</AvatarFallback>
+              <AvatarFallback>{chat.name?.charAt(0)}</AvatarFallback>
             </Avatar>
           ) : (
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
@@ -198,7 +197,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
           )}
           <div className='max-w-[150px] md:max-w-xs'>
             <h2 className="text-lg font-semibold truncate">{chat.name}</h2>
-            {chat.description && <p className='text-xs text-muted-foreground truncate'>{chat.description}</p>}
+            {chat.type === 'channel' && chat.description && <p className='text-xs text-muted-foreground truncate'>{chat.description}</p>}
           </div>
         </div>
         {chat.type === 'channel' && (
