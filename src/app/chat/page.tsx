@@ -12,159 +12,135 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import type { Channel, UserProfile } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
-import {
-  collection,
-  query,
-  where,
-  onSnapshot,
-  addDoc,
-  serverTimestamp,
-  doc,
-  getDoc,
-  writeBatch,
-  getDocs,
-  limit,
-  orderBy,
-  updateDoc
-} from 'firebase/firestore';
+import { usePubNub } from 'pubnub-react';
 
 
 export default function ChatPage() {
+  const pubnub = usePubNub();
   const [channels, setChannels] = useState<Channel[]>([]);
   const [directMessages, setDirectMessages] = useState<Channel[]>([]);
   const [selectedChat, setSelectedChat] = useState<Channel | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   
   const isMobile = useIsMobile();
-  const { currentUser, db } = useAuth();
+  const { currentUser } = useAuth();
   const { toast } = useToast();
-  
 
   useEffect(() => {
-    if (!currentUser || !db) return;
+    if (!pubnub || !currentUser) return;
 
-    // Listener para canais de setor
-    const channelsQuery = query(collection(db, 'channels'));
-    const unsubscribeChannels = onSnapshot(channelsQuery, (snapshot) => {
-      const channelsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Channel));
-      setChannels(channelsData);
-    });
+    // Prefixo para garantir que os canais de DM sejam únicos para a aplicação
+    const dmChannelPrefix = `dm.${currentUser.uid.substring(0, 5)}`;
 
-    // Listener para conversas diretas
-    const dmsQuery = query(
-        collection(db, 'directMessages'), 
-        where('members', 'array-contains', currentUser.uid)
-    );
-
-    const unsubscribeDMs = onSnapshot(dmsQuery, async (snapshot) => {
-      const dmsData: Channel[] = await Promise.all(snapshot.docs.map(async (docData) => {
-        const data = docData.data();
-        const otherUserId = data.members.find((uid: string) => uid !== currentUser.uid);
-        let name = 'Conversa';
-        let avatar = '';
-
-        if (otherUserId) {
-          try {
-            const userDoc = await getDoc(doc(db, 'users', otherUserId));
-            if (userDoc.exists()) {
-              name = userDoc.data().displayName || userDoc.data().email;
-              avatar = userDoc.data().photoURL;
-            }
-          } catch (e) {
-            console.error("Error fetching user data for DM:", e);
-          }
-        }
+    const fetchChannels = async () => {
+      try {
+        const result = await pubnub.channelGroups.listChannels({
+          channelGroup: 'public_channels'
+        });
+        const appChannels = result.channels.map(ch => ({
+            id: ch,
+            name: ch.replace(/^channel\./, ''),
+            type: 'channel' as const
+        }));
+        setChannels(appChannels);
         
-        return {
-          id: docData.id,
-          ...data,
-          name,
-          avatar,
-          type: 'dm'
-        } as Channel;
-      }));
-      setDirectMessages(dmsData);
-    });
+        // Subscribe to public channels
+        pubnub.subscribe({ channels: result.channels });
+
+      } catch (e) {
+        console.error("Error fetching public channels:", e);
+      }
+    };
+    
+    const fetchDMs = async () => {
+        try {
+            // PubNub não tem uma forma direta de "listar" canais com base em membros.
+            // A lógica de DMs é tipicamente gerida pela UI e estado.
+            // Aqui vamos simular a busca, mas na prática, os canais de DM seriam adicionados
+            // conforme o utilizador interage com outros.
+            // Para este exemplo, vamos assumir que o utilizador já está inscrito em alguns DMs
+            // ou que eles são criados dinamicamente.
+        } catch (e) {
+            console.error("Error fetching DMs:", e);
+        }
+    }
+
+
+    fetchChannels();
+    fetchDMs();
+
+    const listener = {
+      message: (messageEvent: any) => {
+          // Lógica de atualização de unreadCount, etc. será movida para o hook useChatNotifications
+      },
+      presence: (presenceEvent: any) => {
+        // Atualizar status online
+      }
+    };
+    
+    pubnub.addListener(listener);
 
     return () => {
-      unsubscribeChannels();
-      unsubscribeDMs();
+      pubnub.removeListener(listener);
+      pubnub.unsubscribeAll();
     };
-  }, [currentUser, db]);
+
+  }, [pubnub, currentUser]);
   
   const handleSelectChat = async (chat: Channel) => {
     setSelectedChat(chat);
     if (isMobile) {
       setIsSheetOpen(false);
     }
-    // Marcar mensagens como lidas
-    if (currentUser && db && chat.unreadCount && chat.unreadCount[currentUser.uid] > 0) {
-      const chatRef = doc(db, chat.type === 'channel' ? 'channels' : 'directMessages', chat.id);
-      await updateDoc(chatRef, {
-        [`unreadCount.${currentUser.uid}`]: 0
-      });
+     if (pubnub && currentUser) {
+      // Resetar contagem de mensagens não lidas
+       await pubnub.resetUnreadMessageCount({ channel: chat.id });
     }
   };
 
   const handleAddChannel = async (name: string) => {
-    if (!currentUser || !db) return;
+    if (!pubnub) return;
+    const channelName = `channel.${name}`;
     try {
-      await addDoc(collection(db, 'channels'), {
-        name,
-        type: 'channel',
-        createdBy: currentUser.uid,
-        createdAt: serverTimestamp(),
-        members: [currentUser.uid],
-        unreadCount: { [currentUser.uid]: 0 },
-      });
-      toast({ title: 'Canal criado com sucesso!' });
+        await pubnub.channelGroups.addChannels({
+            channels: [channelName],
+            channelGroup: 'public_channels'
+        });
+
+        // Adicionar o canal à lista localmente para atualização da UI
+        setChannels(prev => [...prev, { id: channelName, name, type: 'channel' }]);
+
+        pubnub.subscribe({ channels: [channelName] });
+        toast({ title: 'Canal criado com sucesso!' });
     } catch (error) {
       toast({ variant: 'destructive', title: 'Erro ao criar canal.' });
     }
   };
 
   const handleAddDirectMessage = async (user: UserProfile) => {
-     if (!currentUser || !db) return;
+     if (!currentUser || !pubnub) return;
 
-    // Combinação de UIDs para um ID de documento consistente
-    const dmId = [currentUser.uid, user.uid].sort().join('_');
-    const dmRef = doc(db, 'directMessages', dmId);
-    const dmSnap = await getDoc(dmRef);
+    // Cria um ID de canal consistente entre dois utilizadores
+    const dmChannelId = [currentUser.uid, user.uid].sort().join('_');
+    const channelId = `dm.${dmChannelId}`;
 
-    if (dmSnap.exists()) {
-        handleSelectChat(dmSnap.data() as Channel);
-        return;
+    const newDM: Channel = {
+      id: channelId,
+      uid: channelId,
+      type: 'dm',
+      name: user.displayName || user.email,
+      avatar: user.photoURL,
+      members: [currentUser.uid, user.uid],
+    };
+
+    // Adiciona à lista local e seleciona
+    if (!directMessages.find(dm => dm.id === channelId)) {
+        setDirectMessages(prev => [...prev, newDM]);
     }
 
-    try {
-      const newDMData = {
-        id: dmId,
-        uid: dmId,
-        type: 'dm',
-        name: user.displayName || user.email, // Será atualizado dinamicamente no cliente
-        avatar: user.photoURL,
-        members: [currentUser.uid, user.uid],
-        unreadCount: {
-            [currentUser.uid]: 0,
-            [user.uid]: 0
-        },
-        createdAt: serverTimestamp(),
-      }
-      
-      await setDoc(dmRef, newDMData);
-
-      const newDM = {
-          ...newDMData,
-          id: dmId, // Garantir que o id está aqui para o cliente
-      } as Channel
-
-      handleSelectChat(newDM);
-
-      toast({ title: `Conversa com ${user.displayName || user.email} iniciada!` });
-    } catch (error) {
-        console.error(error);
-      toast({ variant: 'destructive', title: 'Erro ao iniciar conversa.' });
-    }
+    pubnub.subscribe({ channels: [channelId] });
+    handleSelectChat(newDM);
+    toast({ title: `Conversa com ${user.displayName || user.email} iniciada!` });
   };
 
 

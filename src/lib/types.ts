@@ -1,3 +1,4 @@
+
 import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
@@ -84,26 +85,23 @@ export type Column = {
   tasks: Task[];
 };
 
+// Tipos para o chat com PubNub
 export type Channel = {
-  id: string;
-  uid: string; // Kept for some legacy components, id is preferred
+  id: string; // O ID do canal na PubNub (ex: 'channel.marketing' ou 'dm.user1_user2')
+  uid?: string; // Mantido para compatibilidade
+  name: string; // Nome de exibição (ex: 'marketing' ou 'João Silva')
   type: 'channel' | 'dm';
-  name: string;
-  unreadCount?: { [key: string]: number }; // Maps userId to unread count
-  online?: boolean;
-  avatar?: string;
-  members?: string[];
-  lastMessage?: {
-      text: string;
-      timestamp: Timestamp;
-  }
+  avatar?: string; // Para DMs
+  online?: boolean; // Status de presença
+  members?: string[]; // UIDs dos membros
+  unreadCount?: number; // Contagem de não lidas para o utilizador atual
 };
 
 export type ChatMessage = {
-  id: string;
+  id: string; // timetoken ou uuid da mensagem
+  timetoken: string;
   senderId: string;
   senderName: string;
   senderAvatar?: string;
   text: string;
-  timestamp: Timestamp;
-}
+};

@@ -1,46 +1,92 @@
 
 'use client';
 
-import { useMemo, useEffect, useState } from 'react';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { useEffect, useState, useMemo } from 'react';
+import { usePubNub } from 'pubnub-react';
 import { useAuth } from '@/context/auth-context';
-import { useFirestoreQuery } from './use-firestore-query';
-import type { Channel } from '@/lib/types';
-import { useMemoFirebase } from './use-memo-firebase';
 
 export function useChatNotifications() {
-  const { currentUser, db } = useAuth();
+  const pubnub = usePubNub();
+  const { currentUser } = useAuth();
   const [totalUnreadCount, setTotalUnreadCount] = useState(0);
 
-  const dmsQuery = useMemoFirebase(() => {
-    if (!currentUser || !db) return null;
-    return query(collection(db, 'directMessages'), where('members', 'array-contains', currentUser.uid));
-  }, [currentUser, db]);
-
-  const channelsQuery = useMemoFirebase(() => {
-    if (!currentUser || !db) return null;
-    return query(collection(db, 'channels'), where('members', 'array-contains', currentUser.uid));
-  }, [currentUser, db]);
-
-  const { data: directMessages } = useFirestoreQuery<Channel>(dmsQuery);
-  const { data: channels } = useFirestoreQuery<Channel>(channelsQuery);
-  
   useEffect(() => {
-    if (!currentUser) {
-        setTotalUnreadCount(0);
-        return;
+    if (!pubnub || !currentUser) return;
+
+    const fetchInitialUnreadCount = async () => {
+      try {
+        // Obter todos os grupos de canais do utilizador (públicos, dms)
+        const result = await pubnub.channelGroups.listChannels({
+          channelGroup: 'public_channels' // Adicione outros grupos aqui se necessário
+        });
+        
+        const allChannels = [...result.channels];
+        
+        // Obter contagem de não lidas para todos os canais
+        const unreadResult = await pubnub.getUnreadMessageCount({
+          channels: allChannels,
+          channelGroups: ['public_channels']
+        });
+        
+        const total = Object.values(unreadResult.channels).reduce((acc: number, count: any) => acc + count, 0);
+        setTotalUnreadCount(total);
+
+      } catch (e) {
+        console.error("Error fetching initial unread count:", e);
+      }
+    };
+
+    fetchInitialUnreadCount();
+
+    const listener = {
+      message: (messageEvent: any) => {
+        // Incrementa a contagem de não lidas quando uma nova mensagem chega
+        // Apenas se a mensagem não for do próprio utilizador
+        if (messageEvent.publisher !== currentUser.uid) {
+           setTotalUnreadCount(prev => prev + 1);
+        }
+      },
+    };
+
+    pubnub.addListener(listener);
+
+    return () => {
+      pubnub.removeListener(listener);
+    };
+
+  }, [pubnub, currentUser]);
+
+  // Hook para decrementar a contagem quando uma conversa é lida
+  useEffect(() => {
+    const handleReset = async (channelId: string) => {
+        if (!pubnub) return;
+        try {
+            const result = await pubnub.getUnreadMessageCount({ channels: [channelId] });
+            const channelUnreadCount = result.channels[channelId] || 0;
+            if (channelUnreadCount > 0) {
+                setTotalUnreadCount(prev => Math.max(0, prev - channelUnreadCount));
+            }
+        } catch (e) {
+            console.error("Error adjusting unread count:", e);
+        }
+    }
+    
+    const originalReset = pubnub?.resetUnreadMessageCount;
+    if (pubnub && originalReset) {
+        pubnub.resetUnreadMessageCount = async (args) => {
+            handleReset(args.channel);
+            return originalReset.call(pubnub, args);
+        }
     }
 
-    const allChats = [...(directMessages || []), ...(channels || [])];
-    
-    const total = allChats.reduce((acc, chat) => {
-        const unread = chat.unreadCount?.[currentUser.uid] || 0;
-        return acc + unread;
-    }, 0);
+    return () => {
+        if (pubnub && originalReset) {
+            pubnub.resetUnreadMessageCount = originalReset;
+        }
+    }
 
-    setTotalUnreadCount(total);
-
-  }, [directMessages, channels, currentUser]);
+  }, [pubnub]);
+  
 
   return { totalUnreadCount };
 }

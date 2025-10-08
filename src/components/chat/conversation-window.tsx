@@ -11,19 +11,7 @@ import type { Channel, ChatMessage as MessageType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/auth-context';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { 
-    collection, 
-    query, 
-    orderBy, 
-    onSnapshot, 
-    addDoc, 
-    serverTimestamp, 
-    doc, 
-    getDoc, 
-    writeBatch,
-    updateDoc,
-    deleteDoc
-} from 'firebase/firestore';
+import { usePubNub } from 'pubnub-react';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -32,7 +20,7 @@ interface ConversationWindowProps {
   onBack?: () => void;
 }
 
-const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: { message: MessageType, isCurrentUser: boolean, chat: Channel, onDelete: (id: string) => void }) => {
+const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: { message: MessageType, isCurrentUser: boolean, chat: Channel, onDelete: (timetoken: string) => void }) => {
     return (
         <div className={cn('flex items-end gap-3 group', isCurrentUser && 'flex-row-reverse')}>
             <Avatar className="h-8 w-8">
@@ -54,7 +42,7 @@ const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: 
                     <p className="text-sm whitespace-pre-wrap">{message.text}</p>
                 </div>
                  {isCurrentUser && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100" onClick={() => onDelete(message.id)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100" onClick={() => onDelete(message.timetoken)}>
                         <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive"/>
                     </Button>
                  )}
@@ -65,7 +53,8 @@ const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: 
 MemoizedMessage.displayName = 'MemoizedMessage';
 
 export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
-  const { currentUser, db } = useAuth();
+  const { currentUser } = useAuth();
+  const pubnub = usePubNub();
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const [messages, setMessages] = useState<MessageType[]>([]);
@@ -75,51 +64,69 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
 
 
   useEffect(() => {
-    if (!chat.id || !db) {
+    if (!pubnub || !chat.id) {
         setIsLoading(false);
         return;
     };
 
     setIsLoading(true);
-    const collectionName = chat.type === 'channel' ? `channels/${chat.id}/messages` : `directMessages/${chat.id}/messages`;
-    const messagesQuery = query(collection(db, collectionName), orderBy('timestamp', 'asc'));
+
+    const fetchHistory = async () => {
+        try {
+            const history = await pubnub.fetchMessages({
+                channels: [chat.id],
+                count: 100,
+            });
+            
+            const formattedMessages = history.channels[chat.id]?.map(msg => ({
+                id: msg.uuid || msg.timetoken, // Use timetoken as a unique id
+                timetoken: msg.timetoken,
+                senderId: msg.uuid,
+                senderName: msg.message.senderName,
+                senderAvatar: msg.message.senderAvatar,
+                text: msg.message.text,
+            })) || [];
+            
+            setMessages(formattedMessages);
+        } catch (e) {
+            console.error("Error fetching message history:", e);
+            toast({ variant: 'destructive', title: 'Erro ao carregar histórico.' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
     
-    const unsubscribe = onSnapshot(messagesQuery, async (snapshot) => {
-        const newMessages: MessageType[] = await Promise.all(snapshot.docs.map(async (docData) => {
-            const data = docData.data();
-            let senderName = data.senderName;
-            let senderAvatar = data.senderAvatar;
+    fetchHistory();
+    
+    const listener = {
+      message: (messageEvent: any) => {
+        if (messageEvent.channel === chat.id) {
+          const newMsg: MessageType = {
+            id: messageEvent.uuid || messageEvent.timetoken,
+            timetoken: messageEvent.timetoken,
+            senderId: messageEvent.uuid,
+            senderName: messageEvent.message.senderName,
+            senderAvatar: messageEvent.message.senderAvatar,
+            text: messageEvent.message.text,
+          };
+          setMessages(prev => [...prev, newMsg]);
+        }
+      },
+       signal: (signalEvent: any) => {
+        if (signalEvent.channel === chat.id && signalEvent.message.type === 'delete') {
+            setMessages(prev => prev.filter(m => m.timetoken !== signalEvent.message.timetoken));
+        }
+      }
+    };
 
-            if ((!senderName || !senderAvatar) && db) {
-                try {
-                    const userDoc = await getDoc(doc(db, 'users', data.senderId));
-                    if(userDoc.exists()) {
-                        senderName = userDoc.data().displayName || userDoc.data().email;
-                        senderAvatar = userDoc.data().photoURL;
-                    }
-                } catch(e) {
-                    console.error("Error fetching sender details:", e);
-                    senderName = "Utilizador desconhecido"
-                }
-            }
-            return {
-                id: docData.id,
-                ...data,
-                senderName,
-                senderAvatar
-            } as MessageType;
-        }));
-        
-        setMessages(newMessages);
-        setIsLoading(false);
-    }, (error) => {
-        console.error("Error fetching messages:", error);
-        toast({ variant: 'destructive', title: 'Erro ao carregar mensagens.' });
-        setIsLoading(false);
-    });
+    pubnub.addListener(listener);
+    pubnub.subscribe({ channels: [chat.id] });
 
-    return () => unsubscribe();
-  }, [chat.id, chat.type, db, toast]);
+    return () => {
+        pubnub.removeListener(listener);
+        pubnub.unsubscribe({ channels: [chat.id] });
+    };
+  }, [chat.id, pubnub, toast]);
 
   useEffect(() => {
     if (scrollViewportRef.current) {
@@ -128,60 +135,46 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
   }, [messages]);
 
   const handleSendMessage = async () => {
-    if (!newMessage.trim() || !currentUser || !db) return;
+    if (!newMessage.trim() || !currentUser || !pubnub) return;
 
-    const collectionName = chat.type === 'channel' ? `channels/${chat.id}/messages` : `directMessages/${chat.id}/messages`;
-    const chatRef = doc(db, chat.type === 'channel' ? 'channels' : 'directMessages', chat.id);
-    
-    const messageData = {
-      text: newMessage,
-      senderId: currentUser.uid,
-      senderName: currentUser.displayName || currentUser.email,
-      senderAvatar: currentUser.photoURL,
-      timestamp: serverTimestamp(),
-    };
-    
-    // Increment unread count for other members
-    const unreadCountUpdates: {[key: string]: any} = {};
-    chat.members?.forEach(memberId => {
-        if (memberId !== currentUser.uid) {
-            unreadCountUpdates[`unreadCount.${memberId}`] = (chat.unreadCount?.[memberId] || 0) + 1;
-        }
-    });
-
-    const batch = writeBatch(db);
-    batch.set(doc(collection(db, collectionName)), messageData);
-    batch.update(chatRef, { 
-        ...unreadCountUpdates,
-        lastMessage: {
-            text: newMessage,
-            timestamp: serverTimestamp()
-        }
-    });
-
-    await batch.commit();
-    setNewMessage('');
+    try {
+        await pubnub.publish({
+            channel: chat.id,
+            message: {
+                text: newMessage,
+                senderName: currentUser.displayName || currentUser.email,
+                senderAvatar: currentUser.photoURL,
+            }
+        });
+        setNewMessage('');
+    } catch(e) {
+        console.error("Error sending message:", e);
+        toast({ variant: 'destructive', title: 'Erro ao enviar mensagem.' });
+    }
   };
   
-  const handleDeleteMessage = async (messageId: string) => {
-      if (!db || !chat.id) return;
+  const handleDeleteMessage = async (timetoken: string) => {
+      if (!pubnub || !chat.id) return;
       if (!confirm("Tem a certeza que quer apagar esta mensagem?")) return;
 
-      const collectionName = chat.type === 'channel' ? `channels/${chat.id}/messages` : `directMessages/${chat.id}/messages`;
-      const messageRef = doc(db, collectionName, messageId);
-
       try {
-          await deleteDoc(messageRef);
+          // Em vez de apagar do histórico (que pode ser caro), enviamos um sinal
+          await pubnub.signal({
+              channel: chat.id,
+              message: { type: 'delete', timetoken: timetoken }
+          });
+          // Remove a mensagem localmente
+          setMessages(prev => prev.filter(m => m.timetoken !== timetoken));
           toast({ title: "Mensagem apagada." });
       } catch (error) {
-          console.error("Error deleting message:", error);
+          console.error("Error sending delete signal:", error);
           toast({ variant: 'destructive', title: "Erro ao apagar mensagem." });
       }
   }
 
   const memoizedMessages = useMemo(() => messages.map((message) => {
     const isCurrentUser = message.senderId === currentUser?.uid;
-    return <MemoizedMessage key={message.id} message={message} isCurrentUser={isCurrentUser} chat={chat} onDelete={handleDeleteMessage} />;
+    return <MemoizedMessage key={message.timetoken} message={message} isCurrentUser={isCurrentUser} chat={chat} onDelete={handleDeleteMessage} />;
   }), [messages, currentUser?.uid, chat, handleDeleteMessage]);
 
 
