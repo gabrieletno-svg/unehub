@@ -63,17 +63,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(firebaseAuth, (user) => {
-      setCurrentUser(user);
       if (user) {
-          createUserInFirestore(user);
+        setCurrentUser(user);
+        createUserInFirestore(user).finally(() => setLoading(false));
+      } else {
+        setCurrentUser(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();
   }, []); 
 
   const handleAuthAction = async (authPromise: Promise<any>) => {
+      setLoading(true);
       try {
           const userCredential = await authPromise;
           if (userCredential.user) {
@@ -82,6 +85,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return userCredential;
       } catch (error) {
           throw error;
+      } finally {
+        setLoading(false);
       }
   };
 
