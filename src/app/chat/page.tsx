@@ -35,7 +35,7 @@ export default function ChatPage() {
 
   const fetchChannels = useCallback(async () => {
     if (!pubnub || !currentUser) return;
-    setIsLoading(true);
+    
     try {
         const memberships = await pubnub.objects.getMemberships({ uuid: currentUser.uid, include: { custom: true, channel: 'custom' } });
         
@@ -83,10 +83,13 @@ export default function ChatPage() {
   }, [pubnub, currentUser, db, toast]);
 
   useEffect(() => {
-    if (!isPubNubLoading && pubnub && currentUser) {
-      fetchChannels();
-    } else if (!isPubNubLoading) {
+    if (!isPubNubLoading) {
+      if (pubnub && currentUser) {
+        setIsLoading(true);
+        fetchChannels();
+      } else {
         setIsLoading(false);
+      }
     }
   }, [isPubNubLoading, pubnub, currentUser, fetchChannels]);
   
