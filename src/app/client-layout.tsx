@@ -19,26 +19,25 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const router = useRouter();
 
   useEffect(() => {
-    // Se o estado de autenticação ainda está a carregar, não fazemos nada.
-    // O AuthProvider está a garantir que a app não renderiza ainda.
+    // Since AuthProvider now waits for loading to finish, we can be sure
+    // that `loading` is false and `currentUser` is in its final state here.
     if (loading) return;
 
     const isAuthPage = pathname === '/login' || pathname === '/signup';
 
-    // Se não há utilizador e não estamos numa página de autenticação, redireciona para o login.
+    // If there is no user and we are not on an auth page, redirect to login.
     if (!currentUser && !isAuthPage) {
       router.push('/login');
     }
-    // Se há utilizador e estamos numa página de autenticação, redireciona para a página inicial.
+    // If there is a user and we are on an auth page, redirect to the homepage.
     else if (currentUser && isAuthPage) {
       router.push('/');
     }
   }, [currentUser, loading, pathname, router]);
 
-  // Enquanto o estado de autenticação está a ser verificado pelo useEffect,
-  // ou se não há utilizador numa página protegida, mostra um loader.
-  // Isto cobre o flash de conteúdo antes do redirecionamento.
-  if (loading || (!currentUser && !(pathname === '/login' || pathname === '/signup'))) {
+  // This loader now acts as a guard for the brief moment between the auth state
+  // being resolved and the useEffect redirecting the user.
+  if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -48,12 +47,22 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const isAuthPage = pathname === '/login' || pathname === '/signup';
   
-  // Se estamos numa página de autenticação (e o loading terminou), renderiza a página.
+  // If we are on an auth page (and not authenticated), render the page.
   if (isAuthPage) {
     return <>{children}</>;
   }
 
-  // Se o carregamento terminou e há um utilizador, renderiza o layout principal.
+  // If we are not on an auth page and there is no user, render the loader
+  // while the useEffect above prepares to redirect.
+  if (!currentUser && !isAuthPage) {
+     return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // If the loading is finished and there is a user, render the main app layout.
   if (currentUser) {
     if (isInMeeting && meetingDetails) {
       return (
@@ -84,7 +93,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
   
-  // Caso de fallback, embora o primeiro `if` deva cobrir isto.
+  // Fallback case, should not be reached if logic is correct.
   return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

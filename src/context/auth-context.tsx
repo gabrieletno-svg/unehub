@@ -74,13 +74,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []); 
 
   const handleAuthAction = async (authPromise: Promise<any>) => {
-      setLoading(true);
+      // Don't set loading to true here, onAuthStateChanged will handle the user state change
       try {
           const userCredential = await authPromise;
-          // O listener onAuthStateChanged já tratará da criação do utilizador e do estado de loading
+          // The onAuthStateChanged listener will handle creating the user and state changes
           return userCredential;
       } catch (error) {
-          setLoading(false); // Garante que o loading para em caso de erro no login/signup
+          // In case of a login/signup error, ensure loading is false.
+          setLoading(false); 
           throw error;
       }
   };
@@ -106,11 +107,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     updateUserProfile,
   }), [currentUser, loading]);
 
-  // Não renderiza os filhos até que a autenticação inicial esteja concluída.
-  // Isso evita que os componentes filhos tentem aceder ao Firestore antes da hora.
-  if (loading) {
-    return null; // Pode ser substituído por um spinner de ecrã inteiro se preferir.
-  }
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  // Crucially, we do not render the children until the initial authentication check is complete.
+  // This prevents any child components from attempting to access Firebase services
+  // before the auth state is definitively resolved.
+  return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
 }
