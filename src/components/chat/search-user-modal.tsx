@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useAuth } from '@/context/auth-context';
-import { collection, query, where, getDocs, or } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -38,24 +38,36 @@ const searchUserByQuery = async (db: any, searchTerm: string, currentUserUid: st
     try {
         const usersRef = collection(db, 'users');
         
-        // Firestore 'or' query to search by email or displayName
-        const q = query(usersRef, 
-            or(
-                where('email', '==', term),
-                where('displayName', '==', term)
-            )
-        );
+        // Execute two separate queries in parallel for email and displayName
+        const emailQuery = query(usersRef, where('email', '==', term));
+        const nameQuery = query(usersRef, where('displayName', '==', term));
 
-        const querySnapshot = await getDocs(q);
-        
-        let foundUser: UserProfile | null = null;
-        querySnapshot.forEach((doc) => {
+        const [emailSnapshot, nameSnapshot] = await Promise.all([
+            getDocs(emailQuery),
+            getDocs(nameQuery)
+        ]);
+
+        const userMap = new Map<string, UserProfile>();
+
+        // Process email results
+        emailSnapshot.forEach((doc) => {
             if (doc.id !== currentUserUid) {
-                 foundUser = { uid: doc.id, ...doc.data() } as UserProfile;
+                userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
+            }
+        });
+
+        // Process name results, adding only if not already present
+        nameSnapshot.forEach((doc) => {
+            if (doc.id !== currentUserUid && !userMap.has(doc.id)) {
+                userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
             }
         });
         
-        return foundUser;
+        // For this simple search, we return the first user found.
+        // If multiple users could be found, this logic would need to be adjusted.
+        const foundUsers = Array.from(userMap.values());
+        
+        return foundUsers.length > 0 ? foundUsers[0] : null;
 
     } catch (error) {
         console.error("Error searching for user in Firestore:", error);
@@ -157,4 +169,3 @@ export function SearchUserModal({ isOpen, onClose, onUserSelect }: SearchUserMod
         </Dialog>
     );
 }
-
