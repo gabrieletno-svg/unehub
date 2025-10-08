@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -87,13 +88,14 @@ export default function NotesPage() {
   }, [currentUser, toast]);
 
   useEffect(() => {
+    if (!currentUser) return;
     const unsubscribe = fetchNotes();
     return () => {
         if (unsubscribe) {
             unsubscribe();
         }
     };
-  }, [fetchNotes]);
+  }, [fetchNotes, currentUser]);
 
   const handleSaveNote = async () => {
     if (!currentUser) {
@@ -240,6 +242,18 @@ export default function NotesPage() {
     }
   };
 
+  if (!currentUser) {
+      return (
+        <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8 space-y-8 h-full items-center justify-center">
+            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
+                <UserX className="h-12 w-12 mb-4" />
+                <h3 className="text-lg font-semibold">Login Necessário</h3>
+                <p className="text-sm">Faça login para ver e criar suas notas.</p>
+            </div>
+        </div>
+      );
+  }
+
   const isUiDisabled = isProcessing || !currentUser;
 
   return (
@@ -313,13 +327,7 @@ export default function NotesPage() {
             <div className="md:col-span-2 flex flex-col">
                 <h2 className="text-xl font-semibold mb-4 px-1">Notas Salvas</h2>
                 <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-4">
-                    {!currentUser && !isLoadingNotes ? (
-                        <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
-                            <UserX className="h-12 w-12 mb-4" />
-                            <h3 className="text-lg font-semibold">Login Necessário</h3>
-                            <p className="text-sm">Faça login para ver e criar suas notas.</p>
-                        </div>
-                    ) : isLoadingNotes ? (
+                    {isLoadingNotes ? (
                     <div className="space-y-4">
                         <Skeleton className="h-32 w-full" />
                         <Skeleton className="h-32 w-full" />

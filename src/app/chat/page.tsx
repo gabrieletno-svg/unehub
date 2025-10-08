@@ -153,6 +153,11 @@ export default function ChatPage() {
     />
   );
   
+  // Adiciona a verificação do currentUser aqui
+  if (!currentUser) {
+    return null; // ou um componente de loading
+  }
+
   if (isMobile) {
      return (
        <div className="flex h-full border-t">
