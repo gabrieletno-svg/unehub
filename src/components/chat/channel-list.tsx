@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -26,7 +27,7 @@ interface ChannelListProps {
   onAddDirectMessage: (user: UserProfile) => void;
 }
 
-const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserProfile) => void }) => {
+const AddDMDialog = ({ onAddDirectMessage, onSelectChat }: { onAddDirectMessage: (user: UserProfile) => void; onSelectChat: (chat: Channel) => void; }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchEmail, setSearchEmail] = useState('');
     const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
@@ -35,7 +36,7 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
     const { currentUser } = useAuth();
 
     const handleSearch = async () => {
-        if (!searchEmail.trim() || searchEmail.trim() === currentUser?.email) {
+        if (!searchEmail.trim() || searchEmail.trim().toLowerCase() === currentUser?.email?.toLowerCase()) {
             setSearchResults([]);
             return;
         };
@@ -44,10 +45,11 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
             const q = query(collection(db, 'users'), where('email', '==', searchEmail.trim().toLowerCase()));
             const querySnapshot = await getDocs(q);
             const users = querySnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as UserProfile));
-            setSearchResults(users);
-             if (users.length === 0) {
+            
+            if (users.length === 0) {
                 toast({ variant: 'destructive', title: 'Nenhum utilizador encontrado.' });
             }
+            setSearchResults(users);
         } catch (error) {
             toast({ variant: 'destructive', title: 'Erro ao procurar utilizador.' });
         } finally {
@@ -63,7 +65,13 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
     }
 
     return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog open={isOpen} onOpenChange={(open) => {
+            setIsOpen(open);
+            if (!open) {
+                setSearchEmail('');
+                setSearchResults([]);
+            }
+        }}>
             <DialogTrigger asChild>
                  <Button variant="ghost" size="icon" className="h-6 w-6">
                     <PlusCircle className="h-4 w-4 text-muted-foreground" />
@@ -79,10 +87,11 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
                         placeholder="email@exemplo.com"
                         value={searchEmail}
                         onChange={(e) => setSearchEmail(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                     />
                     <Button onClick={handleSearch} disabled={isLoading}>Procurar</Button>
                 </div>
-                <div className="mt-4 space-y-2">
+                <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
                     {searchResults.map(user => (
                         <div key={user.uid} onClick={() => handleSelectUser(user)} className="flex items-center gap-2 p-2 rounded-md hover:bg-accent cursor-pointer">
                             <Avatar className="h-8 w-8">
@@ -90,7 +99,7 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
                                 <AvatarFallback>{user.displayName?.[0] || user.email[0]}</AvatarFallback>
                             </Avatar>
                             <div>
-                                <p className="font-semibold">{user.displayName}</p>
+                                <p className="font-semibold">{user.displayName || user.email}</p>
                                 <p className="text-sm text-muted-foreground">{user.email}</p>
                             </div>
                         </div>
@@ -115,7 +124,12 @@ const AddChannelDialog = ({ onAddChannel }: { onAddChannel: (name: string) => vo
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog open={isOpen} onOpenChange={(open) => {
+            setIsOpen(open);
+            if (!open) {
+                setName('');
+            }
+        }}>
             <DialogTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-6 w-6">
                     <PlusCircle className="h-4 w-4 text-muted-foreground" />
@@ -163,7 +177,7 @@ export function ChannelList({ channels, directMessages, selectedChat, onSelectCh
         <div className="relative">
           <Avatar className="h-8 w-8">
             <AvatarImage src={item.avatar} alt={item.name} />
-            <AvatarFallback>{item.name.charAt(0).toUpperCase()}</AvatarFallback>
+            <AvatarFallback>{item.name?.charAt(0)?.toUpperCase() || '?'}</AvatarFallback>
           </Avatar>
           {item.online && (
             <span className="absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-card" />
@@ -218,7 +232,7 @@ export function ChannelList({ channels, directMessages, selectedChat, onSelectCh
                 <h3 className="text-xs font-semibold uppercase text-muted-foreground">
                 Mensagens Diretas
                 </h3>
-                <AddDMDialog onAddDirectMessage={onAddDirectMessage} />
+                <AddDMDialog onAddDirectMessage={onAddDirectMessage} onSelectChat={onSelectChat} />
             </div>
             <div className="space-y-1">
               {filterItems(directMessages).map((dm) => (

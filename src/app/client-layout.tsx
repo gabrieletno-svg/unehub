@@ -31,7 +31,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [currentUser, loading, pathname, router]);
 
-  if (loading && !currentUser) {
+  if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -45,10 +45,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return <>{children}</>;
   }
 
-  // If loading is finished and there is still no user, we don't render the main layout.
-  // The useEffect above will handle the redirect.
-  if (!currentUser) {
-    return (
+  // If loading is finished and there is still no user on a protected page,
+  // we render a loader while the redirect effect takes place.
+  if (!currentUser && !isAuthPage) {
+     return (
        <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>

@@ -29,6 +29,7 @@ export default function ChatPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [directMessages, setDirectMessages] = useState<Channel[]>([]);
   const [selectedChat, setSelectedChat] = useState<Channel | null>(null);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   
   const isMobile = useIsMobile();
   const { currentUser } = useAuth();
@@ -54,10 +55,14 @@ export default function ChatPage() {
         let avatar = '';
 
         if (otherUserId) {
-          const userDoc = await getDoc(doc(db, 'users', otherUserId));
-          if (userDoc.exists()) {
-            name = userDoc.data().displayName || userDoc.data().email;
-            avatar = userDoc.data().photoURL;
+          try {
+            const userDoc = await getDoc(doc(db, 'users', otherUserId));
+            if (userDoc.exists()) {
+              name = userDoc.data().displayName || userDoc.data().email;
+              avatar = userDoc.data().photoURL;
+            }
+          } catch (e) {
+            console.error("Error fetching user data for DM:", e);
           }
         }
         
@@ -81,6 +86,9 @@ export default function ChatPage() {
   
   const handleSelectChat = (chat: Channel) => {
     setSelectedChat(chat);
+    if (isMobile) {
+      setIsSheetOpen(false);
+    }
   };
 
   const handleAddChannel = async (name: string) => {
@@ -104,7 +112,7 @@ export default function ChatPage() {
     // Check if a DM already exists
     const existingDM = directMessages.find(dm => dm.members?.includes(user.uid));
     if (existingDM) {
-        setSelectedChat(existingDM);
+        handleSelectChat(existingDM);
         return;
     }
 
@@ -124,9 +132,9 @@ export default function ChatPage() {
           members: [currentUser.uid, user.uid],
           unread: 0,
       }
-      setSelectedChat(newDM);
+      handleSelectChat(newDM);
 
-      toast({ title: `Conversa com ${user.displayName} iniciada!` });
+      toast({ title: `Conversa com ${user.displayName || user.email} iniciada!` });
     } catch (error) {
         console.error(error);
       toast({ variant: 'destructive', title: 'Erro ao iniciar conversa.' });
@@ -147,20 +155,35 @@ export default function ChatPage() {
   
   if (isMobile) {
      return (
-       <div className="flex h-full">
-         {!selectedChat ? (
-            <div className="flex-1">
+       <div className="flex h-full border-t">
+          <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+            <SheetContent side="left" className="p-0 w-80">
               {channelListComponent}
-            </div>
-         ) : (
-           <div className="flex-1">
+            </SheetContent>
+          </Sheet>
+          
+          <div className="flex-1 flex flex-col">
+            {selectedChat ? (
               <ConversationWindow
                 key={selectedChat.id}
                 chat={selectedChat}
-                onBack={() => setSelectedChat(null)}
+                onBack={() => {
+                  setSelectedChat(null);
+                  setIsSheetOpen(true);
+                }}
               />
-           </div>
-         )}
+            ) : (
+              <div className="flex flex-1 items-center justify-center text-center">
+                <div className='flex flex-col items-center gap-2'>
+                  <p className="text-muted-foreground">Selecione uma conversa para começar</p>
+                  <Button onClick={() => setIsSheetOpen(true)}>
+                    <Menu className="mr-2 h-4 w-4" />
+                    Abrir Menu
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
        </div>
      );
   }
