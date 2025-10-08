@@ -44,12 +44,10 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
         try {
             const term = searchTerm.trim();
             
+            // Firestore does not support 'OR' queries on different fields easily.
+            // We will perform two separate queries and merge the results.
             const emailQuery = query(collection(db, 'users'), where('email', '==', term));
-            
-            const nameQuery = query(collection(db, 'users'), 
-                where('displayName', '>=', term),
-                where('displayName', '<=', term + '\uf8ff')
-            );
+            const nameQuery = query(collection(db, 'users'), where('displayName', '==', term));
 
             const [emailSnapshot, nameSnapshot] = await Promise.all([
                 getDocs(emailQuery),
@@ -58,12 +56,17 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
 
             const usersMap = new Map<string, UserProfile>();
 
+            // Add results from email query
             emailSnapshot.forEach(doc => {
+                // Don't add the current user to the search results
                 if(doc.id !== currentUser.uid) {
                   usersMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
                 }
             });
+
+            // Add results from name query
             nameSnapshot.forEach(doc => {
+                // Don't add the current user to the search results
                 if(doc.id !== currentUser.uid) {
                   usersMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
                 }
@@ -76,7 +79,7 @@ const AddDMDialog = ({ onAddDirectMessage }: { onAddDirectMessage: (user: UserPr
             }
             setSearchResults(users);
         } catch (error) {
-            console.error(error);
+            console.error("Error searching for user:", error);
             toast({ variant: 'destructive', title: 'Erro ao procurar utilizador.' });
         } finally {
             setIsLoading(false);
