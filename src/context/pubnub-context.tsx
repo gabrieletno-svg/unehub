@@ -35,8 +35,8 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
         // Se o utilizador estiver logado e as chaves existirem, inicializa o PubNub
         if (currentUser && process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY && process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY) {
            const pn = new PubNub({
-                publishKey: process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_key,
-                subscribeKey: process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_key,
+                publishKey: process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY,
+                subscribeKey: process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY,
                 uuid: currentUser.uid,
             });
             
