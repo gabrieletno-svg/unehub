@@ -6,7 +6,7 @@ import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import PubNub from 'pubnub';
 import { cn } from '@/lib/utils';
-import { Loader2, Send, User, MessageSquare, Power, PowerOff, WifiOff } from 'lucide-react';
+import { Loader2, Send, User, MessageSquare, Power, WifiOff } from 'lucide-react';
 
 // --- Configuração e Constantes ---
 
@@ -45,12 +45,12 @@ export default function ChatDiagnosticsPage() {
   const [userId, setUserId] = useState(null);
   const [pubnubClient, setPubnubClient] = useState(null);
   const [status, setStatus] = useState('Aguardando inicialização...');
-  const [error, setError] = useState('');
+  const [error, setError] useState('');
 
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] useState([]);
   const [messageInput, setMessageInput] = useState('');
   
-  const [chatMate, setChatMate] = useState(null);
+  const [chatMate, setChatMate] useState(null);
   const currentChannel = useMemo(() => {
     if (userId && chatMate) {
       return getChannelName(userId, chatMate.id);
@@ -68,16 +68,16 @@ export default function ChatDiagnosticsPage() {
       initializeApp(firebaseConfig);
     }
     const auth = getAuth();
-    setStatus('Autenticando com Firebase...');
+    setStatus('Autenticando...');
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         setUserId(user.uid);
-        setStatus('Firebase autenticado. Aguardando PubNub...');
+        setStatus('Autenticado. Conectando...');
       } else {
         signInAnonymously(auth).catch((authError) => {
           console.error("Firebase Anonymous Auth Error:", authError);
-          setError('Falha ao autenticar com Firebase.');
+          setError('Falha ao autenticar.');
           setStatus('Erro de autenticação.');
         });
       }
@@ -90,7 +90,7 @@ export default function ChatDiagnosticsPage() {
   // Efeito para inicialização do PubNub (depende do userId)
   useEffect(() => {
     if (userId && !pubnubClient) {
-      setStatus('Inicializando PubNub...');
+      setStatus('Conectando ao chat...');
       const pn = new PubNub({
         publishKey: PUBNUB_PUBLISH_KEY,
         subscribeKey: PUBNUB_SUBSCRIBE_KEY,
@@ -121,7 +121,7 @@ export default function ChatDiagnosticsPage() {
         pn.stop();
       };
     }
-  }, [userId, pubnubClient]); // A dependência pubnubClient previne recriação
+  }, [userId]); // Removida a dependência 'pubnubClient' para evitar ciclo infinito
 
   // Efeito para gerir subscrições de canais de chat
   useEffect(() => {
