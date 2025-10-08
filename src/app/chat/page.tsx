@@ -34,23 +34,23 @@ const MOCK_USERS = [
  * @param {string} uid2 - UID do segundo utilizador.
  * @returns {string} O nome do canal de chat.
  */
-const getChannelName = (uid1, uid2) => {
+const getChannelName = (uid1: string, uid2: string): string => {
   return ['chat', uid1, uid2].sort().join('_');
 };
 
 
 // --- Componente Principal ---
 
-export default function ChatDiagnosticsPage() {
-  const [userId, setUserId] = useState(null);
-  const [pubnubClient, setPubnubClient] = useState(null);
+export default function ChatPage() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [pubnubClient, setPubnubClient] = useState<PubNub | null>(null);
   const [status, setStatus] = useState('Aguardando inicialização...');
   const [error, setError] = useState('');
 
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState<any[]>([]);
   const [messageInput, setMessageInput] = useState('');
   
-  const [chatMate, setChatMate] = useState(null);
+  const [chatMate, setChatMate] = useState<{id: string; name: string} | null>(null);
   const currentChannel = useMemo(() => {
     if (userId && chatMate) {
       return getChannelName(userId, chatMate.id);
@@ -58,7 +58,7 @@ export default function ChatDiagnosticsPage() {
     return null;
   }, [userId, chatMate]);
   
-  const scrollViewportRef = useRef(null);
+  const scrollViewportRef = useRef<HTMLDivElement>(null);
 
   // --- Efeitos de Ciclo de Vida ---
 
@@ -73,7 +73,6 @@ export default function ChatDiagnosticsPage() {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         setUserId(user.uid);
-        setStatus('Autenticado. Conectando...');
       } else {
         signInAnonymously(auth).catch((authError) => {
           console.error("Firebase Anonymous Auth Error:", authError);
@@ -99,13 +98,17 @@ export default function ChatDiagnosticsPage() {
 
       // Listener para verificar a conexão
       const listener = {
-        status: (statusEvent) => {
+        status: (statusEvent: PubNub.StatusEvent) => {
           if (statusEvent.category === 'PNConnectedCategory') {
-            setPubnubClient(pn);
+            setPubnubClient(pn); // Define o cliente aqui
             setStatus('Conectado');
             setError('');
           } else if (statusEvent.category === 'PNNetworkIssuesCategory' || statusEvent.category === 'PNNetworkDownCategory') {
               setError('Problema de rede. A tentar reconectar...');
+              setStatus('Erro de rede');
+          } else if (statusEvent.category === 'PNAccessDeniedCategory') {
+              setError('Acesso negado. Verifique as chaves da API.');
+              setStatus('Erro de chave');
           }
         },
       };
@@ -121,7 +124,7 @@ export default function ChatDiagnosticsPage() {
         pn.stop();
       };
     }
-  }, [userId]); // Removida a dependência 'pubnubClient' para evitar ciclo infinito
+  }, [userId, pubnubClient]);
 
   // Efeito para gerir subscrições de canais de chat
   useEffect(() => {
@@ -144,7 +147,7 @@ export default function ChatDiagnosticsPage() {
 
         // Adiciona o listener para novas mensagens
         const messageListener = {
-            message: (messageEvent) => {
+            message: (messageEvent: any) => {
                 if (messageEvent.channel === currentChannel) {
                     setMessages((prevMessages) => [...prevMessages, { ...messageEvent.message, timetoken: messageEvent.timetoken }]);
                 }
@@ -171,7 +174,7 @@ export default function ChatDiagnosticsPage() {
 
   // --- Funções de Callback Memorizadas ---
 
-  const selectChatMate = useCallback((user) => {
+  const selectChatMate = useCallback((user: {id: string; name: string}) => {
     if (user.id === userId) {
       setError("Não pode conversar consigo mesmo.");
       return;
@@ -183,7 +186,7 @@ export default function ChatDiagnosticsPage() {
 
   const sendMessage = useCallback(async () => {
     const messageText = messageInput.trim();
-    if (!messageText || !pubnubClient || !currentChannel) {
+    if (!messageText || !pubnubClient || !currentChannel || !userId) {
       return;
     }
 
@@ -199,7 +202,7 @@ export default function ChatDiagnosticsPage() {
     }
   }, [messageInput, pubnubClient, currentChannel, userId]);
 
-  const handleInputKeyDown = (e) => {
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       sendMessage();
@@ -321,7 +324,7 @@ export default function ChatDiagnosticsPage() {
 }
 
 // Componentes de UI simples para evitar dependências externas
-const Input = ({ className, ...props }) => (
+const Input = ({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) => (
   <input
     className={cn(
       "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
@@ -331,10 +334,11 @@ const Input = ({ className, ...props }) => (
   />
 );
 
-const Button = ({ className, children, ...props }) => (
+const Button = ({ className, children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { size?: 'icon' }) => (
   <button
     className={cn(
       "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90",
+      props.size === 'icon' ? "h-10 w-10" : "px-4 py-2",
       className
     )}
     {...props}
@@ -342,5 +346,3 @@ const Button = ({ className, children, ...props }) => (
     {children}
   </button>
 );
-
-    

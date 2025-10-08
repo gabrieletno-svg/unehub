@@ -35,12 +35,28 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
         // Se o utilizador estiver logado e as chaves existirem, inicializa o PubNub
         if (currentUser && process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY && process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY) {
            const pn = new PubNub({
-                publishKey: process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY,
-                subscribeKey: process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY,
+                publishKey: process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_key,
+                subscribeKey: process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_key,
                 uuid: currentUser.uid,
             });
-            setPubnub(pn);
-            setIsPubNubLoading(false);
+            
+            const listener = {
+                status: (statusEvent: PubNub.StatusEvent) => {
+                    if (statusEvent.category === 'PNConnectedCategory') {
+                        setPubnub(pn);
+                        setIsPubNubLoading(false);
+                    }
+                }
+            };
+            pn.addListener(listener);
+            pn.subscribe({ channels: ['connection-test'] }); // Apenas para acionar o evento de status
+            
+            return () => {
+                pn.removeListener(listener);
+                pn.unsubscribeAll();
+                pn.stop();
+            }
+
         } else {
             // Se não houver utilizador ou chaves, destrói a instância e para de carregar
             if (pubnub) {
@@ -49,15 +65,8 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
             setPubnub(null);
             setIsPubNubLoading(false);
         }
-        
-        return () => {
-             // Limpeza ao desmontar
-             if (pubnub) {
-                pubnub.destroy();
-             }
-        }
     // O isAuthLoading garante que isto só corre depois da auth estar resolvida.
-    // O currentUser.uid garante que se o user mudar, a instância é recriada.
+    // O currentUser?.uid garante que se o user mudar, a instância é recriada.
     }, [currentUser?.uid, isAuthLoading]);
 
     const value = useMemo(() => ({
