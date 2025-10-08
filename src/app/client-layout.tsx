@@ -19,18 +19,23 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const router = useRouter();
 
   useEffect(() => {
+    // Não faz nada enquanto a autenticação está a carregar
     if (loading) return;
 
     const isAuthPage = pathname === '/login' || pathname === '/signup';
 
+    // Se não há utilizador e não estamos numa página de autenticação, redireciona para o login
     if (!currentUser && !isAuthPage) {
       router.push('/login');
     }
+    // Se há utilizador e estamos numa página de autenticação, redireciona para a página inicial
     if (currentUser && isAuthPage) {
       router.push('/');
     }
   }, [currentUser, loading, pathname, router]);
 
+  // Enquanto o estado de autenticação está a ser verificado, mostra um loader em ecrã inteiro.
+  // Esta é a principal correção para o erro "client is offline".
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -41,22 +46,18 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const isAuthPage = pathname === '/login' || pathname === '/signup';
   
+  // Se o carregamento terminou e estamos numa página de autenticação, renderiza a página
   if (isAuthPage) {
-    return <>{children}</>;
-  }
-
-  // Se o carregamento terminou e ainda não há utilizador numa página protegida,
-  // renderizamos um loader enquanto o efeito de redirecionamento ocorre.
-  if (!currentUser && !isAuthPage) {
-     return (
+    // Se não há utilizador, renderiza a página de login/signup
+    // Se há, o useEffect irá redirecionar, mas podemos mostrar um loader para evitar piscar.
+    return !currentUser ? <>{children}</> : (
        <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
-  // Apenas renderiza o conteúdo principal se houver um utilizador.
-  // Isto, combinado com o `!loading && children` no AuthProvider, é a principal proteção.
+  // Se o carregamento terminou e há um utilizador, renderiza o layout principal.
   if (currentUser) {
     if (isInMeeting && meetingDetails) {
       return (
@@ -87,7 +88,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
   
-  // Renderiza um loader como fallback final enquanto a lógica de redirecionamento no useEffect acontece
+  // Se o carregamento terminou, mas ainda não há utilizador numa página protegida,
+  // o useEffect irá redirecionar. Mostra um loader enquanto isso acontece.
   return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
