@@ -52,7 +52,7 @@ const searchUserByQuery = async (db: Firestore, searchTerm: string, currentUserU
     try {
         const usersRef = collection(db, USERS_COLLECTION_PATH);
         
-        // Tentativa 1 (Prioridade): Busca exata por email
+        // Tentativa 1 (Prioridade): Busca exata por email (normalizado para minúsculas)
         const emailQuery = query(usersRef, where(EMAIL_FIELD_NAME, '==', lowercasedTerm));
         const emailSnapshot = await getDocs(emailQuery);
 
