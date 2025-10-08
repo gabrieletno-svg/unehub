@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Real-time Chat</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f9; color: #333; display: flex; justify-content: center; }
+        #app-container { max-width: 600px; width: 100%; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { font-size: 1.5em; color: #0056b3; }
+        button { background-color: #007bff; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 1em; }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        #auth-container { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #eee; }
+        #user-info { font-weight: bold; margin-top: 10px; color: #28a745; }
+        #messages-container { margin-top: 20px; max-height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; border-radius: 5px; background: #fdfdfd; }
+        .message { padding: 8px; border-bottom: 1px solid #eee; }
+        .message:last-child { border-bottom: none; }
+        .message-text { font-size: 1em; }
+        .message-timestamp { font-size: 0.75em; color: #888; margin-top: 4px; }
+        #input-container { margin-top: 20px; display: flex; gap: 10px; }
+        input[type="text"] { flex-grow: 1; border: 1px solid #ccc; padding: 10px; border-radius: 5px; font-size: 1em; }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <h1>Real-time Firestore Chat</h1>
+
+        <div id="auth-container">
+            <button id="loginBtn">Sign in with Google</button>
+            <div id="user-info">Not logged in</div>
+        </div>
+
+        <div id="messages-container">
+            <!-- Messages will be rendered here -->
+        </div>
+
+        <div id="input-container">
+            <input type="text" id="messageInput" placeholder="Type your message..." disabled>
+            <button id="sendMessageBtn" disabled>Send Message</button>
+        </div>
+    </div>
+
+    <script type="module">
+        // Import Firebase SDK functions
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // Firebase configuration from your Next.js project
+        const firebaseConfig = {
+            apiKey: "AIzaSyDWugKlkr9O9OjiuN3rAajJGMhp399_4u8",
+            authDomain: "studio-4756361283-9cf8c.firebaseapp.com",
+            projectId: "studio-4756361283-9cf8c",
+            storageBucket: "studio-4756361283-9cf8c.appspot.com",
+            messagingSenderId: "796467256305",
+            appId: "1:796467256305:web:e187c13525a68b12b7c250"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // DOM Elements
+        const loginBtn = document.getElementById('loginBtn');
+        const userInfoDiv = document.getElementById('user-info');
+        const messagesContainer = document.getElementById('messages-container');
+        const messageInput = document.getElementById('messageInput');
+        const sendMessageBtn = document.getElementById('sendMessageBtn');
+
+        let currentUserId = null;
+        
+        // --- Authentication ---
+        const provider = new GoogleAuthProvider();
+
+        loginBtn.addEventListener('click', async () => {
+             if (currentUserId) {
+                await signOut(auth);
+            } else {
+                try {
+                    await signInWithPopup(auth, provider);
+                } catch (error) {
+                    console.error("Authentication failed:", error);
+                }
+            }
+        });
+
+        onAuthStateChanged(auth, user => {
+            if (user) {
+                // User is signed in
+                currentUserId = user.uid;
+                userInfoDiv.textContent = `User ID: ${currentUserId}`;
+                loginBtn.textContent = 'Sign Out';
+                messageInput.disabled = false;
+                sendMessageBtn.disabled = false;
+                subscribeToMessages(); // Start listening for messages after login
+            } else {
+                // User is signed out
+                currentUserId = null;
+                userInfoDiv.textContent = 'Not logged in';
+                loginBtn.textContent = 'Sign in with Google';
+                messageInput.disabled = true;
+                sendMessageBtn.disabled = true;
+                messagesContainer.innerHTML = '<p>Please log in to see messages.</p>';
+            }
+        });
+        
+        // --- Firestore ---
+        const collectionPath = `/artifacts/${firebaseConfig.appId}/public/data/messages`;
+        const messagesCol = collection(db, collectionPath);
+
+        // Function to add a new message
+        async function saveMessage(text) {
+            if (!currentUserId) {
+                console.error("User not authenticated.");
+                return;
+            }
+            try {
+                await addDoc(messagesCol, {
+                    text: text,
+                    timestamp: serverTimestamp()
+                });
+                messageInput.value = ''; // Clear input after sending
+            } catch (error) {
+                console.error("Error adding document: ", error);
+            }
+        }
+        
+        sendMessageBtn.addEventListener('click', () => {
+            const text = messageInput.value.trim();
+            if (text) {
+                saveMessage(text);
+            }
+        });
+
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const text = messageInput.value.trim();
+                if (text) {
+                    saveMessage(text);
+                }
+            }
+        });
+
+
+        // Function to listen for real-time updates
+        let unsubscribeMessages = null;
+        function subscribeToMessages() {
+            // Unsubscribe from any previous listener
+            if (unsubscribeMessages) {
+                unsubscribeMessages();
+            }
+
+            const q = query(messagesCol, orderBy('timestamp', 'desc'));
+            unsubscribeMessages = onSnapshot(q, (querySnapshot) => {
+                messagesContainer.innerHTML = ''; // Clear previous messages
+                if (querySnapshot.empty) {
+                    messagesContainer.innerHTML = '<p>No messages yet. Be the first!</p>';
+                    return;
+                }
+                querySnapshot.forEach(doc => {
+                    const message = doc.data();
+                    const messageDiv = document.createElement('div');
+                    messageDiv.className = 'message';
+                    
+                    const textP = document.createElement('p');
+                    textP.className = 'message-text';
+                    textP.textContent = message.text;
+                    
+                    const timeP = document.createElement('p');
+                    timeP.className = 'message-timestamp';
+                    timeP.textContent = message.timestamp ? new Date(message.timestamp.seconds * 1000).toLocaleString() : 'Sending...';
+
+                    messageDiv.appendChild(textP);
+                    messageDiv.appendChild(timeP);
+                    messagesContainer.appendChild(messageDiv);
+                });
+            }, (error) => {
+                 console.error("Error fetching real-time messages:", error);
+                 messagesContainer.innerHTML = `<p style="color: red;">Error: Could not fetch messages.</p>`;
+            });
+        }
+    </script>
+
+</body>
+</html>
