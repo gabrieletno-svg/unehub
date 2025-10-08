@@ -111,7 +111,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     db
   }), [currentUser, loading, auth, db]);
 
-  // Não renderiza nada até o estado de autenticação inicial ser resolvido
+  // Não renderiza nada até o estado de autenticação inicial ser resolvido.
+  // Isto atua como um "portão" para o resto da aplicação.
   if (loading) {
     return (
         <div className="flex h-screen w-full items-center justify-center bg-background">
