@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo } from 'react';
@@ -27,7 +28,9 @@ export function useAgenda() {
     );
   }, [currentUser?.uid]);
 
-  const { data: agendaItems, isLoading, error } = useFirestoreQuery<AgendaItem>(agendaQuery);
+  const { data: agendaItems, isLoading } = useFirestoreQuery<AgendaItem>(agendaQuery);
 
   return { agendaItems: agendaItems || [], isLoading };
 }
+
+    

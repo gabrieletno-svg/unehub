@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -51,3 +52,5 @@ export function useFirestoreQuery<T>(query: Query<DocumentData> | null) {
 
   return { data, isLoading, error };
 }
+
+    

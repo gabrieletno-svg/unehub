@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -36,3 +37,5 @@ export function useSummaries() {
 
   return { summaries: summaries || [], isLoading, groupedSummaries };
 }
+
+    
