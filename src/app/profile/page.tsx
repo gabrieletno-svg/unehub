@@ -42,7 +42,7 @@ export default function ProfilePage() {
 
     const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
-        if (!file) return;
+        if (!file || !currentUser) return;
 
         setIsUploading(true);
         try {
@@ -69,7 +69,7 @@ export default function ProfilePage() {
 
 
     const handleSaveChanges = async () => {
-        if (displayName === currentUser.displayName) return;
+        if (!currentUser || displayName === currentUser.displayName) return;
 
         setIsSaving(true);
         try {

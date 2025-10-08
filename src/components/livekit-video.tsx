@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ControlBar, useChat, VideoConference } from '@livekit/components-react';
@@ -7,7 +8,6 @@ import { BrainCircuit, Loader2, PhoneOff } from 'lucide-react';
 import '@livekit/components-styles';
 import { summarizeTranscript } from '@/ai/flows/summarize-transcript-flow';
 import { useAuth } from '@/context/auth-context';
-import { db } from '@/lib/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { Button } from './ui/button';
 import LiveKitVideo from './livekit-video-instance';
@@ -22,7 +22,7 @@ interface LiveKitVideoContainerProps {
 // Este componente contém a UI da reunião e só é renderizado dentro do LiveKitRoom
 function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => void }) {
   const { toast } = useToast();
-  const { currentUser } = useAuth();
+  const { currentUser, db } = useAuth();
   const [isSummarizing, setIsSummarizing] = useState(false);
   // Utiliza o hook useChat para aceder ao estado e às mensagens do chat de forma fiável.
   const { chatMessages } = useChat();
@@ -32,7 +32,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
     // Constrói o histórico do chat a partir das mensagens recebidas pelo hook useChat
     const chatHistory = chatMessages.map(msg => `${msg.from?.identity || 'Desconhecido'}: ${msg.message}`).join('\n');
     
-    if (!currentUser) {
+    if (!currentUser || !db) {
       onLeave();
       return;
     }
@@ -86,7 +86,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
       setIsSummarizing(false);
       onLeave();
     }
-  }, [roomName, toast, currentUser, onLeave, chatMessages]);
+  }, [roomName, toast, currentUser, db, onLeave, chatMessages]);
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">

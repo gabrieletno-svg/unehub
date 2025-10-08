@@ -12,7 +12,6 @@ import { transcribeAndOrganizeNote } from '@/ai/flows/transcribe-and-organize-no
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/auth-context';
-import { db } from '@/lib/firebase';
 import { collection, addDoc, query, where, onSnapshot, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Note, Category } from '@/lib/types';
@@ -48,7 +47,7 @@ export default function NotesPage() {
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const { currentUser } = useAuth();
+  const { currentUser, db } = useAuth();
   
   useEffect(() => {
     // Verifica o suporte do navegador para MediaRecorder no lado do cliente
@@ -58,7 +57,7 @@ export default function NotesPage() {
   }, []);
 
   const fetchNotes = useCallback(() => {
-    if (!currentUser) {
+    if (!currentUser || !db) {
         setIsLoadingNotes(false);
         setNotes([]);
         return;
@@ -85,7 +84,7 @@ export default function NotesPage() {
     });
 
     return unsubscribe;
-  }, [currentUser, toast]);
+  }, [currentUser, db, toast]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -98,7 +97,7 @@ export default function NotesPage() {
   }, [fetchNotes, currentUser]);
 
   const handleSaveNote = async () => {
-    if (!currentUser) {
+    if (!currentUser || !db) {
       toast({
         variant: 'destructive',
         title: 'Ação Bloqueada',
@@ -140,7 +139,7 @@ export default function NotesPage() {
   };
 
   const handleDeleteNote = async (id: string) => {
-    if (!currentUser) {
+    if (!currentUser || !db) {
        toast({ variant: 'destructive', title: 'Ação Bloqueada' });
        return;
     }

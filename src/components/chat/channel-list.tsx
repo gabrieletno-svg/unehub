@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import type { Channel, UserProfile } from '@/lib/types';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/auth-context';
 
@@ -33,7 +32,7 @@ const AddDMDialog = ({ onAddDirectMessage, onSelectChat }: { onAddDirectMessage:
     const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const { toast } = useToast();
-    const { currentUser } = useAuth();
+    const { currentUser, db } = useAuth();
 
     const handleSearch = async () => {
         if (!searchEmail.trim() || searchEmail.trim().toLowerCase() === currentUser?.email?.toLowerCase()) {

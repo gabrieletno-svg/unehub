@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -10,7 +11,6 @@ import type { Channel, ChatMessage } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/auth-context';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { db } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 
 
@@ -20,7 +20,7 @@ interface ConversationWindowProps {
 }
 
 export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
-  const { currentUser } = useAuth();
+  const { currentUser, db } = useAuth();
   const isMobile = useIsMobile();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState('');
@@ -29,7 +29,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
 
 
   useEffect(() => {
-    if (!chat.id) {
+    if (!chat.id || !db) {
         setIsLoading(false);
         return;
     };
@@ -45,7 +45,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
             let senderAvatar = data.senderAvatar;
 
             // Cache for user data to avoid repeated Firestore reads
-            if (!senderName || !senderAvatar) {
+            if ((!senderName || !senderAvatar) && db) {
                 const userDoc = await getDoc(doc(db, 'users', data.senderId));
                 if(userDoc.exists()) {
                     senderName = userDoc.data().displayName || userDoc.data().email;
@@ -68,7 +68,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
     });
 
     return () => unsubscribe();
-  }, [chat.id, chat.type]);
+  }, [chat.id, chat.type, db]);
 
   useEffect(() => {
     // Scroll to bottom when messages change
@@ -78,7 +78,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
   }, [messages]);
 
   const handleSendMessage = async () => {
-    if (!newMessage.trim() || !currentUser) return;
+    if (!newMessage.trim() || !currentUser || !db) return;
 
     const collectionName = chat.type === 'channel' ? `channels/${chat.id}/messages` : `directMessages/${chat.id}/messages`;
     

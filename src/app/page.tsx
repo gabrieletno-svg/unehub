@@ -30,7 +30,6 @@ import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
 import { useAuth } from '@/context/auth-context';
-import { db } from '@/lib/firebase';
 import { collection, doc, updateDoc, addDoc, Timestamp, deleteDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
@@ -149,12 +148,14 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
 
 const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
     const { toast } = useToast();
+    const { db } = useAuth();
 
     const priorities = useMemo(() => {
         return tasks.filter(t => t.column === 'todo' || t.column === 'in-progress');
     }, [tasks]);
 
     const handleToggle = useCallback(async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
+        if (!db) return;
         try {
             const taskRef = doc(db, 'tasks', id);
             const newStatus = currentStatus === 'done' ? 'todo' : 'done';
@@ -163,7 +164,7 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
             console.error("Error updating task status:", error);
             toast({ variant: 'destructive', title: 'Erro ao atualizar tarefa' });
         }
-    }, [toast]);
+    }, [toast, db]);
 
     return (
         <Card className="bg-card border-card">
@@ -221,7 +222,7 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
 
 const AgendaCard = () => {
     const { agendaItems, isLoading } = useAgenda();
-    const { currentUser } = useAuth();
+    const { currentUser, db } = useAuth();
     const { toast } = useToast();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     
@@ -231,7 +232,7 @@ const AgendaCard = () => {
     const [newEventDate, setNewEventDate] = useState<Date | undefined>(new Date());
     
     const handleAddEvent = async () => {
-        if (!currentUser) return;
+        if (!currentUser || !db) return;
         if (!newEventTitle || !newEventTime || !newEventDate) {
             toast({ variant: 'destructive', title: 'Campos Obrigatórios' });
             return;
@@ -258,6 +259,7 @@ const AgendaCard = () => {
     };
 
     const handleDeleteEvent = async (id: string) => {
+        if (!db) return;
         try {
             await deleteDoc(doc(db, "agenda", id));
             toast({ title: 'Evento removido.' });
@@ -371,10 +373,12 @@ const AgendaCard = () => {
 
 export const NotificationsCard = () => {
     const { notifications, isLoading } = useNotifications();
+    const { db } = useAuth();
     const router = useRouter();
     const { toast } = useToast();
 
     const handleNotificationClick = useCallback(async (notification: Notification) => {
+        if (!db) return;
         try {
             if (!notification.read) {
                 const notifRef = doc(db, 'notifications', notification.id);
@@ -385,7 +389,7 @@ export const NotificationsCard = () => {
             console.error("Error marking notification as read:", error);
             toast({ variant: 'destructive', title: 'Erro na notificação' });
         }
-    }, [router, toast]);
+    }, [router, toast, db]);
 
     const twentyFourHoursAgo = useMemo(() => {
         const date = new Date();
@@ -584,7 +588,3 @@ export default function HomePage() {
     </main>
   );
 }
-
-    
-
-    

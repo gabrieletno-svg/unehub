@@ -23,7 +23,7 @@ import {
   getDoc,
   setDoc,
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+
 
 export default function ChatPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -32,11 +32,11 @@ export default function ChatPage() {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   
   const isMobile = useIsMobile();
-  const { currentUser } = useAuth();
+  const { currentUser, db } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !db) return;
 
     // Listener para canais de setor
     const channelsQuery = query(collection(db, 'channels'));
@@ -81,7 +81,7 @@ export default function ChatPage() {
       unsubscribeChannels();
       unsubscribeDMs();
     };
-  }, [currentUser]);
+  }, [currentUser, db]);
   
   
   const handleSelectChat = (chat: Channel) => {
@@ -92,7 +92,7 @@ export default function ChatPage() {
   };
 
   const handleAddChannel = async (name: string) => {
-    if (!currentUser) return;
+    if (!currentUser || !db) return;
     try {
       await addDoc(collection(db, 'channels'), {
         name,
@@ -107,7 +107,7 @@ export default function ChatPage() {
   };
 
   const handleAddDirectMessage = async (user: UserProfile) => {
-     if (!currentUser) return;
+     if (!currentUser || !db) return;
 
     // Check if a DM already exists
     const existingDM = directMessages.find(dm => dm.members?.includes(user.uid));
@@ -153,9 +153,8 @@ export default function ChatPage() {
     />
   );
   
-  // Adiciona a verificação do currentUser aqui
   if (!currentUser) {
-    return null; // ou um componente de loading
+    return null;
   }
 
   if (isMobile) {

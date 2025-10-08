@@ -4,28 +4,27 @@
 import { useCallback } from 'react';
 import { collection, query, where, onSnapshot, orderBy, addDoc, Timestamp } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
-import { db } from '@/lib/firebase';
 import type { Notification, AgendaItem } from '@/lib/types';
 import { useFirestoreQuery } from './use-firestore-query';
 import { useMemoFirebase } from './use-memo-firebase';
 
 export function useNotifications() {
-  const { currentUser } = useAuth();
+  const { currentUser, db } = useAuth();
 
   const notificationsQuery = useMemoFirebase(() => {
-    if (!currentUser?.uid) return null;
+    if (!currentUser?.uid || !db) return null;
 
     return query(
       collection(db, 'notifications'),
       where('uid', '==', currentUser.uid),
       orderBy('createdAt', 'desc')
     );
-  }, [currentUser?.uid]);
+  }, [currentUser?.uid, db]);
 
   const { data: notifications, isLoading, error } = useFirestoreQuery<Notification>(notificationsQuery);
 
   const createDailyAgendaNotification = useCallback(async (agenda: AgendaItem[]) => {
-    if (!currentUser || agenda.length === 0) return;
+    if (!currentUser || agenda.length === 0 || !db) return;
 
     const todayStr = new Date().toISOString().split('T')[0];
     const notificationKey = `dailyAgendaNotif_${currentUser.uid}_${todayStr}`;
@@ -47,7 +46,7 @@ export function useNotifications() {
     } catch (error) {
       console.error("Error creating daily agenda notification: ", error);
     }
-  }, [currentUser]);
+  }, [currentUser, db]);
 
   return { notifications: notifications || [], isLoading, createDailyAgendaNotification };
 }

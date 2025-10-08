@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Video, Users, BrainCircuit, Trash2, Send } from 'lucide-react';
-import { db } from '@/lib/firebase';
 import { doc, deleteDoc, addDoc, collection, Timestamp } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -26,11 +25,12 @@ export default function MeetingsPage() {
   
   const { toast } = useToast();
   const { isLoading, groupedSummaries } = useSummaries();
-  const { currentUser } = useAuth();
+  const { currentUser, db } = useAuth();
   const router = useRouter();
 
 
   const handleDeleteSummary = async (id: string) => {
+    if (!db) return;
     if (!confirm('Tem certeza que deseja excluir este resumo?')) return;
     try {
       await deleteDoc(doc(db, 'summaries', id));
@@ -42,7 +42,7 @@ export default function MeetingsPage() {
   };
 
   const handleSendToNotes = async (summaryText: string) => {
-    if (!currentUser) {
+    if (!currentUser || !db) {
         toast({ variant: 'destructive', title: 'Ação bloqueada' });
         return;
     }
@@ -172,5 +172,3 @@ export default function MeetingsPage() {
     </>
   );
 }
-
-    

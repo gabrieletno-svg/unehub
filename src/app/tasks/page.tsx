@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/auth-context';
-import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, deleteDoc, Timestamp, orderBy, arrayUnion } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -347,7 +346,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
 
 
 export default function TasksPage() {
-  const { currentUser } = useAuth();
+  const { currentUser, db } = useAuth();
   const [isClient, setIsClient] = useState(false);
   
   const [isNewTaskDialogOpen, setIsNewTaskDialogOpen] = useState(false);
@@ -368,6 +367,7 @@ export default function TasksPage() {
   }, []);
 
   const handleUpdateTask = useCallback(async (taskId: string, updates: Partial<Task>) => {
+    if (!db) return;
     const taskRef = doc(db, 'tasks', taskId);
     try {
         const dataToUpdate: { [key: string]: any } = { ...updates };
@@ -387,7 +387,7 @@ export default function TasksPage() {
             title: "Erro ao atualizar tarefa",
         });
     }
-  }, [toast]);
+  }, [toast, db]);
   
 
   const resetAndCloseDialog = () => {
@@ -404,6 +404,7 @@ export default function TasksPage() {
   }
 
   const handleDeleteTask = useCallback(async (taskId: string) => {
+      if (!db) return;
       if (!confirm("Tem certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.")) {
           return;
       }
@@ -419,7 +420,7 @@ export default function TasksPage() {
               title: "Erro ao excluir tarefa",
           });
       }
-  }, [toast]);
+  }, [toast, db]);
 
 
   const { tags, assignees } = useMemo(() => {
@@ -447,7 +448,7 @@ export default function TasksPage() {
   const onDragEnd = (result: DropResult) => {
     const { source, destination } = result;
 
-    if (!destination) return;
+    if (!destination || !db) return;
 
     const sourceColId = source.droppableId as ColumnId;
     const destColId = destination.droppableId as ColumnId;
@@ -483,7 +484,7 @@ export default function TasksPage() {
   };
 
   const handleAddNewTask = useCallback(async () => {
-    if (!currentUser || !newTaskTitle || !newTaskTag || !newTaskAssignee) {
+    if (!currentUser || !newTaskTitle || !newTaskTag || !newTaskAssignee || !db) {
       toast({
           variant: "destructive",
           title: "Campos obrigatórios",
@@ -532,7 +533,7 @@ export default function TasksPage() {
             description: "A requisição falhou. Verifique os dados e tente novamente."
         });
     }
-  }, [currentUser, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, toast, memoizedColumns]);
+  }, [currentUser, db, newTaskTitle, newTaskDescription, newTaskTag, newTaskAssignee, toast, memoizedColumns]);
 
 
   return (
@@ -661,5 +662,3 @@ export default function TasksPage() {
     </>
   );
 }
-
-    
