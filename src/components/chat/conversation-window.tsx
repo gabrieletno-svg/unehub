@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Paperclip, Send, Users, ArrowLeft, Loader2, Trash2 } from 'lucide-react';
+import { Paperclip, Send, Users, ArrowLeft, Loader2, Trash2, Settings, Copy } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { Channel, ChatMessage as MessageType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/auth-context';
@@ -20,7 +21,7 @@ interface ConversationWindowProps {
   onBack?: () => void;
 }
 
-const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: { message: MessageType, isCurrentUser: boolean, chat: Channel, onDelete: (timetoken: string) => void }) => {
+const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete, onCopy }: { message: MessageType, isCurrentUser: boolean, chat: Channel, onDelete: (timetoken: string) => void, onCopy: (text: string) => void }) => {
     const senderName = message.message.senderName;
     const senderAvatar = message.message.senderAvatar;
 
@@ -45,9 +46,23 @@ const MemoizedMessage = React.memo(({ message, isCurrentUser, chat, onDelete }: 
                     <p className="text-sm whitespace-pre-wrap">{message.message.text}</p>
                 </div>
                  {isCurrentUser && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 shrink-0" onClick={() => onDelete(message.timetoken)}>
-                        <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive"/>
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 shrink-0">
+                              <Settings className="w-4 h-4 text-muted-foreground"/>
+                          </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                          <DropdownMenuItem onClick={() => onCopy(message.message.text)}>
+                              <Copy className="mr-2 h-4 w-4" />
+                              <span>Copiar Texto</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => onDelete(message.timetoken)} className="text-destructive">
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              <span>Apagar Mensagem</span>
+                          </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                  )}
             </div>
         </div>
@@ -169,9 +184,15 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
       }
   }
 
+  const handleCopyMessage = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Texto copiado!" });
+  };
+
+
   const memoizedMessages = useMemo(() => messages.map((message) => {
     const isCurrentUser = message.publisher === currentUser?.uid;
-    return <MemoizedMessage key={message.timetoken} message={message} isCurrentUser={isCurrentUser} chat={chat} onDelete={handleDeleteMessage} />;
+    return <MemoizedMessage key={message.timetoken} message={message} isCurrentUser={isCurrentUser} chat={chat} onDelete={handleDeleteMessage} onCopy={handleCopyMessage} />;
   }), [messages, currentUser?.uid, chat, handleDeleteMessage]);
 
 
@@ -249,5 +270,3 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
     </div>
   );
 }
-
-    
