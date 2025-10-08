@@ -20,12 +20,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const router = useRouter();
 
+  // A UI está a carregar se a autenticação ou a pubnub ainda estiverem a inicializar.
   const isLoading = isAuthLoading || isPubNubLoading;
 
   useEffect(() => {
-    // Este efeito lida com a lógica de redirecionamento quando o carregamento está concluído.
+    // Não faz nada enquanto os serviços estão a ser resolvidos.
     if (isLoading) {
-      return; // Não faz nada enquanto os serviços estão a ser resolvidos.
+      return;
     }
 
     const isAuthPage = pathname === '/login' || pathname === '/signup';
@@ -39,7 +40,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [currentUser, isLoading, pathname, router]);
 
-  // Enquanto o estado de autenticação ou PubNub está a ser determinado, mostra um carregador de ecrã inteiro.
+  // Enquanto a autenticação ou o PubNub estiverem a carregar, mostra um ecrã de carregamento.
   // Esta é a principal proteção contra "race conditions".
   if (isLoading) {
     return (

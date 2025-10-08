@@ -2,13 +2,13 @@
 'use client';
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { usePubNub } from 'pubnub-react';
+import { usePubNubContext } from '@/context/pubnub-context'; // Alterado
 import { useAuth } from '@/context/auth-context';
 
 type UnreadCounts = { [channelId: string]: number };
 
 export function useChatNotifications() {
-  const pubnub = usePubNub(); 
+  const { pubnub } = usePubNubContext(); // Alterado para o hook de contexto personalizado
   const { currentUser } = useAuth();
   const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
 

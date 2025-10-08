@@ -56,7 +56,9 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
                 pubnub.destroy();
              }
         }
-    }, [currentUser, isAuthLoading]);
+    // O isAuthLoading garante que isto só corre depois da auth estar resolvida.
+    // O currentUser.uid garante que se o user mudar, a instância é recriada.
+    }, [currentUser?.uid, isAuthLoading]);
 
     const value = useMemo(() => ({
         pubnub,
@@ -82,7 +84,5 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
     );
 }
 
-// Hook para ser usado pelos componentes finais, que pode retornar null
-export function usePubNub() {
-  return useContext(PubNubContext)?.pubnub ?? null;
-}
+// Este hook foi removido para evitar confusão com o hook da biblioteca `pubnub-react`.
+// Os componentes devem usar `usePubNubContext()` para obter o cliente de forma segura.
