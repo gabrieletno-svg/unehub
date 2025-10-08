@@ -62,14 +62,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(firebaseAuth, (user) => {
+    const unsubscribe = onAuthStateChanged(firebaseAuth, async (user) => {
+      setCurrentUser(user);
       if (user) {
-        setCurrentUser(user);
-        createUserInFirestore(user).finally(() => setLoading(false));
-      } else {
-        setCurrentUser(null);
-        setLoading(false);
+        await createUserInFirestore(user);
       }
+      setLoading(false);
     });
 
     return () => unsubscribe();
@@ -79,14 +77,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(true);
       try {
           const userCredential = await authPromise;
-          if (userCredential.user) {
-              await createUserInFirestore(userCredential.user);
-          }
+          // O listener onAuthStateChanged já tratará da criação do utilizador e do estado de loading
           return userCredential;
       } catch (error) {
+          setLoading(false); // Garante que o loading para em caso de erro no login/signup
           throw error;
-      } finally {
-        setLoading(false);
       }
   };
 
@@ -111,5 +106,5 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     updateUserProfile,
   }), [currentUser, loading]);
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
 }

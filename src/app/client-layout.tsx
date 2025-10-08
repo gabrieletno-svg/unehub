@@ -45,8 +45,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return <>{children}</>;
   }
 
-  // If loading is finished and there is still no user on a protected page,
-  // we render a loader while the redirect effect takes place.
+  // Se o carregamento terminou e ainda não há utilizador numa página protegida,
+  // renderizamos um loader enquanto o efeito de redirecionamento ocorre.
   if (!currentUser && !isAuthPage) {
      return (
        <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -55,32 +55,42 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
+  // Apenas renderiza o conteúdo principal se houver um utilizador.
+  // Isto, combinado com o `!loading && children` no AuthProvider, é a principal proteção.
+  if (currentUser) {
+    if (isInMeeting && meetingDetails) {
+      return (
+          <LiveKitVideoContainer
+            roomName={meetingDetails.roomName}
+            userName={meetingDetails.userName}
+            onLeave={leaveMeeting}
+          />
+      );
+    }
 
-  if (isInMeeting && meetingDetails) {
+    const isChatPage = pathname === '/chat';
+
     return (
-        <LiveKitVideoContainer
-          roomName={meetingDetails.roomName}
-          userName={meetingDetails.userName}
-          onLeave={leaveMeeting}
-        />
+      <div className={cn("flex min-h-screen w-full", isChatPage && "h-screen")}>
+        <Sidebar />
+        <div className={cn("flex flex-col w-full md:pl-20", isChatPage && "h-screen")}>
+          <Header />
+          <main className={cn(
+              "flex flex-1 flex-col bg-background text-foreground pt-14",
+              isChatPage ? "h-[calc(100vh_-_56px)]" : "pb-20 md:pb-0"
+          )}>
+            {children}
+          </main>
+          <BottomBar />
+        </div>
+      </div>
     );
   }
-
-  const isChatPage = pathname === '/chat';
-
+  
+  // Renderiza um loader como fallback final enquanto a lógica de redirecionamento no useEffect acontece
   return (
-     <div className={cn("flex min-h-screen w-full", isChatPage && "h-screen")}>
-      <Sidebar />
-      <div className={cn("flex flex-col w-full md:pl-20", isChatPage && "h-screen")}>
-        <Header />
-        <main className={cn(
-            "flex flex-1 flex-col bg-background text-foreground pt-14",
-             isChatPage ? "h-[calc(100vh_-_56px)]" : "pb-20 md:pb-0"
-        )}>
-          {children}
-        </main>
-        <BottomBar />
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
-    </div>
-  );
+    );
 };
