@@ -106,5 +106,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     updateUserProfile,
   }), [currentUser, loading]);
 
-  return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
+  // Não renderiza os filhos até que a autenticação inicial esteja concluída.
+  // Isso evita que os componentes filhos tentem aceder ao Firestore antes da hora.
+  if (loading) {
+    return null; // Pode ser substituído por um spinner de ecrã inteiro se preferir.
+  }
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
