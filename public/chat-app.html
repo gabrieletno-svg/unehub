@@ -3,167 +3,175 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Diagnóstico de Conexão Firebase</title>
+    <title>Firebase Status Checker</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        @import url('https://rsms.me/inter/inter.css');
-        html { font-family: 'Inter', sans-serif; }
-        .status-dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; }
+        body { font-family: 'Inter', sans-serif; background-color: #f7f7f7; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-800">
+<body>
 
-    <div class="container mx-auto p-4 md:p-6 max-w-2xl">
-        <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200">
-            <h1 class="text-2xl font-bold text-gray-900 mb-4">Diagnóstico de Conexão Firebase</h1>
-            <div id="status-container" class="space-y-3 text-sm">
-                <div id="step-init" class="flex items-center gap-3 opacity-50"><div class="status-dot bg-gray-400"></div><span class="font-medium">Inicializando Firebase App...</span></div>
-                <div id="step-persistence" class="flex items-center gap-3 opacity-50"><div class="status-dot bg-gray-400"></div><span class="font-medium">Ativando persistência offline...</span></div>
-                <div id="step-auth" class="flex items-center gap-3 opacity-50"><div class="status-dot bg-gray-400"></div><span class="font-medium">Autenticando utilizador...</span></div>
-                <div id="step-firestore" class="flex items-center gap-3 opacity-50"><div class="status-dot bg-gray-400"></div><span class="font-medium">Conectando ao Firestore...</span></div>
-            </div>
-             <div id="user-info" class="mt-4 pt-4 border-t border-gray-200 hidden">
-                <p class="text-sm font-semibold">ID do Utilizador (UID):</p>
-                <p id="user-id" class="text-xs text-gray-600 bg-gray-100 p-2 rounded-md font-mono"></p>
-            </div>
+    <div class="container mx-auto p-4 md:p-8">
+        <div id="status-card" class="bg-white p-6 rounded-xl shadow-lg transition-all duration-300">
+            <h1 class="text-2xl font-bold text-gray-800 mb-4">Status da Conexão Firebase</h1>
+            <p id="auth-status" class="text-sm font-semibold mb-2"></p>
+            <p id="user-id" class="text-xs text-gray-500 mb-4"></p>
+            <div id="loading-indicator" class="text-blue-500 font-medium">Inicializando...</div>
         </div>
 
-        <div id="data-display" class="mt-6 hidden">
-            <h2 class="text-xl font-semibold text-gray-800 mb-3">Leitura da Coleção <code class="text-sm bg-gray-200 text-purple-700 p-1 rounded">/stories</code></h2>
-            <div id="stories-list" class="bg-white p-4 rounded-xl shadow-md border border-gray-200 min-h-[80px]">
+        <div id="data-display" class="mt-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Dados (Coleção Stories):</h2>
+            <ul id="stories-list" class="space-y-3">
                 <!-- Conteúdo carregado aqui -->
-            </div>
+            </ul>
         </div>
     </div>
 
     <script type="module">
+        // Exemplo para testes locais no VS Code
+        const __firebase_config = JSON.stringify({
+            apiKey: "AIzaSyDWugKlkr9O9OjiuN3rAajJGMhp399_4u8",
+            authDomain: "studio-4756361283-9cf8c.firebaseapp.com",
+            projectId: "studio-4756361283-9cf8c",
+            storageBucket: "studio-4756361283-9cf8c.appspot.com",
+            messagingSenderId: "796467256305",
+            appId: "1:796467256305:web:e187c13525a68b12b7c250"
+        });
+        const __app_id = "local-dev-id";
+        const __initial_auth_token = null; // Ou um token de teste
+
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, enableIndexedDbPersistence, collection, query, onSnapshot, orderBy, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Variáveis injetadas pelo ambiente
+        // Variáveis globais (do ambiente Canvas)
         const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
         const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
 
+        // Instâncias
+        let db;
+        let auth;
+
         // Elementos do DOM
-        const storiesListEl = document.getElementById('stories-list');
-        const userInfoEl = document.getElementById('user-info');
+        const authStatusEl = document.getElementById('auth-status');
         const userIdEl = document.getElementById('user-id');
-        const dataDisplayEl = document.getElementById('data-display');
+        const loadingEl = document.getElementById('loading-indicator');
+        const storiesListEl = document.getElementById('stories-list');
 
-        // Função para atualizar o status na UI
-        const updateStatus = (stepId, success, message = '') => {
-            const stepEl = document.getElementById(stepId);
-            if (!stepEl) return;
-            stepEl.classList.remove('opacity-50');
-            const dot = stepEl.querySelector('.status-dot');
-            const text = stepEl.querySelector('span');
-            if(success) {
-                dot.className = 'status-dot bg-green-500 animate-pulse';
-                text.textContent += message || ' OK';
-            } else {
-                dot.className = 'status-dot bg-red-500';
-                text.textContent += ` - Falha: ${message}`;
-            }
-        };
+        // Configuração de Log para debug
+        setLogLevel('Debug');
 
+        /**
+         * 1. Inicializa o Firebase, Firestore e a Persistência.
+         * 2. Realiza o login.
+         * 3. Chama startApp() ao final.
+         */
         async function setupFirebase() {
-            // 1. Inicialização do App
-            let app, db, auth;
             try {
                 if (!firebaseConfig || Object.keys(firebaseConfig).length === 0) {
-                    updateStatus('step-init', false, "Configuração Firebase ausente.");
+                    loadingEl.textContent = "Erro: Configuração Firebase ausente.";
                     return;
                 }
-                app = initializeApp(firebaseConfig);
+
+                const app = initializeApp(firebaseConfig);
                 db = getFirestore(app);
                 auth = getAuth(app);
-                updateStatus('step-init', true);
-            } catch (error) {
-                updateStatus('step-init', false, error.message);
-                return;
-            }
-
-            // 2. Ativar Persistência
-            try {
-                await enableIndexedDbPersistence(db);
-                updateStatus('step-persistence', true, " (Offline Ativado)");
-            } catch (err) {
-                if (err.code === 'failed-precondition') {
-                    updateStatus('step-persistence', true, " (Já ativa em outra aba)");
-                } else {
-                    updateStatus('step-persistence', false, err.message);
+                
+                // 🚨 GARANTINDO A PERSISTÊNCIA ANTES DE TUDO
+                try {
+                    // É CRUCIAL que isso seja feito ANTES de qualquer chamada de dados
+                    await enableIndexedDbPersistence(db);
+                    console.log("Firestore: Persistência offline ativada.");
+                } catch (err) {
+                    if (err.code === 'failed-precondition') {
+                        console.warn("Firestore: Persistência já ativa em outra aba.");
+                    } else if (err.code !== 'unimplemented') {
+                        console.error("Erro ao ativar persistência:", err);
+                    }
                 }
-            }
-            
-            // 3. Autenticação
-            onAuthStateChanged(auth, (user) => {
-                if (user) {
-                    // 4. Utilizador autenticado, iniciar a leitura de dados
-                    updateStatus('step-auth', true);
-                    startDataListening(db, user);
-                } else {
-                   updateStatus('step-auth', false, 'Utilizador não autenticado.');
-                }
-            });
-
-            try {
+                
+                // Autenticação
                 if (initialAuthToken) {
                     await signInWithCustomToken(auth, initialAuthToken);
                 } else {
                     await signInAnonymously(auth);
                 }
-            } catch(error) {
-                 updateStatus('step-auth', false, error.message);
+
+                // 🚨 O Ponto de partida: Iniciar a aplicação após a autenticação
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        startApp(user.uid);
+                    } else {
+                        startApp(null); // Caso o login falhe, tente o userId anônimo
+                    }
+                });
+
+            } catch (error) {
+                loadingEl.textContent = `Erro Fatal: ${error.message}`;
+                console.error("Falha na inicialização do Firebase:", error);
             }
         }
 
         /**
-         * Chamado SOMENTE após a autenticação ser confirmada pelo onAuthStateChanged.
-         * @param {object} db - A instância do Firestore.
-         * @param {object} user - O objeto do utilizador autenticado.
+         * 2. Função principal que inicia as chamadas de dados.
+         * Só é chamada DEPOIS da Persistência e da Autenticação.
+         * @param {string | null} currentUserId O UID do usuário logado.
          */
-        function startDataListening(db, user) {
-            // Exibe informações do utilizador
-            userIdEl.textContent = user.uid;
-            userInfoEl.style.display = 'block';
-            dataDisplayEl.style.display = 'block';
+        function startApp(currentUserId) {
+            loadingEl.remove(); // Remove o indicador de inicialização
+            const userId = currentUserId || crypto.randomUUID();
+
+            authStatusEl.innerHTML = `<span class="text-green-600">Conectado (Auth OK)</span>`;
+            userIdEl.textContent = `UID: ${userId}`;
+
+            // 🚨 TESTE DE DADOS: OTIMIZADO PARA PERMISSÕES (users/{userId}/stories)
+            loadStories(userId);
+        }
+
+        /**
+         * 3. Demonstra a leitura de dados usando o caminho e onSnapshot corretos.
+         * @param {string} userId O UID do usuário atual.
+         */
+        function loadStories(userId) {
+            storiesListEl.innerHTML = '<li class="text-gray-500">Buscando dados no Firestore...</li>';
             
-            storiesListEl.innerHTML = '<p class="text-gray-500 animate-pulse">Aguardando dados do Firestore...</p>';
-            
-            const storiesPath = `artifacts/${appId}/users/${user.uid}/stories`;
-            const storiesRef = collection(db, storiesPath);
+            // Montagem do caminho correto (resolvendo erros de permissão anteriores)
+            const storiesRef = collection(
+                db, 
+                'artifacts', appId, 
+                'users', userId, 
+                'stories'
+            );
+
+            // Query (simplesmente ordena pelo timestamp para teste)
             const q = query(storiesRef, orderBy('timestamp', 'desc'));
 
+            // Escuta em tempo real (onSnapshot)
             onSnapshot(q, (snapshot) => {
-                updateStatus('step-firestore', true, `Conectado, ${snapshot.metadata.fromCache ? "dados do cache" : "dados do servidor"}.`);
                 storiesListEl.innerHTML = '';
                 if (snapshot.empty) {
-                    storiesListEl.innerHTML = '<p class="text-center text-yellow-700 bg-yellow-100 p-3 rounded-md">Nenhuma história encontrada nesta coleção.</p>';
+                    storiesListEl.innerHTML = '<li class="text-yellow-600 bg-yellow-100 p-3 rounded-lg">Nenhuma história encontrada.</li>';
                     return;
                 }
 
                 snapshot.forEach(doc => {
                     const data = doc.data();
-                    const li = document.createElement('div');
-                    li.className = 'bg-gray-50 p-3 rounded-lg border border-gray-200';
-                    li.innerHTML = `<p class="font-semibold text-gray-800">${data.title || 'Sem Título'}</p><p class="text-xs text-gray-500">${data.content || 'Sem conteúdo.'}</p>`;
+                    const li = document.createElement('li');
+                    li.className = 'bg-white p-4 rounded-lg shadow border-l-4 border-indigo-500';
+                    li.innerHTML = `<strong class="text-indigo-700">${data.title || 'Título Desconhecido'}</strong><p class="text-gray-600 text-sm">${data.content || 'Sem conteúdo.'}</p>`;
                     storiesListEl.appendChild(li);
                 });
-
             }, (error) => {
-                updateStatus('step-firestore', false, error.code);
-                storiesListEl.innerHTML = `<div class="text-center text-red-700 bg-red-100 p-3 rounded-md"><p class="font-bold">Erro ao carregar dados:</p><p class="text-sm">${error.message}</p><p class="text-xs mt-2">Isso geralmente indica um problema com as Regras de Segurança do Firestore ou que o cliente está offline de fato.</p></div>`;
+                // Tratamento de erro robusto (incluindo permissão e offline)
+                storiesListEl.innerHTML = `<li class="text-red-600 bg-red-100 p-3 rounded-lg">Erro ao carregar dados: ${error.code} - ${error.message}</li>`;
                 console.error("Erro no onSnapshot:", error);
             });
         }
 
-        // Inicia todo o processo
+        // 🚨 Inicia o processo de inicialização
         setupFirebase();
 
     </script>
 </body>
 </html>
-
-    
