@@ -7,16 +7,12 @@ import { PubNubProvider as PubNubReactProvider } from 'pubnub-react';
 import { useAuth } from './auth-context';
 
 // O tipo é relaxado para permitir `null` durante a inicialização/logout
-const PubNubContext = createContext<{ pubnub: PubNub | null } | undefined>(undefined);
+const PubNubContext = createContext<PubNub | null>(null);
 
 export function usePubNub() {
-  const context = useContext(PubNubContext);
-  if (context === undefined) {
-    throw new Error('usePubNub must be used within a PubNubProvider');
-  }
-  // Retorna o objeto pubnub, que pode ser null se o utilizador não estiver logado.
-  // Os hooks que o consomem devem lidar com este caso.
-  return context.pubnub;
+  // Retorna diretamente o contexto, que pode ser `null`.
+  // Os componentes que o consomem devem lidar com este caso.
+  return useContext(PubNubContext);
 }
 
 export function PubNubProvider({ children }: { children: React.ReactNode }) {
@@ -36,10 +32,10 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
     }, [currentUser]);
 
     // Se o cliente PubNub não foi inicializado (sem utilizador logado),
-    // ainda fornecemos o contexto com um valor `null` para evitar que os hooks falhem.
+    // ainda fornecemos o nosso contexto com um valor `null` e renderizamos os filhos.
     if (!pubnub) {
         return (
-            <PubNubContext.Provider value={{ pubnub: null }}>
+            <PubNubContext.Provider value={null}>
                 {children}
             </PubNubContext.Provider>
         );
@@ -49,7 +45,7 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
     // e no nosso próprio provedor de contexto.
     return (
         <PubNubReactProvider client={pubnub}>
-            <PubNubContext.Provider value={{ pubnub }}>
+            <PubNubContext.Provider value={pubnub}>
                 {children}
             </PubNubContext.Provider>
         </PubNubReactProvider>
