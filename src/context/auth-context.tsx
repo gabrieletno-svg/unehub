@@ -16,6 +16,7 @@ import {
 } from 'firebase/auth';
 import { app } from '@/lib/firebase'; // Apenas o app
 import { getFirestore, doc, setDoc, getDoc, serverTimestamp, Firestore } from 'firebase/firestore';
+import { Loader2 } from 'lucide-react';
 
 
 const googleProvider = new GoogleAuthProvider();
@@ -73,7 +74,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
-        await createUserInFirestore(db, user);
+        // Não aguardamos aqui para não bloquear a UI, mas garantimos que o setLoading(false)
+        // só acontece depois que o estado do utilizador é definido.
+        createUserInFirestore(db, user);
       }
       setLoading(false);
     });
@@ -95,10 +98,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await updateProfile(auth.currentUser, updates);
       const userRef = doc(db, 'users', auth.currentUser.uid);
       await setDoc(userRef, updates, { merge: true });
-      setCurrentUser(prevUser => prevUser ? ({ ...prevUser, ...updates } as User) : null);
+      // Forçar a atualização do estado do currentUser para refletir as mudanças imediatamente na UI
+      const newUser = { ...auth.currentUser, ...updates } as User;
+      setCurrentUser(newUser);
     }
   };
-
+  
   const value = useMemo(() => ({
     currentUser,
     loading,
@@ -111,18 +116,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     db
   }), [currentUser, loading, auth, db]);
 
-  // Não renderiza nada até o estado de autenticação inicial ser resolvido.
-  // Isto atua como um "portão" para o resto da aplicação.
+  // O AuthProvider agora atua como um "portão".
+  // Ele renderiza um ecrã de carregamento em vez dos seus filhos
+  // até que o estado de autenticação inicial seja resolvido.
   if (loading) {
     return (
         <div className="flex h-screen w-full items-center justify-center bg-background">
-            <svg className="animate-spin h-8 w-8 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
     );
   }
 
+  // Apenas quando o carregamento estiver concluído, renderizamos os componentes filhos.
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

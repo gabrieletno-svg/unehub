@@ -21,7 +21,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     // Como o AuthProvider agora aguarda o 'loading' terminar, podemos ter certeza
     // de que aqui `loading` é false e `currentUser` está no seu estado final.
-    if (loading) return;
+    if (loading) return; // Esta verificação é uma salvaguarda, mas não deve ser acionada.
 
     const isAuthPage = pathname === '/login' || pathname === '/signup';
 
@@ -35,9 +35,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [currentUser, loading, pathname, router]);
 
-  // Este loader agora atua como uma proteção para o breve momento entre o estado de autenticação
-  // ser resolvido e o useEffect redirecionar o utilizador.
-  // A verificação `loading` aqui é uma salvaguarda adicional.
+  // Se o AuthProvider ainda estiver a carregar, o ClientLayout não será renderizado.
+  // Esta verificação é uma salvaguarda dupla.
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
