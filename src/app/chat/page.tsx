@@ -2,7 +2,6 @@
 'use client';
 
 import React, { useState, useCallback, useEffect } from 'react';
-import { usePubNub } from 'pubnub-react';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useChatNotifications } from '@/hooks/use-chat-notifications';
@@ -84,12 +83,12 @@ export default function ChatPage() {
   }, [pubnub, currentUser, db, toast]);
 
   useEffect(() => {
-    // A inicialização geral é controlada pelo `isPubNubLoading` do contexto,
-    // então aqui só precisamos carregar os canais quando a pubnub estiver pronta.
-    if (!isPubNubLoading) {
+    if (!isPubNubLoading && pubnub && currentUser) {
       fetchChannels();
+    } else if (!isPubNubLoading) {
+        setIsLoading(false);
     }
-  }, [isPubNubLoading, fetchChannels]);
+  }, [isPubNubLoading, pubnub, currentUser, fetchChannels]);
   
   const handleSelectChat = useCallback((chat: Channel) => {
     setSelectedChat(chat);
@@ -151,7 +150,7 @@ export default function ChatPage() {
   const showConversation = isMobile && selectedChat;
   const showChannelList = !isMobile || !selectedChat;
 
-  if (isPubNubLoading || isLoading) {
+  if (isLoading) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

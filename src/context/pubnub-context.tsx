@@ -40,19 +40,10 @@ export function PubNubProvider({ children }: { children: React.ReactNode }) {
                 uuid: currentUser.uid,
             });
             
-            const listener = {
-                status: (statusEvent: PubNub.StatusEvent) => {
-                    if (statusEvent.category === 'PNConnectedCategory') {
-                        setPubnub(pn);
-                        setIsPubNubLoading(false);
-                    }
-                }
-            };
-            pn.addListener(listener);
-            pn.subscribe({ channels: ['connection-test'] }); // Apenas para acionar o evento de status
+            setPubnub(pn);
+            setIsPubNubLoading(false);
             
             return () => {
-                pn.removeListener(listener);
                 pn.unsubscribeAll();
                 pn.stop();
             }
