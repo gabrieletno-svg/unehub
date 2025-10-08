@@ -35,7 +35,10 @@ export default function ChatPage() {
 
 
   const fetchChannels = useCallback(() => {
-    if (!pubnub || !currentUser || !db) return;
+    if (!pubnub || !currentUser || !db) {
+        setIsLoading(false);
+        return;
+    }
     
     // Limpa listeners antigos para evitar memory leaks
     userListenersRef.current.forEach(unsubscribe => unsubscribe());
