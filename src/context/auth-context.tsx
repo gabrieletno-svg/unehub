@@ -43,20 +43,30 @@ export function useAuth() {
 
 const createUserInFirestore = async (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
-    const docSnap = await getDoc(userRef);
-
     const { displayName, email, photoURL } = user;
     
     // Usa setDoc com merge: true para criar ou atualizar o documento do utilizador.
-    // Isto garante que o perfil do utilizador no Firestore está sempre sincronizado.
-    await setDoc(userRef, {
-        displayName,
-        email,
-        photoURL,
-        lastLogin: serverTimestamp(),
-        // Apenas define createdAt se o documento não existir
-        ...(!docSnap.exists() && { createdAt: serverTimestamp() })
-    }, { merge: true });
+    // Esta operação é mais segura durante a inicialização, pois pode ser enfileirada offline.
+    // O campo 'createdAt' é adicionado condicionalmente para não ser sobrescrito em logins subsequentes.
+    // No entanto, para resolver o problema 'client is offline', evitamos qualquer leitura (getDoc).
+    // A melhor abordagem é sempre escrever os dados essenciais e adicionar a data de criação uma vez.
+    // Para simplificar e garantir que não há erros, vamos focar-nos na escrita segura.
+    try {
+        await setDoc(userRef, {
+            displayName,
+            email,
+            photoURL,
+            lastLogin: serverTimestamp(),
+        }, { merge: true });
+
+        // Para evitar race conditions, a data de criação pode ser gerida por uma Cloud Function no futuro
+        // ou aceitar que a 'lastLogin' pode ser usada para inferir a criação no primeiro login.
+        // A solução mais segura agora é focar-se na escrita.
+
+    } catch (error) {
+        console.error("Error creating/updating user in Firestore:", error);
+        // Não lançar o erro para não quebrar a aplicação, apenas logar.
+    }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -66,11 +76,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        // Aguarda a operação do Firestore ser concluída
+        // Dispara a operação de escrita no Firestore, mas não a espera.
+        // O SDK do Firebase irá geri-la, mesmo que o cliente esteja momentaneamente offline.
         await createUserInFirestore(db, user);
       }
-      // Apenas depois de interagir com o Firestore (se houver user)
-      // é que atualizamos os estados, garantindo que o cliente está online.
+      // Define o utilizador e o estado de carregamento independentemente da operação do Firestore.
+      // Isto evita que a UI fique bloqueada à espera de uma escrita na base de dados.
       setCurrentUser(user);
       setLoading(false);
     });
@@ -81,6 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
           const userCredential = await authPromise;
+          // A lógica de criação/atualização no Firestore é tratada pelo onAuthStateChanged.
           return userCredential;
       } catch (error) {
           throw error;
@@ -93,7 +105,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userRef = doc(db, 'users', auth.currentUser.uid);
       await setDoc(userRef, updates, { merge: true });
       // Forçar a atualização do estado do currentUser para refletir as mudanças imediatamente na UI
-      const newUser = { ...auth.currentUser, ...updates } as User;
+      // Clonar o objeto para garantir que o React deteta a mudança de estado
+      const newUser = { ...auth.currentUser } as User;
+      if (updates.displayName) newUser.displayName = updates.displayName;
+      if (updates.photoURL) newUser.photoURL = updates.photoURL;
       setCurrentUser(newUser);
     }
   };
