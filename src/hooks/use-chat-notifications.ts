@@ -8,7 +8,7 @@ import { useAuth } from '@/context/auth-context';
 type UnreadCounts = { [channelId: string]: number };
 
 export function useChatNotifications() {
-  const pubnub = usePubNub();
+  const pubnub = usePubNub(); // Este hook agora pode retornar null
   const { currentUser } = useAuth();
   const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
 
@@ -17,7 +17,11 @@ export function useChatNotifications() {
   }, [unreadCounts]);
 
   useEffect(() => {
-    if (!pubnub || !currentUser) return;
+    // Apenas executa a lógica se a pubnub e o currentUser existirem
+    if (!pubnub || !currentUser) {
+        setUnreadCounts({}); // Garante que a contagem é zerada no logout
+        return;
+    };
 
     const fetchInitialUnreadCount = async () => {
       try {
@@ -42,6 +46,7 @@ export function useChatNotifications() {
 
     const listener = {
       message: (messageEvent: any) => {
+        // Apenas incrementa se a mensagem não for do utilizador atual
         if (messageEvent.publisher !== currentUser.uid) {
            setUnreadCounts(prev => ({
              ...prev,
@@ -54,12 +59,14 @@ export function useChatNotifications() {
     pubnub.addListener(listener);
 
     return () => {
+      // Remove o listener ao desmontar
       pubnub.removeListener(listener);
     };
 
-  }, [pubnub, currentUser]);
+  }, [pubnub, currentUser]); // O efeito depende agora de `pubnub`
   
   const adjustUnreadCount = useCallback(async (channelId: string) => {
+    // Apenas executa se a pubnub estiver disponível
     if (!pubnub || !currentUser) return;
     
     // Zera a contagem localmente de imediato para uma UI mais responsiva
@@ -84,5 +91,3 @@ export function useChatNotifications() {
 
   return { unreadCounts, totalUnreadCount, adjustUnreadCount };
 }
-
-    
