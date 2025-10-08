@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -164,8 +164,8 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
     }
   };
   
-  const handleDeleteMessage = async (messageTimetoken: string) => {
-      if (!pubnub || !chat.id) return;
+  const handleDeleteMessage = useCallback(async (messageTimetoken: string) => {
+      if (!pubnub || !chat.id || !currentUser?.uid) return;
 
       try {
           await pubnub.addMessageAction({
@@ -173,7 +173,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
               messageTimetoken: messageTimetoken,
               action: {
                   type: 'deleted',
-                  value: `deleted_by_${currentUser?.uid}`
+                  value: `deleted_by_${currentUser.uid}`
               }
           });
           // A UI é atualizada pelo listener de messageAction
@@ -182,7 +182,7 @@ export function ConversationWindow({ chat, onBack }: ConversationWindowProps) {
           console.error("Error deleting message:", error);
           toast({ variant: 'destructive', title: "Erro ao apagar mensagem." });
       }
-  }
+  }, [pubnub, chat.id, currentUser?.uid, toast]);
 
   const handleCopyMessage = (text: string) => {
     navigator.clipboard.writeText(text);
