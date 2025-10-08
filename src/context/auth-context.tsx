@@ -46,11 +46,7 @@ const createUserInFirestore = async (db: Firestore, user: User) => {
     const { displayName, email, photoURL } = user;
     
     // Usa setDoc com merge: true para criar ou atualizar o documento do utilizador.
-    // Esta operação é mais segura durante a inicialização, pois pode ser enfileirada offline.
-    // O campo 'createdAt' é adicionado condicionalmente para não ser sobrescrito em logins subsequentes.
-    // No entanto, para resolver o problema 'client is offline', evitamos qualquer leitura (getDoc).
-    // A melhor abordagem é sempre escrever os dados essenciais e adicionar a data de criação uma vez.
-    // Para simplificar e garantir que não há erros, vamos focar-nos na escrita segura.
+    // Esta operação é segura durante a inicialização, pois pode ser enfileirada offline pelo SDK.
     try {
         await setDoc(userRef, {
             displayName,
@@ -74,14 +70,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
-        // Dispara a operação de escrita no Firestore, mas não a espera.
-        // O SDK do Firebase irá geri-la, mesmo que o cliente esteja momentaneamente offline.
-        await createUserInFirestore(db, user);
+        // Dispara a operação de escrita no Firestore, mas não a espera (remove await).
+        // O SDK do Firebase irá geri-la em segundo plano, mesmo que o cliente esteja momentaneamente offline.
+        createUserInFirestore(db, user);
       }
-      // Define o utilizador e o estado de carregamento independentemente da operação do Firestore.
-      // Isto evita que a UI fique bloqueada à espera de uma escrita na base de dados.
+      // Define o utilizador e o estado de carregamento imediatamente, sem bloquear a UI.
       setCurrentUser(user);
       setLoading(false);
     });
