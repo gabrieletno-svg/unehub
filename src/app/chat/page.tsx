@@ -1,11 +1,11 @@
 
 'use client';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useChatNotifications } from '@/hooks/use-chat-notifications';
-import { collection, doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { Loader2, MessageSquareText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Channel, UserProfile } from '@/lib/types';
@@ -31,67 +31,107 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   const isMobile = useIsMobile();
+  const userListenersRef = useRef<(() => void)[]>([]);
 
 
-  const fetchChannels = useCallback(async () => {
-    if (!pubnub || !currentUser) return;
+  const fetchChannels = useCallback(() => {
+    if (!pubnub || !currentUser || !db) return;
     
-    try {
-        const memberships = await pubnub.objects.getMemberships({ uuid: currentUser.uid, include: { custom: true, channel: 'custom' } });
-        
-        const userChannels: Channel[] = [];
-        const userDMs: Channel[] = [];
+    // Limpa listeners antigos para evitar memory leaks
+    userListenersRef.current.forEach(unsubscribe => unsubscribe());
+    userListenersRef.current = [];
+    
+    pubnub.objects.getMemberships({ uuid: currentUser.uid, include: { custom: true, channel: 'custom' } })
+        .then(memberships => {
+            const userChannels: Channel[] = [];
+            const dmChannels: {id: string, custom: any}[] = [];
 
-        for (const membership of memberships.data) {
-            const channelId = membership.channel.id;
-            
-            if (channelId.startsWith('channel.')) {
-                userChannels.push({
-                    id: channelId,
-                    name: membership.channel.name || 'Canal',
-                    description: membership.channel.custom?.description as string | undefined,
-                    type: 'channel',
-                    custom: membership.custom,
-                });
-            } else if (channelId.startsWith('dm.')) {
-                const otherUserId = channelId.replace('dm.', '').replace(currentUser.uid, '').replace('_', '');
+            for (const membership of memberships.data) {
+                const channelId = membership.channel.id;
                 
-                if (db) {
-                    const userDoc = await getDoc(doc(db, 'users', otherUserId));
+                if (channelId.startsWith('channel.')) {
+                    userChannels.push({
+                        id: channelId,
+                        name: membership.channel.name || 'Canal',
+                        description: membership.channel.custom?.description as string | undefined,
+                        type: 'channel',
+                        custom: membership.custom,
+                    });
+                } else if (channelId.startsWith('dm.')) {
+                    dmChannels.push({ id: channelId, custom: membership.custom });
+                }
+            }
+            setChannels(userChannels);
+            
+            // Lógica para DMs com onSnapshot
+            const dmMap = new Map<string, Channel>();
+            if (dmChannels.length === 0) {
+                 setDirectMessages([]);
+                 setIsLoading(false);
+                 return;
+            }
+
+            let resolvedDMs = 0;
+            dmChannels.forEach(dmChannel => {
+                const otherUserId = dmChannel.id.replace('dm.', '').replace(currentUser.uid, '').replace('_', '');
+                
+                const userDocRef = doc(db, 'users', otherUserId);
+                
+                const unsubscribe = onSnapshot(userDocRef, (userDoc) => {
                     if (userDoc.exists()) {
                         const userData = userDoc.data() as UserProfile;
-                        userDMs.push({
-                            id: channelId,
+                        dmMap.set(dmChannel.id, {
+                            id: dmChannel.id,
                             name: userData.displayName || userData.email,
                             avatar: userData.photoURL,
                             type: 'dm',
-                            custom: membership.custom,
+                            custom: dmChannel.custom,
                         });
+                        
+                         // Atualiza o estado com a lista de DMs atual
+                        setDirectMessages(Array.from(dmMap.values()));
                     }
-                }
-            }
-        }
-        setChannels(userChannels);
-        setDirectMessages(userDMs);
+                    
+                    resolvedDMs++;
+                    if (resolvedDMs === dmChannels.length) {
+                        setIsLoading(false);
+                    }
+                }, (error) => {
+                    console.error("Error with user snapshot:", error);
+                    toast({ variant: 'destructive', title: 'Erro ao carregar detalhes de uma conversa.' });
+                    resolvedDMs++;
+                    if (resolvedDMs === dmChannels.length) {
+                        setIsLoading(false);
+                    }
+                });
+                userListenersRef.current.push(unsubscribe);
+            });
+        })
+        .catch(e => {
+            console.error("Error fetching channels:", e);
+            toast({ variant: 'destructive', title: 'Erro ao carregar os seus canais de chat.' });
+            setIsLoading(false);
+        });
 
-    } catch (e) {
-      console.error("Error fetching channels:", e);
-      toast({ variant: 'destructive', title: 'Erro ao carregar os seus canais de chat.' });
-    } finally {
-        setIsLoading(false);
-    }
   }, [pubnub, currentUser, db, toast]);
 
   useEffect(() => {
+    // Limpa os listeners do Firestore quando o componente desmonta
+    return () => {
+        userListenersRef.current.forEach(unsubscribe => unsubscribe());
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isPubNubLoading) {
-      if (pubnub && currentUser) {
+      if (pubnub && currentUser && db) {
         setIsLoading(true);
         fetchChannels();
       } else {
         setIsLoading(false);
       }
     }
-  }, [isPubNubLoading, pubnub, currentUser, fetchChannels]);
+  }, [isPubNubLoading, pubnub, currentUser, db, fetchChannels]);
   
   const handleSelectChat = useCallback((chat: Channel) => {
     setSelectedChat(chat);
@@ -112,7 +152,7 @@ export default function ChatPage() {
               uuid: currentUser.uid,
           });
           toast({ title: 'Canal criado com sucesso!' });
-          fetchChannels(); // Recarrega a lista
+          fetchChannels();
       } catch (e) {
           toast({ variant: 'destructive', title: 'Erro ao criar canal.' });
       }
@@ -123,13 +163,16 @@ export default function ChatPage() {
       const channelId = generateDMChannelId(currentUser.uid, user.uid);
       
       try {
-          // Garante que o outro utilizador também faz parte do canal
            await pubnub.objects.setMemberships({
               uuid: user.uid,
               channels: [channelId]
           });
           
-          // Adiciona o canal para o utilizador atual e seleciona-o
+          await pubnub.objects.setMemberships({
+             uuid: currentUser.uid,
+             channels: [channelId]
+          });
+          
           const newDM: Channel = {
               id: channelId,
               name: user.displayName || user.email,
@@ -163,7 +206,6 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-full font-sans">
-      {/* Sidebar de Canais */}
       <aside className={cn(
         'h-full w-full flex-shrink-0 border-r border-border md:w-80 md:flex',
         showConversation ? 'hidden' : 'flex'
@@ -178,7 +220,6 @@ export default function ChatPage() {
          />
       </aside>
 
-      {/* Janela de Conversa Principal */}
       <main className={cn(
           'h-full flex-1',
           showChannelList && isMobile ? 'hidden' : 'flex'
