@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (user) {
         // Não aguardamos aqui para não bloquear a UI, mas garantimos que o setLoading(false)
         // só acontece depois que o estado do utilizador é definido.
-        createUserInFirestore(db, user);
+        await createUserInFirestore(db, user);
       }
       setLoading(false);
     });
@@ -119,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // O AuthProvider agora atua como um "portão".
   // Ele renderiza um ecrã de carregamento em vez dos seus filhos
   // até que o estado de autenticação inicial seja resolvido.
+  // A verificação `loading` aqui é a guarda principal contra "race conditions".
   if (loading) {
     return (
         <div className="flex h-screen w-full items-center justify-center bg-background">

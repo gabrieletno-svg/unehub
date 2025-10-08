@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Realtime Diagnostic Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f7f7; }
+    </style>
+</head>
+<body>
+
+    <div class="container mx-auto p-4 md:p-8">
+        <div id="status-card" class="bg-white p-6 rounded-xl shadow-lg transition-all duration-300">
+            <h1 class="text-2xl font-bold text-gray-800 mb-4">Diagnóstico de Conexão Realtime</h1>
+            <p id="auth-status" class="text-sm font-semibold mb-2"></p>
+            <p id="user-id" class="text-xs text-gray-500 mb-4"></p>
+            <div id="connection-status" class="text-blue-500 font-medium">Inicializando...</div>
+        </div>
+
+        <div id="data-display" class="mt-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Dados em Tempo Real (Coleção Stories):</h2>
+            <ul id="stories-list" class="space-y-3">
+                <!-- Conteúdo carregado aqui -->
+            </ul>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, enableIndexedDbPersistence, collection, query, onSnapshot, orderBy, setLogLevel, setSettings } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Variáveis de configuração (substitua pelos seus dados reais para teste)
+        const __firebase_config = JSON.stringify({"apiKey":"AIzaSyDWugKlkr9O9OjiuN3rAajJGMhp399_4u8","authDomain":"studio-4756361283-9cf8c.firebaseapp.com","projectId":"studio-4756361283-9cf8c","storageBucket":"studio-4756361283-9cf8c.appspot.com","messagingSenderId":"796467256305","appId":"1:796467256305:web:e187c13525a68b12b7c250"});
+        const __app_id = "one-hub-replicator";
+        const __initial_auth_token = null;
+
+        // Elementos do DOM
+        const authStatusEl = document.getElementById('auth-status');
+        const userIdEl = document.getElementById('user-id');
+        const connectionStatusEl = document.getElementById('connection-status');
+        const storiesListEl = document.getElementById('stories-list');
+
+        let db;
+        let auth;
+        let unsubscribeFromStories = null; // Variável para guardar o cancelador do onSnapshot
+
+        // Configuração de Log
+        setLogLevel('Debug');
+
+        async function initializeAndRun() {
+            try {
+                // 1. Inicialização do Firebase App
+                const firebaseConfig = JSON.parse(__firebase_config);
+                if (!firebaseConfig || Object.keys(firebaseConfig).length === 0) {
+                    connectionStatusEl.textContent = "Erro: Configuração Firebase ausente.";
+                    return;
+                }
+                const app = initializeApp(firebaseConfig);
+                
+                // 2. Inicialização do Firestore e Configuração de Estabilidade
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                // 2.1. 🚨 CORREÇÃO 1: FORÇAR LONG-POLLING
+                connectionStatusEl.textContent = "Configurando modo de conexão estável (Long-Polling)...";
+                setSettings(db, { experimentalForceLongPolling: true });
+                console.log("Firestore: Long-polling forçado.");
+
+                // 2.2. Ativação da Persistência
+                connectionStatusEl.textContent = "Ativando persistência offline...";
+                try {
+                    await enableIndexedDbPersistence(db);
+                    console.log("Firestore: Persistência offline ativada.");
+                } catch (err) {
+                    if (err.code === 'failed-precondition') {
+                        console.warn("Firestore: Persistência já ativa em outra aba.");
+                    } else if (err.code !== 'unimplemented') {
+                        console.error("Erro ao ativar persistência:", err);
+                    }
+                }
+
+                // 3. Autenticação
+                connectionStatusEl.textContent = "Autenticando utilizador...";
+                if (__initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                console.log("Auth: Login bem-sucedido.");
+
+                // 4. Iniciar a aplicação real após autenticação
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        authStatusEl.innerHTML = `<span class="text-green-600">Autenticado com Sucesso</span>`;
+                        userIdEl.textContent = `UID: ${user.uid}`;
+                        
+                        // Garante que o listener anterior seja cancelado antes de iniciar um novo
+                        if (unsubscribeFromStories) {
+                            unsubscribeFromStories();
+                        }
+                        setupRealtimeListener(user.uid);
+                    } else {
+                        authStatusEl.innerHTML = `<span class="text-red-600">Não autenticado</span>`;
+                        userIdEl.textContent = 'UID: null';
+                    }
+                });
+
+            } catch (error) {
+                connectionStatusEl.textContent = `Erro Crítico na Inicialização: ${error.message}`;
+                console.error("Falha na inicialização do Firebase:", error);
+            }
+        }
+
+        /**
+         * 🚨 CORREÇÃO 2: Lógica de Reconexão para o onSnapshot
+         * @param {string} userId O UID do utilizador atual.
+         */
+        function setupRealtimeListener(userId) {
+            connectionStatusEl.textContent = 'A estabelecer conexão em tempo real...';
+            storiesListEl.innerHTML = '<li class="text-gray-500">A iniciar listener...</li>';
+            
+            const storiesRef = collection(db, 'artifacts', __app_id, 'users', userId, 'stories');
+            const q = query(storiesRef, orderBy('timestamp', 'desc'));
+
+            unsubscribeFromStories = onSnapshot(q, 
+                (snapshot) => {
+                    // Sucesso na conexão
+                    connectionStatusEl.innerHTML = '<span class="text-green-600 font-bold">Tempo Real Ativo</span>';
+                    storiesListEl.innerHTML = '';
+                    if (snapshot.empty) {
+                        storiesListEl.innerHTML = '<li class="text-yellow-600 bg-yellow-100 p-3 rounded-lg">Nenhuma história encontrada. A conexão está boa.</li>';
+                        return;
+                    }
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        const li = document.createElement('li');
+                        li.className = 'bg-white p-4 rounded-lg shadow border-l-4 border-indigo-500';
+                        li.innerHTML = `<strong class="text-indigo-700">${data.title || 'Título Desconhecido'}</strong><p class="text-gray-600 text-sm">${data.content || 'Sem conteúdo.'}</p>`;
+                        storiesListEl.appendChild(li);
+                    });
+                }, 
+                (error) => {
+                    // Erro na conexão
+                    console.error("Erro no onSnapshot, iniciando tentativa de reconexão:", error);
+                    storiesListEl.innerHTML = `<li class="text-red-600 bg-red-100 p-3 rounded-lg">Erro de conexão: ${error.code}</li>`;
+                    
+                    connectionStatusEl.innerHTML = '<span class="text-orange-500 font-bold animate-pulse">Conexão Instável: A tentar reconectar em 5s...</span>';
+
+                    // Cancela o listener atual (que falhou)
+                    if (unsubscribeFromStories) {
+                        unsubscribeFromStories();
+                    }
+                    
+                    // Tenta novamente após 5 segundos
+                    setTimeout(() => {
+                        setupRealtimeListener(userId);
+                    }, 5000);
+                }
+            );
+        }
+
+        // Inicia todo o processo
+        initializeAndRun();
+    </script>
+</body>
+</html>
