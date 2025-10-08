@@ -34,12 +34,16 @@ interface SearchUserModalProps {
 const searchUserByQuery = async (db: any, searchTerm: string, currentUserUid: string): Promise<UserProfile | null> => {
     if (!searchTerm.trim()) return null;
     const term = searchTerm.trim();
+    
+    // As a best practice for email searching, we should normalize to lowercase
+    const lowercasedTerm = term.toLowerCase();
 
     try {
         const usersRef = collection(db, 'users');
         
-        // Execute two separate queries in parallel for email and displayName
-        const emailQuery = query(usersRef, where('email', '==', term));
+        // Firestore queries are case-sensitive. The most reliable way is to query for both
+        // the exact term (for displayName) and the lowercased term (for email).
+        const emailQuery = query(usersRef, where('email', '==', lowercasedTerm));
         const nameQuery = query(usersRef, where('displayName', '==', term));
 
         const [emailSnapshot, nameSnapshot] = await Promise.all([
@@ -49,22 +53,17 @@ const searchUserByQuery = async (db: any, searchTerm: string, currentUserUid: st
 
         const userMap = new Map<string, UserProfile>();
 
-        // Process email results
         emailSnapshot.forEach((doc) => {
-            if (doc.id !== currentUserUid) {
-                userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
-            }
+            userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
         });
 
-        // Process name results, adding only if not already present
         nameSnapshot.forEach((doc) => {
-            if (doc.id !== currentUserUid && !userMap.has(doc.id)) {
-                userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
-            }
+            userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
         });
+
+        // Filter out the current user
+        userMap.delete(currentUserUid);
         
-        // For this simple search, we return the first user found.
-        // If multiple users could be found, this logic would need to be adjusted.
         const foundUsers = Array.from(userMap.values());
         
         return foundUsers.length > 0 ? foundUsers[0] : null;
@@ -135,20 +134,12 @@ export function SearchUserModal({ isOpen, onClose, onUserSelect }: SearchUserMod
                     </Button>
                 </div>
                 
-                <div className="h-24">
-                    {status === 'searching' && (
-                        <div className="flex items-center justify-center h-full text-muted-foreground">
-                            <Loader2 className="h-5 w-5 animate-spin mr-2" /> A procurar...
-                        </div>
-                    )}
-                     {status === 'not_found' && (
-                        <div className="flex items-center justify-center h-full text-destructive">
-                           Nenhum utilizador encontrado.
-                        </div>
+                <div className="h-24 flex flex-col items-center justify-center">
+                    {status === 'not_found' && (
+                        <p className="text-destructive">Nenhum utilizador encontrado.</p>
                     )}
                     {status === 'found' && foundUser && (
-                         <div className="flex flex-col items-center justify-center h-full gap-3">
-                            <p className="text-sm text-muted-foreground">Utilizador encontrado:</p>
+                         <div className="flex flex-col items-center justify-center h-full gap-3 w-full">
                             <div className="flex items-center gap-3 p-2 rounded-lg bg-accent w-full justify-center">
                                <Avatar className="h-9 w-9">
                                     <AvatarImage src={foundUser.photoURL || undefined} />

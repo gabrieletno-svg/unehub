@@ -14,7 +14,7 @@ import {
   Auth,
 } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase'; // Import singletons
-import { doc, setDoc, getDoc, serverTimestamp, Firestore } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, Firestore } from 'firebase/firestore';
 
 
 const googleProvider = new GoogleAuthProvider();
@@ -41,28 +41,25 @@ export function useAuth() {
   return context;
 }
 
-const createUserInFirestore = async (db: Firestore, user: User) => {
+const createUserInFirestore = (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
-    const { displayName, email, photoURL } = user;
+    const { displayName, photoURL } = user;
+    // Normalize email to lowercase for case-insensitive searching.
+    const email = user.email?.toLowerCase() || '';
     
-    // Usa setDoc com merge: true para criar ou atualizar o documento do utilizador.
-    // Esta operação é segura durante a inicialização, pois pode ser enfileirada offline pelo SDK.
-    try {
-        await setDoc(userRef, {
-            displayName,
-            email,
-            photoURL,
-            lastLogin: serverTimestamp(),
-        }, { merge: true });
-
-        // Para evitar race conditions, a data de criação pode ser gerida por uma Cloud Function no futuro
-        // ou aceitar que a 'lastLogin' pode ser usada para inferir a criação no primeiro login.
-        // A solução mais segura agora é focar-se na escrita.
-
-    } catch (error) {
+    // Use setDoc with merge: true to create or update the user document.
+    // This operation is safe during initialization because it can be queued offline by the SDK.
+    // We don't await this promise to prevent blocking the UI.
+    setDoc(userRef, {
+        displayName,
+        email, // Use the normalized email
+        photoURL,
+        lastLogin: serverTimestamp(),
+        uid: user.uid
+    }, { merge: true }).catch(error => {
+        // Log any errors, but don't let it crash the app.
         console.error("Error creating/updating user in Firestore:", error);
-        // Não lançar o erro para não quebrar a aplicação, apenas logar.
-    }
+    });
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -72,11 +69,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
-        // Dispara a operação de escrita no Firestore, mas não a espera (remove await).
-        // O SDK do Firebase irá geri-la em segundo plano, mesmo que o cliente esteja momentaneamente offline.
+        // Trigger the Firestore write operation, but don't block for it.
         createUserInFirestore(db, user);
       }
-      // Define o utilizador e o estado de carregamento imediatamente, sem bloquear a UI.
+      // Set the user and loading state immediately to unblock the UI.
       setCurrentUser(user);
       setLoading(false);
     });
@@ -87,7 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
           const userCredential = await authPromise;
-          // A lógica de criação/atualização no Firestore é tratada pelo onAuthStateChanged.
+          // The user creation/update logic is handled by the onAuthStateChanged listener.
           return userCredential;
       } catch (error) {
           throw error;
@@ -99,12 +95,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await updateProfile(auth.currentUser, updates);
       const userRef = doc(db, 'users', auth.currentUser.uid);
       await setDoc(userRef, updates, { merge: true });
-      // Forçar a atualização do estado do currentUser para refletir as mudanças imediatamente na UI
-      // Clonar o objeto para garantir que o React deteta a mudança de estado
-      const newUser = { ...auth.currentUser } as User;
-      if (updates.displayName) newUser.displayName = updates.displayName;
-      if (updates.photoURL) newUser.photoURL = updates.photoURL;
-      setCurrentUser(newUser);
+      // Force a re-render with the updated user info by creating a new object.
+      setCurrentUser(prevUser => prevUser ? ({ ...prevUser, ...updates }) : null);
     }
   };
   
