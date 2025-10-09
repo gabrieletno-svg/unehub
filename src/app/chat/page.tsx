@@ -77,7 +77,7 @@ const UserSearchItem = ({ user, onClick }: { user: UserProfile; onClick: () => v
     </div>
 );
 
-const ChatBubble = ({ message, isMine }: { message: MessagePayload; isMine: boolean }) => {
+const ChatBubble = ({ message, isMine, userPhotoURL }: { message: MessagePayload; isMine: boolean; userPhotoURL?: string }) => {
     const time = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
 
     return (
@@ -85,14 +85,15 @@ const ChatBubble = ({ message, isMine }: { message: MessagePayload; isMine: bool
             <div className={cn('flex items-end gap-2 max-w-lg')}>
                 {!isMine && (
                     <Avatar className="h-8 w-8 flex-shrink-0">
+                         <AvatarImage src={userPhotoURL} />
                         <AvatarFallback className="bg-gray-200 text-gray-500">U</AvatarFallback>
                     </Avatar>
                 )}
                 <div className={cn(
-                    'px-4 py-2.5 rounded-xl shadow',
+                    'px-4 py-2.5 rounded-xl shadow-sm',
                     isMine
                         ? 'bg-indigo-600 text-white rounded-br-sm'
-                        : 'bg-white text-gray-800 rounded-bl-sm'
+                        : 'bg-white text-gray-800 rounded-bl-sm border border-gray-100'
                 )}>
                     <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
                     <span className={cn('block text-[11px] mt-1 text-right', isMine ? 'text-indigo-200' : 'text-gray-400')}>
@@ -199,7 +200,7 @@ export default function ChatPage() {
 
     if (authLoading) {
         return (
-            <div className="flex h-screen w-full items-center justify-center bg-gray-50">
+            <div className="flex h-full w-full items-center justify-center bg-gray-50">
                 <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
             </div>
         );
@@ -208,22 +209,10 @@ export default function ChatPage() {
     const showChat = selectedUser !== null;
 
     return (
-        <div className="flex h-screen font-sans bg-gray-100">
-            {/* Side Navigation */}
-            <aside className="w-20 hidden md:flex flex-col items-center bg-indigo-800 text-indigo-100 py-4 space-y-6">
-                <Link href="/">
-                    <Image src="/logo-icon.png" alt="UneHub Logo" width={40} height={40} className="object-contain" priority />
-                </Link>
-                 <div className="flex flex-col items-center space-y-4">
-                    <Button variant="ghost" size="icon" className="text-white bg-indigo-700/50 h-12 w-12 rounded-xl">
-                        <MessageSquare className="h-6 w-6"/>
-                    </Button>
-                 </div>
-            </aside>
-            
+        <div className="flex h-full font-sans bg-gray-100">
             {/* Contacts Panel */}
             <div className={cn(
-                "w-full md:w-2/5 lg:w-1/3 flex flex-col bg-gray-50 border-r border-gray-200 shadow-lg",
+                "w-full md:w-2/5 lg:w-1/3 flex flex-col bg-gray-50 border-r border-gray-200",
                 showChat && "hidden md:flex"
             )}>
                 <header className="p-4 border-b border-gray-200">
@@ -279,7 +268,7 @@ export default function ChatPage() {
                         </header>
                         <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
                             <div className="space-y-4">
-                                {messages.map(msg => <ChatBubble key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} />)}
+                                {messages.map(msg => <ChatBubble key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} userPhotoURL={selectedUser.photoURL} />)}
                             </div>
                             <div ref={messagesEndRef} />
                         </div>
