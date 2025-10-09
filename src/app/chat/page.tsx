@@ -14,7 +14,7 @@ import {
 } from 'firebase/database';
 import { collection, query, where, getDocs, doc, type Firestore, setDoc } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
-import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus, Users } from 'lucide-react';
+import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -272,23 +272,23 @@ export default function ChatPage() {
             setNewMessage('');
             
             // Update conversation metadata on both sides
-            const myConvoRef = ref(rtdb, `conversations/${currentUser.uid}/${selectedUser.uid}`);
-            setDoc(doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`), {
-                channelId: channelId,
-                displayName: selectedUser.displayName,
-                photoURL: selectedUser.photoURL,
-                lastMessage: newMessage.trim(),
-                lastMessageTimestamp: serverTimestamp(),
-            }, { merge: true });
+            if (db) {
+              setDoc(doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`), {
+                  channelId: channelId,
+                  displayName: selectedUser.displayName,
+                  photoURL: selectedUser.photoURL,
+                  lastMessage: newMessage.trim(),
+                  lastMessageTimestamp: serverTimestamp(),
+              }, { merge: true });
 
-            const theirConvoRef = ref(rtdb, `conversations/${selectedUser.uid}/${currentUser.uid}`);
-             setDoc(doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`), {
-                channelId: channelId,
-                displayName: currentUser.displayName,
-                photoURL: currentUser.photoURL,
-                lastMessage: newMessage.trim(),
-                lastMessageTimestamp: serverTimestamp(),
-            }, { merge: true });
+               setDoc(doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`), {
+                  channelId: channelId,
+                  displayName: currentUser.displayName,
+                  photoURL: currentUser.photoURL,
+                  lastMessage: newMessage.trim(),
+                  lastMessageTimestamp: serverTimestamp(),
+              }, { merge: true });
+            }
 
 
         } catch (e: any) {
@@ -318,7 +318,7 @@ export default function ChatPage() {
         <div className="flex h-full font-sans bg-background text-foreground">
             {/* Conversations Panel */}
             <div className={cn(
-                "w-full lg:w-1/3 flex flex-col bg-card border-r border-border",
+                "w-full lg:w-2/5 xl:w-1/3 flex-shrink-0 flex flex-col bg-card border-r border-border",
                 showChat && "hidden md:flex"
             )}>
                 <div className="p-4 border-b border-border space-y-2">
