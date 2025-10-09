@@ -8,35 +8,35 @@ body {
 
 @layer base {
   :root {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 10%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
+    --background: 224 71.4% 4.1%;
+    --foreground: 210 20% 98%;
+    --card: 224 71.4% 10%;
+    --card-foreground: 210 20% 98%;
+    --popover: 224 71.4% 4.1%;
+    --popover-foreground: 210 20% 98%;
     --primary: 142 71% 45%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 149 89% 8%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 5% 64.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 5.9% 10%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
+    --primary-foreground: 210 20% 98%;
+    --secondary: 215 27.9% 16.9%;
+    --secondary-foreground: 210 20% 98%;
+    --muted: 215 27.9% 16.9%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 215 27.9% 16.9%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 20% 98%;
+    --border: 215 27.9% 16.9%;
+    --input: 215 27.9% 16.9%;
     --ring: 142 71% 45%;
     --radius: 0.8rem;
 
      /* LiveKit Theme */
     --lk-border-radius: var(--radius);
-    --lk-bg: hsl(240 10% 10%);
+    --lk-bg: hsl(var(--card));
     --lk-bg-accent: hsl(142 71% 45% / 0.1);
     --lk-bg-accent-hover: hsl(142 71% 45% / 0.2);
     --lk-text-color: hsl(var(--foreground));
     --lk-text-color-accent: hsl(var(--primary));
-    --lk-participant-bg: hsl(240 10% 15%);
+    --lk-participant-bg: hsl(224 71.4% 15%);
     --lk-participant-fg: hsl(var(--foreground));
     --lk-participant-fg-accent: hsl(var(--primary));
     --lk-border-color: hsl(var(--border));
@@ -48,29 +48,29 @@ body {
     --lk-button-danger-fg: hsl(var(--destructive-foreground));
     --lk-chat-bubble-bg-local: hsl(142, 71%, 35%);
     --lk-chat-bubble-bg-remote: hsl(var(--accent));
-    --lk-chat-bubble-fg-local: hsl(0, 0%, 98%);
+    --lk-chat-bubble-fg-local: hsl(var(--foreground));
     --lk-chat-bubble-fg-remote: hsl(var(--foreground));
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 10%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
+    --background: 224 71.4% 4.1%;
+    --foreground: 210 20% 98%;
+    --card: 224 71.4% 10%;
+    --card-foreground: 210 20% 98%;
+    --popover: 224 71.4% 4.1%;
+    --popover-foreground: 210 20% 98%;
     --primary: 142 71% 45%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 149 89% 8%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 5% 64.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 5.9% 10%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
+    --primary-foreground: 210 20% 98%;
+    --secondary: 215 27.9% 16.9%;
+    --secondary-foreground: 210 20% 98%;
+    --muted: 215 27.9% 16.9%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 215 27.9% 16.9%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 20% 98%;
+    --border: 215 27.9% 16.9%;
+    --input: 215 27.9% 16.9%;
     --ring: 142 71% 45%;
     --radius: 0.8rem;
   }
