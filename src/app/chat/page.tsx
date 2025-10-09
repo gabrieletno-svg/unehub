@@ -13,7 +13,7 @@ import {
   query as rtdbQuery,
   limitToLast,
 } from 'firebase/database';
-import { collection, query, where, getDocs, doc, type Firestore, setDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, type Firestore, setDoc, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -27,6 +27,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 
 // --- Helper Functions ---
 
@@ -67,14 +68,14 @@ const searchUsers = async (db: Firestore, searchTerm: string, currentUserUid: st
 
 // --- UI Components ---
 
-const ChatBubble = ({ message, isMine, userPhotoURL }: { message: MessagePayload; isMine: boolean; userPhotoURL?: string }) => {
+const ChatBubble = ({ message, isMine }: { message: MessagePayload; isMine: boolean; }) => {
   const time = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
 
   return (
     <div className={cn('flex w-full my-1.5', isMine ? 'justify-end' : 'justify-start')}>
       <div className={cn('flex items-end gap-2 max-w-lg lg:max-w-xl')}>
         <div className={cn(
-          'px-3 py-2 rounded-lg shadow-sm',
+          'px-3 py-2 rounded-lg shadow-md',
           isMine
             ? 'bg-primary text-primary-foreground rounded-br-none'
             : 'bg-card text-card-foreground rounded-bl-none'
@@ -190,7 +191,6 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 export default function ChatPage() {
     const { currentUser, db, rtdb, loading: authLoading } = useAuth();
     
-    // Simulating conversations hook for display
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [isLoadingConversations, setIsLoadingConversations] = useState(true);
 
@@ -203,10 +203,24 @@ export default function ChatPage() {
     const messagesListenerRef = useRef<{ ref: any; callback: any } | null>(null);
     
     useEffect(() => {
-        // Mock loading
-        const timer = setTimeout(() => setIsLoadingConversations(false), 1500);
-        return () => clearTimeout(timer);
-    }, []);
+        if (!currentUser || !db) {
+            setIsLoadingConversations(false);
+            return;
+        };
+
+        const q = query(collection(db, `users/${currentUser.uid}/conversations`), orderBy('lastMessageTimestamp', 'desc'));
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const convos = snapshot.docs.map(doc => doc.data() as Conversation);
+            setConversations(convos);
+            setIsLoadingConversations(false);
+        }, (error) => {
+            console.error("Error fetching conversations:", error);
+            setIsLoadingConversations(false);
+        });
+
+        return () => unsubscribe();
+    }, [currentUser, db]);
 
 
     useEffect(() => {
@@ -240,12 +254,13 @@ export default function ChatPage() {
     }, [rtdb, currentUser]);
     
     const handleSelectConversation = useCallback((conversation: Conversation) => {
-        const otherUserId = conversation.channelId.replace(currentUser?.uid || '', '').replace('_', '');
+        if (!currentUser) return;
+        const otherUserId = conversation.channelId.replace(currentUser.uid, '').replace('_', '');
         const userProfile: UserProfile = {
             uid: otherUserId,
             displayName: conversation.displayName,
             photoURL: conversation.photoURL || '',
-            email: '', 
+            email: '', // Not needed for selection, can be fetched if required
             searchName: ''
         };
         handleSelectUser(userProfile);
@@ -270,20 +285,26 @@ export default function ChatPage() {
             setNewMessage('');
             
             if (db) {
+              const now = Timestamp.now();
+              const messageData = {
+                  lastMessage: newMessage.trim(),
+                  lastMessageTimestamp: now,
+              };
+
+              // Update conversation for current user
               setDoc(doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`), {
+                  ...messageData,
                   channelId: channelId,
                   displayName: selectedUser.displayName,
                   photoURL: selectedUser.photoURL,
-                  lastMessage: newMessage.trim(),
-                  lastMessageTimestamp: serverTimestamp(),
               }, { merge: true });
 
+               // Update conversation for the other user
                setDoc(doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`), {
+                  ...messageData,
                   channelId: channelId,
                   displayName: currentUser.displayName,
                   photoURL: currentUser.photoURL,
-                  lastMessage: newMessage.trim(),
-                  lastMessageTimestamp: serverTimestamp(),
               }, { merge: true });
             }
 
@@ -331,7 +352,22 @@ export default function ChatPage() {
 
                 <div className="flex-1 overflow-y-auto">
                     {isLoadingConversations ? (
-                        <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                         <div className="p-3 space-y-3">
+                           <div className="flex items-center gap-3">
+                               <Skeleton className="h-12 w-12 rounded-full" />
+                               <div className="flex-1 space-y-2">
+                                   <Skeleton className="h-4 w-3/4" />
+                                   <Skeleton className="h-3 w-1/2" />
+                               </div>
+                           </div>
+                           <div className="flex items-center gap-3">
+                               <Skeleton className="h-12 w-12 rounded-full" />
+                               <div className="flex-1 space-y-2">
+                                   <Skeleton className="h-4 w-3/4" />
+                                   <Skeleton className="h-3 w-1/2" />
+                               </div>
+                           </div>
+                         </div>
                     ) : conversations.length > 0 ? (
                         conversations.map(convo => (
                             <ConversationItem 
@@ -373,7 +409,7 @@ export default function ChatPage() {
                         </header>
                         <div className="flex-1 overflow-y-auto p-4 md:p-6">
                             <div className="space-y-2">
-                                {messages.map(msg => <ChatBubble key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} userPhotoURL={selectedUser.photoURL} />)}
+                                {messages.map(msg => <ChatBubble key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} />)}
                             </div>
                             <div ref={messagesEndRef} />
                         </div>
