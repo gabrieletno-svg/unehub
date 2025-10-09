@@ -8,6 +8,7 @@ export type UserProfile = {
   email: string;
   displayName?: string;
   photoURL?: string;
+  searchName?: string;
 };
 
 
@@ -85,24 +86,10 @@ export type Column = {
   tasks: Task[];
 };
 
-// Tipos para o chat com PubNub
-export type Channel = {
-  id: string; // O ID do canal na PubNub (ex: 'channel.marketing' ou 'dm.user1_user2')
-  name: string; // Nome de exibição (ex: 'marketing' ou 'João Silva')
-  type: 'channel' | 'dm';
-  avatar?: string; // Para DMs
-  description?: string; // Para canais
-  custom?: any; // Dados personalizados
-};
-
+// Tipos para o chat com Firebase RTDB
 export type ChatMessage = {
-  timetoken: string;
-  publisher: string; // UUID do remetente
-  message: {
-    text: string;
-    senderName: string;
-    senderAvatar?: string;
-  };
+  text: string;
+  senderId: string;
+  senderName: string;
+  timestamp: number;
 };
-
-    

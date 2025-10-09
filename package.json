@@ -61,9 +61,7 @@
     "tailwindcss-animate": "latest",
     "zod": "latest",
     "next-themes": "latest",
-    "react-beautiful-dnd": "latest",
-    "pubnub": "latest",
-    "pubnub-react": "latest"
+    "react-beautiful-dnd": "latest"
   },
   "devDependencies": {
     "genkit-cli": "latest",

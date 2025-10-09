@@ -5,7 +5,6 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/context/auth-context';
 import { LanguageProvider } from '@/context/language-context';
 import { MeetingProvider } from '@/context/meeting-context';
-import { PubNubProvider } from '@/context/pubnub-context';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -15,13 +14,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
       disableTransitionOnChange
     >
       <AuthProvider>
-        <PubNubProvider>
-          <LanguageProvider>
-            <MeetingProvider>
-              {children}
-            </MeetingProvider>
-          </LanguageProvider>
-        </PubNubProvider>
+        <LanguageProvider>
+          <MeetingProvider>
+            {children}
+          </MeetingProvider>
+        </LanguageProvider>
       </AuthProvider>
     </ThemeProvider>
   );

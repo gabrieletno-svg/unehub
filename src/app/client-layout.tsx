@@ -11,20 +11,16 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useMeeting } from '@/context/meeting-context';
 import LiveKitVideoContainer from '@/components/livekit-video';
 import { cn } from '@/lib/utils';
-import { usePubNubContext } from '@/context/pubnub-context';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const { currentUser, loading: isAuthLoading } = useAuth();
-  const { isPubNubLoading } = usePubNubContext();
   const { isInMeeting, meetingDetails, leaveMeeting } = useMeeting();
   const pathname = usePathname();
   const router = useRouter();
 
-  // A UI está a carregar se a autenticação ou a pubnub ainda estiverem a inicializar.
-  const isLoading = isAuthLoading || isPubNubLoading;
+  const isLoading = isAuthLoading;
 
   useEffect(() => {
-    // Não faz nada enquanto os serviços estão a ser resolvidos.
     if (isLoading) {
       return;
     }
@@ -32,16 +28,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     const isAuthPage = pathname === '/login' || pathname === '/signup';
 
     if (!currentUser && !isAuthPage) {
-      // Se não houver utilizador logado e não estivermos numa página de autenticação, redireciona para o login.
       router.push('/login');
     } else if (currentUser && isAuthPage) {
-      // Se houver um utilizador logado e ele estiver numa página de autenticação, redireciona para a página inicial.
       router.push('/');
     }
   }, [currentUser, isLoading, pathname, router]);
 
-  // Enquanto a autenticação ou o PubNub estiverem a carregar, mostra um ecrã de carregamento.
-  // Esta é a principal proteção contra "race conditions".
   if (isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -52,13 +44,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const isAuthPage = pathname === '/login' || pathname === '/signup';
 
-  // Se o carregamento terminou, não há utilizador e estamos numa página de autenticação,
-  // renderiza a página de login/signup.
   if (!currentUser && isAuthPage) {
     return <>{children}</>;
   }
 
-  // Se o carregamento terminou e há um utilizador logado, renderiza o layout principal da aplicação.
   if (currentUser) {
     if (isInMeeting && meetingDetails) {
       return (
@@ -89,9 +78,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
   
-  // Este é um caso de fallback para quando o carregamento é falso, não há utilizador,
-  // e NÃO estamos numa página de autenticação. O useEffect acima irá tratar do redirecionamento,
-  // então mostramos um carregador para evitar qualquer cintilação de conteúdo.
   return (
     <div className="flex h-screen w-full items-center justify-center bg-background">
       <Loader2 className="h-8 w-8 animate-spin text-primary" />

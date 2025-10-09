@@ -13,8 +13,9 @@ import {
   updateProfile,
   Auth,
 } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase'; // Import singletons
-import { doc, setDoc, serverTimestamp, Firestore } from 'firebase/firestore';
+import { auth, db, rtdb } from '@/lib/firebase'; // Import singletons
+import { doc, setDoc, serverTimestamp, Firestore, getDoc } from 'firebase/firestore';
+import { Database } from 'firebase/database';
 
 
 const googleProvider = new GoogleAuthProvider();
@@ -29,6 +30,7 @@ interface AuthContextType {
   updateUserProfile: (updates: { displayName?: string; photoURL?: string }) => Promise<void>;
   auth: Auth;
   db: Firestore;
+  rtdb: Database;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -44,20 +46,16 @@ export function useAuth() {
 const createUserInFirestore = (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
     const { displayName, photoURL } = user;
-    // Normalize email to lowercase for case-insensitive searching. This is critical.
     const email = user.email?.toLowerCase() || '';
     
-    // Use setDoc with merge: true to create or update the user document.
-    // This operation is safe during initialization because it can be queued offline by the SDK.
-    // We don't await this promise to prevent blocking the UI.
     setDoc(userRef, {
         displayName,
-        email, // Use the normalized email
+        email,
         photoURL,
         lastLogin: serverTimestamp(),
-        uid: user.uid
+        uid: user.uid,
+        searchName: displayName?.toLowerCase(),
     }, { merge: true }).catch(error => {
-        // Log any errors, but don't let it crash the app.
         console.error("Error creating/updating user in Firestore:", error);
     });
 }
@@ -69,10 +67,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
-        // Trigger the Firestore write operation, but don't block for it.
         createUserInFirestore(db, user);
       }
-      // Set the user and loading state immediately to unblock the UI.
       setCurrentUser(user);
       setLoading(false);
     });
@@ -83,7 +79,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
           const userCredential = await authPromise;
-          // The user creation/update logic is handled by the onAuthStateChanged listener.
           return userCredential;
       } catch (error) {
           throw error;
@@ -94,8 +89,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, updates);
       const userRef = doc(db, 'users', auth.currentUser.uid);
-      await setDoc(userRef, updates, { merge: true });
-      // Force a re-render with the updated user info by creating a new object.
+      const dataToUpdate: any = {...updates};
+      if (updates.displayName) {
+          dataToUpdate.searchName = updates.displayName.toLowerCase();
+      }
+      await setDoc(userRef, dataToUpdate, { merge: true });
       setCurrentUser(prevUser => prevUser ? ({ ...prevUser, ...updates }) : null);
     }
   };
@@ -109,7 +107,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loginWithGoogle: () => handleAuthAction(signInWithPopup(auth, googleProvider)),
     updateUserProfile,
     auth,
-    db
+    db,
+    rtdb,
   }), [currentUser, loading]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

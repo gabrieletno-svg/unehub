@@ -17,13 +17,6 @@ if (!process.env.GEMINI_API_KEY) {
     'Para corrigir, defina a variável de ambiente GEMINI_API_KEY.\n'
   );
 }
-if (!process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY || !process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY) {
-    console.warn(
-    '\n## Atenção: Chaves de API do PubNub não configuradas. ##\n' +
-    'As funcionalidades de chat não irão funcionar.\n' +
-    'Para corrigir, defina as variáveis de ambiente NEXT_PUBLIC_PUBNUB_PUBLISH_KEY e NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY.\n'
-  );
-}
 
 
 const nextConfig: NextConfig = {
@@ -68,8 +61,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: 'studio-4756361283-9cf8c.appspot.com',
     NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '796467256305',
     NEXT_PUBLIC_FIREBASE_APP_ID: '1:796467256305:web:e187c13525a68b12b7c250',
-    NEXT_PUBLIC_PUBNUB_PUBLISH_KEY: process.env.NEXT_PUBLIC_PUBNUB_PUBLISH_KEY,
-    NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY: process.env.NEXT_PUBLIC_PUBNUB_SUBSCRIBE_KEY,
+    NEXT_PUBLIC_FIREBASE_DATABASE_URL: 'https://studio-4756361283-9cf8c-default-rtdb.firebaseio.com'
   },
 };
 
