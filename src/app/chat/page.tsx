@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -19,7 +20,6 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { useConversations } from '@/hooks/use-conversations';
 import {
   Dialog,
   DialogContent,
@@ -195,7 +195,10 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 
 export default function ChatPage() {
     const { currentUser, db, rtdb, loading: authLoading } = useAuth();
-    const { conversations, isLoading: isLoadingConversations } = useConversations();
+    
+    // Simulating conversations hook for display
+    const [conversations, setConversations] = useState<Conversation[]>([]);
+    const [isLoadingConversations, setIsLoadingConversations] = useState(true);
 
     const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
     const [messages, setMessages] = useState<MessagePayload[]>([]);
@@ -204,6 +207,13 @@ export default function ChatPage() {
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messagesListenerRef = useRef<{ ref: any; callback: any } | null>(null);
+    
+    useEffect(() => {
+        // Mock loading
+        const timer = setTimeout(() => setIsLoadingConversations(false), 1500);
+        return () => clearTimeout(timer);
+    }, []);
+
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -212,14 +222,7 @@ export default function ChatPage() {
     const handleSelectUser = useCallback((user: UserProfile) => {
         if (!rtdb || !currentUser) return;
         
-        const virtualUser = {
-            uid: user.uid,
-            displayName: user.displayName,
-            photoURL: user.photoURL,
-            email: user.email,
-        } as UserProfile;
-
-        setSelectedUser(virtualUser);
+        setSelectedUser(user);
         setIsSearchOpen(false); // Close dialog on selection
 
         if (messagesListenerRef.current) {
@@ -243,11 +246,13 @@ export default function ChatPage() {
     }, [rtdb, currentUser]);
     
     const handleSelectConversation = useCallback((conversation: Conversation) => {
+        // This is a simplified version. In a real app, you'd fetch the full user profile.
+        const otherUserId = conversation.channelId.replace(currentUser?.uid || '', '').replace('_', '');
         const userProfile: UserProfile = {
-            uid: conversation.channelId.replace(currentUser?.uid || '', '').replace('_', ''),
+            uid: otherUserId,
             displayName: conversation.displayName,
             photoURL: conversation.photoURL || '',
-            email: '',
+            email: '', // Not available in this simplified conversation object
             searchName: ''
         };
         handleSelectUser(userProfile);
@@ -271,7 +276,6 @@ export default function ChatPage() {
             
             setNewMessage('');
             
-            // Update conversation metadata on both sides
             if (db) {
               setDoc(doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`), {
                   channelId: channelId,
@@ -318,7 +322,7 @@ export default function ChatPage() {
         <div className="flex h-full font-sans bg-background text-foreground">
             {/* Conversations Panel */}
             <div className={cn(
-                "w-full lg:w-2/5 xl:w-1/3 flex-shrink-0 flex flex-col bg-card border-r border-border",
+                "w-full lg:w-1/3 flex-shrink-0 flex flex-col bg-card border-r border-border",
                 showChat && "hidden md:flex"
             )}>
                 <div className="p-4 border-b border-border space-y-2">
@@ -424,3 +428,5 @@ export default function ChatPage() {
         </div>
     );
 }
+
+    
