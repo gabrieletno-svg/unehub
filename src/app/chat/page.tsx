@@ -13,7 +13,7 @@ import {
   query as rtdbQuery,
   limitToLast,
 } from 'firebase/database';
-import { collection, query, where, getDocs, doc, type Firestore, setDoc, onSnapshot, orderBy, Timestamp, updateDoc, increment } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, type Firestore, setDoc, onSnapshot, orderBy, Timestamp, updateDoc, increment, type User } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -111,8 +111,7 @@ const ConversationItem = ({ conversation, onClick, isSelected }: { conversation:
     </div>
 );
 
-const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean, onOpenChange: (open: boolean) => void, onSelectUser: (user: UserProfile) => void }) => {
-    const { currentUser, db } = useAuth();
+const SearchUserDialog = ({ open, onOpenChange, onSelectUser, db, currentUser }: { open: boolean, onOpenChange: (open: boolean) => void, onSelectUser: (user: UserProfile) => void, db: Firestore | null, currentUser: User | null }) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -423,6 +422,8 @@ export default function ChatPage() {
                 open={isSearchOpen}
                 onOpenChange={setIsSearchOpen}
                 onSelectUser={handleSelectUser}
+                db={db}
+                currentUser={currentUser}
             />
         </div>
     );
