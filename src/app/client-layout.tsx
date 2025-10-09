@@ -68,7 +68,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           <Header />
           <main className={cn(
               "flex flex-1 flex-col bg-background text-foreground pt-14",
-              isChatPage ? "h-[calc(100vh_-_56px)]" : "pb-20 md:pb-0"
+              isChatPage ? "h-[calc(100vh_-_56px)] overflow-hidden" : "pb-20 md:pb-0"
           )}>
             {children}
           </main>
@@ -84,3 +84,5 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     </div>
   );
 };
+
+    

@@ -1,3 +1,4 @@
+
 import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
@@ -5,9 +6,9 @@ export type UserRole = 'manager' | 'employee';
 export type UserProfile = {
   uid: string;
   email: string;
-  displayName?: string;
-  photoURL?: string;
-  searchName?: string;
+  displayName: string;
+  photoURL: string;
+  searchName: string;
 };
 
 
@@ -103,7 +104,9 @@ export type Conversation = {
   groupName?: string; // Apenas se for um grupo
   lastMessage?: string;
   lastMessageTimestamp?: number;
-  members: Record<string, UserProfile>; // Dicionário de membros (uid: UserProfile)
+  members: Record<string, boolean>; // Dicionário de membros (uid: true)
   photoURL?: string; // URL da foto (para grupos) ou do outro utilizador (em chat individual)
   displayName: string; // Nome a ser exibido na lista (nome do grupo ou do outro utilizador)
 };
+
+    

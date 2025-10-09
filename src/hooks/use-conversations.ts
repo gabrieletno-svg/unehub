@@ -1,7 +1,8 @@
+
 "use client";
 
 import { useMemo } from 'react';
-import { ref, query, orderByChild, onValue } from 'firebase/database';
+import { ref, query, orderByChild } from 'firebase/database';
 import { useAuth } from '@/context/auth-context';
 import type { Conversation } from '@/lib/types';
 import { useRTDBQuery } from './use-rtdb-query';
@@ -32,3 +33,5 @@ export function useConversations() {
 
   return { conversations, isLoading };
 }
+
+    
