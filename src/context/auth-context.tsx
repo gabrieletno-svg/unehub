@@ -51,6 +51,7 @@ const createUserInFirestore = (db: Firestore, user: User) => {
     // Create search tokens
     const nameTokens = displayName ? displayName.toLowerCase().split(' ').filter(n => n) : [];
     const emailPrefix = email.split('@')[0];
+    // The Set ensures that all tokens are unique
     const searchTokens = [...new Set([...nameTokens, email, emailPrefix])];
 
     setDoc(userRef, {
@@ -72,7 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
-        // A operação é "fire and forget" para não bloquear a UI.
+        // This operation is "fire and forget" to not block the UI.
         createUserInFirestore(db, user);
       }
       setCurrentUser(user);
