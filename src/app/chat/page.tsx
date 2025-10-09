@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -13,9 +12,9 @@ import {
   query as rtdbQuery,
   limitToLast,
 } from 'firebase/database';
-import { collection, query, where, getDocs, doc, type Firestore } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, type Firestore, setDoc } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
-import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft } from 'lucide-react';
+import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -81,13 +80,13 @@ const ChatBubble = ({ message, isMine, userPhotoURL }: { message: MessagePayload
           </Avatar>
         )}
         <div className={cn(
-          'px-4 py-2.5 rounded-xl shadow-sm',
+          'px-4 py-2.5 rounded-2xl shadow-md',
           isMine
-            ? 'bg-indigo-600 text-white rounded-br-sm'
-            : 'bg-white text-gray-800 rounded-bl-sm border'
+            ? 'bg-primary text-primary-foreground rounded-br-sm'
+            : 'bg-card text-card-foreground rounded-bl-sm'
         )}>
           <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
-          <span className={cn('block text-[11px] mt-1 text-right', isMine ? 'text-indigo-100/70' : 'text-gray-400')}>
+          <span className={cn('block text-[11px] mt-1 text-right', isMine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
             {time}
           </span>
         </div>
@@ -99,8 +98,8 @@ const ChatBubble = ({ message, isMine, userPhotoURL }: { message: MessagePayload
 const ConversationItem = ({ conversation, onClick, isSelected }: { conversation: Conversation; onClick: () => void; isSelected: boolean }) => (
     <div
         className={cn(
-            "w-full text-left p-3 hover:bg-gray-100 transition-colors duration-150 flex items-center gap-3 rounded-lg cursor-pointer",
-            isSelected && 'bg-gray-200'
+            "w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 rounded-lg cursor-pointer",
+            isSelected && 'bg-accent'
         )}
         onClick={onClick}
     >
@@ -110,10 +109,10 @@ const ConversationItem = ({ conversation, onClick, isSelected }: { conversation:
         </Avatar>
         <div className="flex-1 overflow-hidden">
             <div className="flex justify-between items-center">
-                <p className="font-semibold text-sm truncate text-gray-800">{conversation.displayName}</p>
-                <p className="text-xs text-gray-500 flex-shrink-0">{conversation.lastMessageTimestamp ? new Date(conversation.lastMessageTimestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</p>
+                <p className="font-semibold text-sm truncate text-foreground">{conversation.displayName}</p>
+                <p className="text-xs text-muted-foreground flex-shrink-0">{conversation.lastMessageTimestamp ? new Date(conversation.lastMessageTimestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</p>
             </div>
-            <p className="text-xs text-gray-500 truncate">{conversation.lastMessage}</p>
+            <p className="text-xs text-muted-foreground truncate">{conversation.lastMessage}</p>
         </div>
     </div>
 );
@@ -155,10 +154,10 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                     </DialogDescription>
                 </DialogHeader>
                 <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input
                         placeholder="Procurar por nome ou e-mail..."
-                        className="pl-10 h-11"
+                        className="pl-10 h-11 bg-input"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
@@ -170,7 +169,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                         searchResults.map(user => (
                              <div
                                 key={user.uid}
-                                className="w-full text-left p-3 hover:bg-gray-100 transition-colors duration-150 flex items-center gap-3 rounded-lg cursor-pointer"
+                                className="w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 rounded-lg cursor-pointer"
                                 onClick={() => onSelectUser(user)}
                             >
                                 <Avatar className="h-10 w-10 flex-shrink-0">
@@ -178,13 +177,13 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                                     <AvatarFallback className="bg-muted text-muted-foreground">{user.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
                                 </Avatar>
                                 <div className="flex-1 overflow-hidden">
-                                    <p className="font-semibold text-sm truncate text-gray-800">{user.displayName}</p>
-                                    <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                                    <p className="font-semibold text-sm truncate text-foreground">{user.displayName}</p>
+                                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                                 </div>
                             </div>
                         ))
                     ) : searchTerm ? (
-                        <p className="text-center text-sm text-gray-500 py-4">Nenhum utilizador encontrado.</p>
+                        <p className="text-center text-sm text-muted-foreground py-4">Nenhum utilizador encontrado.</p>
                     ) : null}
                 </div>
             </DialogContent>
@@ -263,38 +262,34 @@ export default function ChatPage() {
             const channelId = getChannelName(currentUser.uid, selectedUser.uid);
             const messagesRef = ref(rtdb, `chats/${channelId}/messages`);
             
-            const messagePayload = {
+            await push(messagesRef, {
                 text: newMessage.trim(),
                 senderId: currentUser.uid,
                 senderName: currentUser.displayName || 'Utilizador',
                 timestamp: serverTimestamp(),
-            };
-
-            await push(messagesRef, messagePayload);
-
-            // Update conversation metadata
-            const conversationRef1 = ref(rtdb, `conversations/${currentUser.uid}/${selectedUser.uid}`);
-            const conversationRef2 = ref(rtdb, `conversations/${selectedUser.uid}/${currentUser.uid}`);
+            });
             
-            const conversationData1 = {
+            setNewMessage('');
+            
+            // Update conversation metadata on both sides
+            const myConvoRef = ref(rtdb, `conversations/${currentUser.uid}/${selectedUser.uid}`);
+            setDoc(doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`), {
                 channelId: channelId,
                 displayName: selectedUser.displayName,
                 photoURL: selectedUser.photoURL,
                 lastMessage: newMessage.trim(),
                 lastMessageTimestamp: serverTimestamp(),
-            };
-            const conversationData2 = {
+            }, { merge: true });
+
+            const theirConvoRef = ref(rtdb, `conversations/${selectedUser.uid}/${currentUser.uid}`);
+             setDoc(doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`), {
                 channelId: channelId,
                 displayName: currentUser.displayName,
                 photoURL: currentUser.photoURL,
                 lastMessage: newMessage.trim(),
                 lastMessageTimestamp: serverTimestamp(),
-            };
-            
-            await push(conversationRef1, conversationData1);
-            await push(conversationRef2, conversationData2);
+            }, { merge: true });
 
-            setNewMessage('');
 
         } catch (e: any) {
             console.error("Error sending RTDB message:", e);
@@ -311,8 +306,8 @@ export default function ChatPage() {
 
     if (authLoading) {
         return (
-            <div className="flex h-full w-full items-center justify-center bg-white">
-                <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+            <div className="flex h-full w-full items-center justify-center bg-background">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
         );
     }
@@ -320,23 +315,24 @@ export default function ChatPage() {
     const showChat = selectedUser !== null;
 
     return (
-        <div className="flex h-full font-sans bg-gray-100 text-gray-800">
+        <div className="flex h-full font-sans bg-background text-foreground">
             {/* Conversations Panel */}
             <div className={cn(
-                "w-full sm:w-2/5 lg:w-1/3 flex flex-col bg-gray-50 border-r border-gray-200 shadow-lg",
-                showChat && "hidden sm:flex"
+                "w-full lg:w-1/3 flex flex-col bg-card border-r border-border",
+                showChat && "hidden md:flex"
             )}>
-                <header className="p-4 border-b border-gray-200 flex items-center justify-between">
+                <header className="p-4 border-b border-border flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <h2 className="text-xl font-bold text-gray-800">Conversas</h2>
+                      <MessageSquare className="w-6 h-6 text-primary"/>
+                      <h2 className="text-xl font-bold">Conversas</h2>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => setIsSearchOpen(true)}>
-                        Nova Conversa
+                    <Button variant="ghost" size="icon" onClick={() => setIsSearchOpen(true)}>
+                        <Plus className="w-6 h-6"/>
                     </Button>
                 </header>
                 <div className="flex-1 overflow-y-auto p-2">
                     {isLoadingConversations ? (
-                        <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-indigo-600" /></div>
+                        <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
                     ) : conversations.length > 0 ? (
                         conversations.map(convo => (
                             <ConversationItem 
@@ -347,7 +343,7 @@ export default function ChatPage() {
                             />
                         ))
                     ) : (
-                         <div className="text-center text-sm text-gray-500 py-10 px-4">
+                         <div className="text-center text-sm text-muted-foreground py-10 px-4">
                             Nenhuma conversa anterior. Inicie uma nova!
                         </div>
                     )}
@@ -356,37 +352,37 @@ export default function ChatPage() {
 
             {/* Chat Area */}
             <main className={cn(
-                "flex-1 flex-col h-full bg-white",
-                !showChat ? "hidden sm:flex" : "flex"
+                "flex-1 flex-col h-full bg-background",
+                !showChat ? "hidden md:flex" : "flex"
             )}>
                 {selectedUser ? (
                     <>
-                        <header className="p-4 bg-white border-b border-gray-200 flex items-center justify-between gap-4 shadow-sm">
+                        <header className="p-4 bg-card border-b border-border flex items-center justify-between gap-4 shadow-sm">
                             <div className='flex items-center gap-4'>
-                                <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => setSelectedUser(null)}>
+                                <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setSelectedUser(null)}>
                                     <ArrowLeft className="h-6 w-6" />
                                 </Button>
                                 <Avatar className="h-10 w-10">
                                     <AvatarImage src={selectedUser.photoURL} alt={selectedUser.displayName} />
-                                    <AvatarFallback className='bg-gray-200 text-gray-600'>{selectedUser.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
+                                    <AvatarFallback className='bg-muted text-muted-foreground'>{selectedUser.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
                                 </Avatar>
                                 <div>
-                                    <h2 className="text-lg font-bold text-gray-800">{selectedUser.displayName}</h2>
+                                    <h2 className="text-lg font-bold">{selectedUser.displayName}</h2>
                                     <p className="text-xs text-green-500 font-semibold">Online</p>
                                 </div>
                             </div>
                         </header>
-                        <div className="flex-1 overflow-y-auto p-6 bg-gray-100">
+                        <div className="flex-1 overflow-y-auto p-6">
                             <div className="space-y-4">
                                 {messages.map(msg => <ChatBubble key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} userPhotoURL={selectedUser.photoURL} />)}
                             </div>
                             <div ref={messagesEndRef} />
                         </div>
-                        <footer className="p-4 bg-white border-t border-gray-200">
+                        <footer className="p-4 bg-card border-t border-border">
                             <form onSubmit={sendMessage} className="flex space-x-3 items-center">
                                 <Input
                                     type="text"
-                                    className="flex-1 bg-gray-100 h-12 rounded-full px-6 focus-visible:ring-indigo-500 border-gray-200 text-gray-800"
+                                    className="flex-1 bg-input h-12 rounded-full px-6 focus-visible:ring-primary"
                                     placeholder="Escreva sua mensagem..."
                                     value={newMessage}
                                     onChange={(e) => setNewMessage(e.target.value)}
@@ -396,8 +392,8 @@ export default function ChatPage() {
                                     type="submit"
                                     size="icon"
                                     className={cn(
-                                        "bg-gray-200 text-gray-500 rounded-full w-12 h-12 flex-shrink-0 transition-colors duration-300",
-                                        newMessage.trim() && "bg-indigo-600 text-white hover:bg-indigo-700"
+                                        "bg-muted text-muted-foreground rounded-full w-12 h-12 flex-shrink-0 transition-colors duration-300",
+                                        newMessage.trim() && "bg-primary text-primary-foreground hover:bg-primary/90"
                                     )}
                                     disabled={!newMessage.trim()}
                                 >
@@ -407,10 +403,10 @@ export default function ChatPage() {
                         </footer>
                     </>
                 ) : (
-                    <div className="flex flex-col items-center justify-center flex-1 p-6 text-center text-gray-500">
-                        <MessageSquare className="w-20 h-20 mb-4 text-gray-300" />
-                        <p className="text-lg font-semibold text-gray-700">Bem-vindo ao Chat</p>
-                        <p className="text-sm mt-2">Selecione uma conversa para começar.</p>
+                    <div className="flex flex-col items-center justify-center flex-1 p-6 text-center text-muted-foreground">
+                        <MessageSquare className="w-20 h-20 mb-4 text-border" />
+                        <p className="text-lg font-semibold text-foreground">Bem-vindo ao Chat</p>
+                        <p className="text-sm mt-2">Selecione uma conversa na barra lateral para começar a conversar.</p>
                     </div>
                 )}
             </main>
@@ -423,5 +419,3 @@ export default function ChatPage() {
         </div>
     );
 }
-
-    
