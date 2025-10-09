@@ -18,6 +18,9 @@ import { collection, query, where, getDocs, Firestore } from 'firebase/firestore
 import type { UserProfile, ChatMessage as MessagePayload } from '@/lib/types';
 import { Loader2, MessageSquare, Send, Search as SearchIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { User } from 'lucide-react';
 
 interface ChatMessage extends MessagePayload {
     id: string;
@@ -235,49 +238,67 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row h-full font-sans bg-background">
-      {/* Coluna Esquerda: Busca e Resultados */}
-      <div className="lg:w-1/3 border-r border-border p-4 sm:p-6 bg-card/50 shadow-inner flex flex-col">
-        <h2 className="text-xl font-bold mb-4 text-primary border-b border-border pb-2">Iniciar Conversa</h2>
-        
-        <div className="relative">
-            <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-            type="text"
-            className="w-full pl-9 mb-4"
-            placeholder="Buscar usuário por nome..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            />
+    <div className="flex h-full font-sans bg-background">
+      {/* Coluna Esquerda: Busca e Lista de Conversas */}
+      <div className="hidden lg:flex lg:flex-col lg:w-1/3 xl:w-1/4 border-r border-border bg-card/30">
+        <div className="p-4 border-b border-border">
+          <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
+            <MessageSquare className="text-primary"/>
+            Conversas
+          </h2>
+          <div className="relative mt-4">
+              <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="text"
+                className="w-full pl-9 bg-background"
+                placeholder="Buscar ou iniciar conversa..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+          </div>
         </div>
         
-        <div className="overflow-y-auto flex-1">
+        <div className="flex-1 overflow-y-auto">
           {isSearching ? (
              <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
           ): searchResults.length > 0 ? (
             searchResults.map(user => (
               <button
                 key={user.uid}
-                className="w-full text-left p-4 my-2 bg-card rounded-xl shadow-lg hover:bg-accent transition-colors duration-150 border-l-4 border-primary transform hover:translate-x-1"
+                className="w-full text-left p-4 hover:bg-accent transition-colors duration-150 flex items-center gap-3"
                 onClick={() => selectChatMate(user)}
               >
-                <p className="font-bold text-lg text-primary">{user.displayName}</p>
-                <p className="text-xs text-muted-foreground">UID: {user.uid.substring(0, 10)}...</p>
+                <Avatar>
+                  <AvatarImage src={user.photoURL} alt={user.displayName} />
+                  <AvatarFallback><User className="w-4 h-4" /></AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="font-semibold text-foreground">{user.displayName}</p>
+                  <p className="text-xs text-muted-foreground">Iniciar conversa</p>
+                </div>
               </button>
             ))
           ) : (
-            <p className="text-sm text-muted-foreground italic mt-6 p-2 text-center">{searchQuery ? 'Nenhum usuário encontrado.' : 'Digite um nome para buscar.'}</p>
+             <div className="p-4 text-center text-sm text-muted-foreground">
+                {searchQuery ? 'Nenhum usuário encontrado.' : 'Procure por utilizadores para conversar.'}
+             </div>
           )}
         </div>
       </div>
 
       {/* Coluna Direita: Área de Chat */}
-      <div className="flex flex-col lg:w-2/3 h-full bg-background">
+      <div className="flex flex-col flex-1 h-full bg-background">
         {chatMate ? (
           <>
-            <div className="p-4 sm:p-6 bg-card border-b border-border shadow-md">
-              <h2 className="text-2xl font-bold text-card-foreground">Chat com: <span className="text-primary">{chatMate.displayName}</span></h2>
-              <p className="text-sm text-muted-foreground">Canal: {getChannelName(currentUser!.uid, chatMate.uid)}</p>
+            <div className="p-4 bg-card border-b border-border shadow-sm flex items-center gap-3">
+              <Avatar>
+                <AvatarImage src={chatMate.photoURL} alt={chatMate.displayName} />
+                <AvatarFallback><User className="w-4 h-4" /></AvatarFallback>
+              </Avatar>
+              <div>
+                <h2 className="text-lg font-bold text-card-foreground">{chatMate.displayName}</h2>
+                <p className="text-xs text-green-500">Online</p>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
@@ -288,31 +309,31 @@ export default function ChatPage() {
               <div ref={messagesEndRef} />
             </div>
 
-            <form onSubmit={sendMessage} className="p-4 sm:p-6 bg-card border-t border-border shadow-inner">
+            <form onSubmit={sendMessage} className="p-4 bg-card border-t border-border">
               <div className="flex space-x-3">
                 <Input
                   type="text"
-                  className="flex-1"
+                  className="flex-1 bg-background"
                   placeholder="Escreva sua mensagem aqui..."
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   disabled={!chatMate || !rtdb}
                 />
-                <button
+                <Button
                   type="submit"
-                  className="px-6 py-3 bg-primary text-primary-foreground font-bold rounded-full hover:bg-primary/90 disabled:opacity-50 transition-colors duration-200 shadow-lg shadow-primary/30"
+                  size="icon"
+                  className="bg-primary text-primary-foreground rounded-full hover:bg-primary/90 disabled:opacity-50"
                   disabled={!chatMate || !newMessage.trim() || !rtdb}
                 >
                   <Send className="w-5 h-5"/>
-                </button>
+                </Button>
               </div>
             </form>
           </>
         ) : (
-          <div className="flex flex-col items-center justify-center flex-1 p-6 text-primary">
-            <MessageSquare className="w-20 h-20 mb-4" />
-            <p className="text-2xl font-bold">Pronto para Conversar!</p>
-            <p className="text-lg mt-2 text-muted-foreground">Selecione um usuário para abrir o canal de chat.</p>
+          <div className="flex flex-col items-center justify-center flex-1 p-6 text-muted-foreground">
+            <MessageSquare className="w-16 h-16 mb-4" />
+            <p className="text-xl font-semibold">Selecione uma conversa para começar.</p>
           </div>
         )}
       </div>
