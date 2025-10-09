@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
@@ -28,15 +29,17 @@ export default function UneaiPage() {
   const handleSendMessage = async () => {
     if (input.trim() === '' || isLoading) return;
 
-    // Format the user message to match the new ChatMessage type
     const userMessage: ChatMessage = { role: 'user', content: [{ text: input.trim() }] };
     const newMessages = [...messages, userMessage];
+
     setMessages(newMessages);
     setInput('');
     setIsLoading(true);
 
     try {
+      // Pass the updated message history to the chat function
       const response = await chat(newMessages);
+      // Use the functional update form of setState to ensure we're adding to the latest state
       setMessages(prev => [...prev, response]);
     } catch (error) {
       console.error('Error fetching AI response:', error);
