@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -207,19 +206,20 @@ export default function ChatPage() {
   };
   
   const renderMessage = (message: ChatMessage) => {
-    const isMine = message.senderId === currentUser?.uid;
     const time = message.timestamp && typeof message.timestamp === 'number' 
         ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) 
         : '...';
 
+    const isMine = message.senderId === currentUser?.uid;
+
     return (
       <div key={message.id || message.timestamp} className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-3`}>
-        <div className={`max-w-xs sm:max-w-md px-4 py-2 rounded-2xl shadow-md ${isMine ? 'bg-indigo-600 text-white rounded-br-none' : 'bg-gray-200 text-gray-800 rounded-tl-none'}`}>
+        <div className={`max-w-xs sm:max-w-md px-4 py-2 rounded-2xl shadow-md ${isMine ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-tl-none'}`}>
           {!isMine && (
-             <div className="font-semibold text-sm mb-1 text-indigo-700">{message.senderName || message.senderId.substring(0, 8)}</div>
+             <div className="font-semibold text-sm mb-1 text-primary">{message.senderName || message.senderId.substring(0, 8)}</div>
           )}
           <p className="text-sm break-words">{message.text}</p>
-          <span className={`block text-xs mt-1 ${isMine ? 'text-indigo-200' : 'text-gray-500'} text-right`}>{time}</span>
+          <span className={`block text-xs mt-1 ${isMine ? 'text-blue-200' : 'text-muted-foreground'} text-right`}>{time}</span>
         </div>
       </div>
     );
@@ -235,16 +235,16 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row h-full font-sans bg-card">
+    <div className="flex flex-col lg:flex-row h-full font-sans bg-background">
       {/* Coluna Esquerda: Busca e Resultados */}
-      <div className="lg:w-1/3 border-r border-border p-4 sm:p-6 bg-background/50 shadow-inner flex flex-col">
-        <h2 className="text-xl font-bold mb-4 text-indigo-800 border-b pb-2">Iniciar Conversa</h2>
+      <div className="lg:w-1/3 border-r border-border p-4 sm:p-6 bg-card/50 shadow-inner flex flex-col">
+        <h2 className="text-xl font-bold mb-4 text-primary border-b border-border pb-2">Iniciar Conversa</h2>
         
         <div className="relative">
             <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
             type="text"
-            className="w-full p-3 pl-9 mb-4 border border-indigo-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 transition duration-200 shadow-sm"
+            className="w-full pl-9 mb-4"
             placeholder="Buscar usuário por nome..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -258,29 +258,29 @@ export default function ChatPage() {
             searchResults.map(user => (
               <button
                 key={user.uid}
-                className="w-full text-left p-4 my-2 bg-card rounded-xl shadow-lg hover:bg-indigo-50 transition duration-150 border-l-4 border-indigo-500 transform hover:translate-x-1"
+                className="w-full text-left p-4 my-2 bg-card rounded-xl shadow-lg hover:bg-accent transition-colors duration-150 border-l-4 border-primary transform hover:translate-x-1"
                 onClick={() => selectChatMate(user)}
               >
-                <p className="font-bold text-lg text-indigo-700">{user.displayName}</p>
-                <p className="text-xs text-gray-500">UID: {user.uid.substring(0, 10)}...</p>
+                <p className="font-bold text-lg text-primary">{user.displayName}</p>
+                <p className="text-xs text-muted-foreground">UID: {user.uid.substring(0, 10)}...</p>
               </button>
             ))
           ) : (
-            <p className="text-sm text-gray-500 italic mt-6 p-2 text-center">{searchQuery ? 'Nenhum usuário encontrado.' : 'Digite um nome para buscar.'}</p>
+            <p className="text-sm text-muted-foreground italic mt-6 p-2 text-center">{searchQuery ? 'Nenhum usuário encontrado.' : 'Digite um nome para buscar.'}</p>
           )}
         </div>
       </div>
 
       {/* Coluna Direita: Área de Chat */}
-      <div className="flex flex-col lg:w-2/3 h-full">
+      <div className="flex flex-col lg:w-2/3 h-full bg-background">
         {chatMate ? (
           <>
             <div className="p-4 sm:p-6 bg-card border-b border-border shadow-md">
-              <h2 className="text-2xl font-bold text-card-foreground">Chat com: <span className="text-indigo-500">{chatMate.displayName}</span></h2>
+              <h2 className="text-2xl font-bold text-card-foreground">Chat com: <span className="text-primary">{chatMate.displayName}</span></h2>
               <p className="text-sm text-muted-foreground">Canal: {getChannelName(currentUser!.uid, chatMate.uid)}</p>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 bg-background">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
               {messages.length === 0 && (
                   <div className="text-center text-muted-foreground italic pt-10">Inicie a conversa! As mensagens mais antigas serão apagadas periodicamente.</div>
               )}
@@ -292,7 +292,7 @@ export default function ChatPage() {
               <div className="flex space-x-3">
                 <Input
                   type="text"
-                  className="flex-1 p-3 border-2 border-indigo-300 rounded-full focus:ring-indigo-500 focus:border-indigo-500 transition duration-200"
+                  className="flex-1"
                   placeholder="Escreva sua mensagem aqui..."
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
@@ -300,7 +300,7 @@ export default function ChatPage() {
                 />
                 <button
                   type="submit"
-                  className="px-6 py-3 bg-indigo-600 text-white font-bold rounded-full hover:bg-indigo-700 disabled:opacity-50 transition duration-200 shadow-lg shadow-indigo-500/50"
+                  className="px-6 py-3 bg-primary text-primary-foreground font-bold rounded-full hover:bg-primary/90 disabled:opacity-50 transition-colors duration-200 shadow-lg shadow-primary/30"
                   disabled={!chatMate || !newMessage.trim() || !rtdb}
                 >
                   <Send className="w-5 h-5"/>
@@ -309,10 +309,10 @@ export default function ChatPage() {
             </form>
           </>
         ) : (
-          <div className="flex flex-col items-center justify-center flex-1 p-6 text-indigo-400 bg-background">
+          <div className="flex flex-col items-center justify-center flex-1 p-6 text-primary">
             <MessageSquare className="w-20 h-20 mb-4" />
             <p className="text-2xl font-bold">Pronto para Conversar!</p>
-            <p className="text-lg mt-2 text-gray-500">Selecione um usuário para abrir o canal de chat.</p>
+            <p className="text-lg mt-2 text-muted-foreground">Selecione um usuário para abrir o canal de chat.</p>
           </div>
         )}
       </div>
