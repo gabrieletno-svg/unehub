@@ -339,34 +339,26 @@ export default function ChatPage() {
                 "w-full md:w-2/5 lg:w-1/3 flex-shrink-0 flex flex-col bg-card border-r border-border",
                 showChat && "hidden md:flex"
             )}>
-                <div className="p-3 border-b border-border space-y-2">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input
-                            placeholder="Pesquisar ou começar uma nova conversa"
-                            className="pl-10 h-10 bg-input rounded-full"
-                            onFocus={() => setIsSearchOpen(true)}
-                        />
-                    </div>
+                 <div className="p-3 space-y-2 border-b border-border">
+                    <Button variant="ghost" className="w-full justify-between items-center bg-card hover:bg-accent" onClick={() => setIsSearchOpen(true)}>
+                        <span>Iniciar chat individual</span>
+                        <Plus className="h-4 w-4" />
+                    </Button>
+                     <Button variant="ghost" className="w-full justify-between items-center bg-card hover:bg-accent" disabled>
+                        <span>Criar grupo de chat</span>
+                        <Plus className="h-4 w-4" />
+                    </Button>
                 </div>
+                <div className="p-3 flex items-center gap-2 border-b border-t border-border">
+                    <MessageSquare className="h-6 w-6 text-primary" />
+                    <h2 className="text-lg font-semibold">Conversas</h2>
+                </div>
+
 
                 <div className="flex-1 overflow-y-auto">
                     {isLoadingConversations ? (
-                         <div className="p-3 space-y-3">
-                           <div className="flex items-center gap-3">
-                               <Skeleton className="h-12 w-12 rounded-full" />
-                               <div className="flex-1 space-y-2">
-                                   <Skeleton className="h-4 w-3/4" />
-                                   <Skeleton className="h-3 w-1/2" />
-                               </div>
-                           </div>
-                           <div className="flex items-center gap-3">
-                               <Skeleton className="h-12 w-12 rounded-full" />
-                               <div className="flex-1 space-y-2">
-                                   <Skeleton className="h-4 w-3/4" />
-                                   <Skeleton className="h-3 w-1/2" />
-                               </div>
-                           </div>
+                         <div className="flex items-center justify-center h-full">
+                           <Loader2 className="h-8 w-8 animate-spin text-primary" />
                          </div>
                     ) : conversations.length > 0 ? (
                         conversations.map(convo => (
