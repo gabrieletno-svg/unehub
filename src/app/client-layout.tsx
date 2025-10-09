@@ -34,6 +34,20 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [currentUser, isLoading, pathname, router]);
 
+  // Se a página de chat estiver ativa, renderize apenas o seu conteúdo
+  // para permitir que a própria página controle todo o layout da tela.
+  if (pathname === '/chat') {
+    if (isAuthLoading) {
+      return (
+        <div className="flex h-screen w-full items-center justify-center bg-gray-50">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+        </div>
+      );
+    }
+    return <>{children}</>;
+  }
+
+
   if (isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -59,17 +73,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       );
     }
 
-    const isChatPage = pathname === '/chat';
-
     return (
-      <div className={cn("flex min-h-screen w-full", isChatPage && "h-screen")}>
+      <div className="flex min-h-screen w-full">
         <Sidebar />
-        <div className={cn("flex flex-col w-full md:pl-20", isChatPage && "h-screen")}>
+        <div className="flex flex-col w-full md:pl-20">
           <Header />
-          <main className={cn(
-              "flex flex-1 flex-col bg-background text-foreground pt-14",
-              isChatPage ? "h-[calc(100vh_-_56px)] overflow-hidden" : "pb-20 md:pb-0"
-          )}>
+          <main className="flex flex-1 flex-col bg-background text-foreground pt-14 pb-20 md:pb-0">
             {children}
           </main>
           <BottomBar />
