@@ -100,13 +100,11 @@ export type ChatMessage = {
 // Representa um canal de chat, que pode ser um chat individual ou um grupo
 export type Conversation = {
   channelId: string; // ID do canal (e.g., uid1_uid2 ou um ID de grupo único)
-  isGroup: boolean;
-  groupName?: string; // Apenas se for um grupo
   lastMessage?: string;
   lastMessageTimestamp?: number;
-  members: Record<string, boolean>; // Dicionário de membros (uid: true)
-  photoURL?: string; // URL da foto (para grupos) ou do outro utilizador (em chat individual)
-  displayName: string; // Nome a ser exibido na lista (nome do grupo ou do outro utilizador)
+  photoURL?: string; 
+  displayName: string; 
+  unreadCount: number; // New field
 };
 
     

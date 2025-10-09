@@ -6,6 +6,7 @@ import { Home, Video, FileText, CheckCircle, MessageSquare } from 'lucide-react'
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useConversations } from '@/hooks/use-conversations';
 
 
 const navItems = [
@@ -39,6 +40,7 @@ const navItems = [
 export function BottomBar() {
   const pathname = usePathname();
   const isMobile = useIsMobile();
+  const { totalUnreadCount } = useConversations();
 
 
   if (!isMobile) {
@@ -63,6 +65,9 @@ export function BottomBar() {
                 (pathname.startsWith(href) && href !== '/') || pathname === href ? 'text-primary' : 'text-muted-foreground'
             )}
           >
+            {label === 'Chat' && totalUnreadCount > 0 && (
+                <div className="absolute top-2 right-6 w-2 h-2 rounded-full bg-primary"></div>
+            )}
             <Icon className="w-5 h-5 mb-1" />
             <span className="text-xs">{label}</span>
           </Link>
@@ -71,3 +76,5 @@ export function BottomBar() {
     </div>
   );
 }
+
+    

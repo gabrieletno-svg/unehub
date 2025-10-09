@@ -6,6 +6,7 @@ import { Home, Video, FileText, CheckCircle, BrainCircuit, MessageSquare } from 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { useConversations } from '@/hooks/use-conversations';
 
 const navItems = [
   { href: '/', label: 'Inicial', icon: Home },
@@ -18,6 +19,7 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const { totalUnreadCount } = useConversations();
 
   return (
     <aside className="hidden md:flex fixed top-0 left-0 z-50 h-full">
@@ -41,6 +43,9 @@ export function Sidebar() {
                     (pathname.startsWith(href) && href !== '/') || pathname === href ? 'bg-accent text-accent-foreground' : ''
                   )}
                 >
+                  {label === 'Chat' && totalUnreadCount > 0 && (
+                    <div className="absolute top-0 right-0 w-2 h-2 rounded-full bg-primary"></div>
+                  )}
                   <Icon className="h-5 w-5" />
                   <span className="sr-only">{label}</span>
                 </Link>
@@ -53,3 +58,5 @@ export function Sidebar() {
     </aside>
   );
 }
+
+    

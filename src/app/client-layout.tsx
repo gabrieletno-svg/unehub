@@ -10,7 +10,7 @@ import { BottomBar } from '@/components/bottom-bar';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMeeting } from '@/context/meeting-context';
 import LiveKitVideoContainer from '@/components/livekit-video';
-import { cn } from '@/lib/utils';
+import { ConversationsProvider } from '@/context/conversations-context';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const { currentUser, loading: isAuthLoading } = useAuth();
@@ -60,16 +60,18 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
 
     return (
-      <div className="flex min-h-screen w-full">
-        <Sidebar />
-        <div className="flex flex-col w-full md:pl-20">
-          <Header />
-          <main className="flex flex-1 flex-col bg-background text-foreground pt-14 pb-20 md:pb-0">
-            {children}
-          </main>
-          <BottomBar />
+      <ConversationsProvider>
+        <div className="flex min-h-screen w-full">
+          <Sidebar />
+          <div className="flex flex-col w-full md:pl-20">
+            <Header />
+            <main className="flex flex-1 flex-col bg-background text-foreground pt-14 pb-20 md:pb-0">
+              {children}
+            </main>
+            <BottomBar />
+          </div>
         </div>
-      </div>
+      </ConversationsProvider>
     );
   }
   
@@ -79,3 +81,5 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     </div>
   );
 };
+
+    

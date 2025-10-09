@@ -13,7 +13,7 @@ import {
   query as rtdbQuery,
   limitToLast,
 } from 'firebase/database';
-import { collection, query, where, getDocs, doc, type Firestore, setDoc, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, type Firestore, setDoc, onSnapshot, orderBy, Timestamp, updateDoc, increment } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -27,6 +27,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { useConversations } from '@/hooks/use-conversations'; // Import the new hook
 import { Skeleton } from '@/components/ui/skeleton';
 
 // --- Helper Functions ---
@@ -93,11 +94,14 @@ const ChatBubble = ({ message, isMine }: { message: MessagePayload; isMine: bool
 const ConversationItem = ({ conversation, onClick, isSelected }: { conversation: Conversation; onClick: () => void; isSelected: boolean }) => (
     <div
         className={cn(
-            "w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 cursor-pointer border-b border-border/50",
+            "w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 cursor-pointer border-b border-border/50 relative",
             isSelected && 'bg-accent'
         )}
         onClick={onClick}
     >
+        {conversation.unreadCount > 0 && (
+            <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary"></div>
+        )}
         <Avatar className="h-12 w-12 flex-shrink-0">
             <AvatarImage src={conversation.photoURL} alt={conversation.displayName} />
             <AvatarFallback className="bg-muted text-muted-foreground">{conversation.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
@@ -190,10 +194,8 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 
 export default function ChatPage() {
     const { currentUser, db, rtdb, loading: authLoading } = useAuth();
+    const { conversations, isLoading: isLoadingConversations } = useConversations();
     
-    const [conversations, setConversations] = useState<Conversation[]>([]);
-    const [isLoadingConversations, setIsLoadingConversations] = useState(true);
-
     const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
     const [messages, setMessages] = useState<MessagePayload[]>([]);
     const [newMessage, setNewMessage] = useState('');
@@ -203,32 +205,11 @@ export default function ChatPage() {
     const messagesListenerRef = useRef<{ ref: any; callback: any } | null>(null);
     
     useEffect(() => {
-        if (!currentUser || !db) {
-            setIsLoadingConversations(false);
-            return;
-        };
-
-        const q = query(collection(db, `users/${currentUser.uid}/conversations`), orderBy('lastMessageTimestamp', 'desc'));
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const convos = snapshot.docs.map(doc => doc.data() as Conversation);
-            setConversations(convos);
-            setIsLoadingConversations(false);
-        }, (error) => {
-            console.error("Error fetching conversations:", error);
-            setIsLoadingConversations(false);
-        });
-
-        return () => unsubscribe();
-    }, [currentUser, db]);
-
-
-    useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
-    const handleSelectUser = useCallback((user: UserProfile) => {
-        if (!rtdb || !currentUser) return;
+    const handleSelectUser = useCallback(async (user: UserProfile) => {
+        if (!rtdb || !currentUser || !db) return;
         
         setSelectedUser(user);
         setIsSearchOpen(false); // Close dialog on selection
@@ -236,6 +217,10 @@ export default function ChatPage() {
         if (messagesListenerRef.current) {
             off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
         }
+
+        // Reset unread count for this conversation
+        const conversationRef = doc(db, `users/${currentUser.uid}/conversations/${user.uid}`);
+        await updateDoc(conversationRef, { unreadCount: 0 });
 
         setMessages([]);
         const channelId = getChannelName(currentUser.uid, user.uid);
@@ -251,7 +236,7 @@ export default function ChatPage() {
 
         messagesListenerRef.current = { ref: messagesQuery, callback };
 
-    }, [rtdb, currentUser]);
+    }, [rtdb, currentUser, db]);
     
     const handleSelectConversation = useCallback((conversation: Conversation) => {
         if (!currentUser) return;
@@ -269,7 +254,7 @@ export default function ChatPage() {
 
     const sendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!rtdb || !selectedUser || !newMessage.trim() || !currentUser) return;
+        if (!rtdb || !selectedUser || !newMessage.trim() || !currentUser || !db) return;
 
         try {
             const channelId = getChannelName(currentUser.uid, selectedUser.uid);
@@ -282,12 +267,13 @@ export default function ChatPage() {
                 timestamp: serverTimestamp(),
             });
             
+            const messageForMeta = newMessage.trim();
             setNewMessage('');
             
             if (db) {
               const now = Timestamp.now();
               const messageData = {
-                  lastMessage: newMessage.trim(),
+                  lastMessage: messageForMeta,
                   lastMessageTimestamp: now,
               };
 
@@ -299,15 +285,16 @@ export default function ChatPage() {
                   photoURL: selectedUser.photoURL,
               }, { merge: true });
 
-               // Update conversation for the other user
-               setDoc(doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`), {
+               // Update conversation for the other user and increment unread count
+               const recipientConversationRef = doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`);
+               setDoc(recipientConversationRef, {
                   ...messageData,
                   channelId: channelId,
                   displayName: currentUser.displayName,
                   photoURL: currentUser.photoURL,
+                  unreadCount: increment(1)
               }, { merge: true });
             }
-
 
         } catch (e: any) {
             console.error("Error sending RTDB message:", e);
@@ -353,7 +340,6 @@ export default function ChatPage() {
                     <MessageSquare className="h-6 w-6 text-primary" />
                     <h2 className="text-lg font-semibold">Conversas</h2>
                 </div>
-
 
                 <div className="flex-1 overflow-y-auto">
                     {isLoadingConversations ? (
@@ -447,3 +433,4 @@ export default function ChatPage() {
     );
 }
 
+    
