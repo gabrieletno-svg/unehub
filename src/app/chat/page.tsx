@@ -16,7 +16,7 @@ import {
   update,
   set,
 } from 'firebase/database';
-import { collection, query, where, getDocs, doc, Firestore, or } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, Firestore } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, Search as SearchIcon, Plus, Users, User as UserIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
