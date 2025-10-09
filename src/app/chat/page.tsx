@@ -124,19 +124,17 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
         }
     }, [open]);
 
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            if (searchTerm.trim() && currentUser && db) {
-                setIsSearching(true);
-                searchUsers(db, searchTerm, currentUser.uid)
-                    .then(setSearchResults)
-                    .finally(() => setIsSearching(false));
-            } else {
-                setSearchResults([]);
-            }
-        }, 300);
-        return () => clearTimeout(handler);
-    }, [searchTerm, db, currentUser]);
+    const handleSearch = async (e?: React.FormEvent) => {
+        e?.preventDefault();
+        if (searchTerm.trim() && currentUser && db) {
+            setIsSearching(true);
+            searchUsers(db, searchTerm, currentUser.uid)
+                .then(setSearchResults)
+                .finally(() => setIsSearching(false));
+        } else {
+            setSearchResults([]);
+        }
+    };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -147,15 +145,17 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                         Procure por um colaborador pelo nome ou e-mail para iniciar uma conversa.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <form onSubmit={handleSearch} className="flex items-center gap-2">
                     <Input
                         placeholder="Procurar por nome ou e-mail..."
-                        className="pl-10 h-11 bg-input"
+                        className="flex-1 h-11 bg-input"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
-                </div>
+                    <Button type="submit" size="icon" className="w-11 h-11 bg-primary text-primary-foreground rounded-full flex-shrink-0" disabled={!searchTerm.trim() || isSearching}>
+                        {isSearching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
+                    </Button>
+                </form>
                 <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
                     {isSearching ? (
                         <div className="flex justify-center items-center py-4"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
@@ -176,7 +176,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                                 </div>
                             </div>
                         ))
-                    ) : searchTerm ? (
+                    ) : searchTerm && !isSearching ? (
                         <p className="text-center text-sm text-muted-foreground py-4">Nenhum utilizador encontrado.</p>
                     ) : null}
                 </div>
@@ -427,7 +427,3 @@ export default function ChatPage() {
         </div>
     );
 }
-
-    
-
-    
