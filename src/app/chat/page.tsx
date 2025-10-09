@@ -126,7 +126,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 
     useEffect(() => {
         const handler = setTimeout(() => {
-            if (searchTerm && currentUser && db) {
+            if (searchTerm.trim() && currentUser && db) {
                 setIsSearching(true);
                 searchUsers(db, searchTerm, currentUser.uid)
                     .then(setSearchResults)
@@ -427,5 +427,7 @@ export default function ChatPage() {
         </div>
     );
 }
+
+    
 
     
