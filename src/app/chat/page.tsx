@@ -71,22 +71,16 @@ const ChatBubble = ({ message, isMine, userPhotoURL }: { message: MessagePayload
   const time = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
 
   return (
-    <div className={cn('flex w-full my-2', isMine ? 'justify-end' : 'justify-start')}>
-      <div className={cn('flex items-end gap-2 max-w-lg')}>
-        {!isMine && (
-          <Avatar className="h-8 w-8 flex-shrink-0">
-            <AvatarImage src={userPhotoURL} />
-            <AvatarFallback className="bg-muted text-muted-foreground">U</AvatarFallback>
-          </Avatar>
-        )}
+    <div className={cn('flex w-full my-1.5', isMine ? 'justify-end' : 'justify-start')}>
+      <div className={cn('flex items-end gap-2 max-w-lg lg:max-w-xl')}>
         <div className={cn(
-          'px-4 py-2.5 rounded-2xl shadow-md',
+          'px-3 py-2 rounded-lg shadow-sm',
           isMine
             ? 'bg-primary text-primary-foreground rounded-br-none'
             : 'bg-card text-card-foreground rounded-bl-none'
         )}>
           <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
-          <span className={cn('block text-[11px] mt-1 text-right', isMine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
+          <span className={cn('block text-[10px] mt-1.5 text-right', isMine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
             {time}
           </span>
         </div>
@@ -98,21 +92,21 @@ const ChatBubble = ({ message, isMine, userPhotoURL }: { message: MessagePayload
 const ConversationItem = ({ conversation, onClick, isSelected }: { conversation: Conversation; onClick: () => void; isSelected: boolean }) => (
     <div
         className={cn(
-            "w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 rounded-lg cursor-pointer",
+            "w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 cursor-pointer border-b border-border/50",
             isSelected && 'bg-accent'
         )}
         onClick={onClick}
     >
-        <Avatar className="h-10 w-10 flex-shrink-0">
+        <Avatar className="h-12 w-12 flex-shrink-0">
             <AvatarImage src={conversation.photoURL} alt={conversation.displayName} />
             <AvatarFallback className="bg-muted text-muted-foreground">{conversation.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
         </Avatar>
         <div className="flex-1 overflow-hidden">
             <div className="flex justify-between items-center">
-                <p className="font-semibold text-sm truncate text-foreground">{conversation.displayName}</p>
+                <p className="font-semibold text-base truncate text-foreground">{conversation.displayName}</p>
                 <p className="text-xs text-muted-foreground flex-shrink-0">{conversation.lastMessageTimestamp ? new Date(conversation.lastMessageTimestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</p>
             </div>
-            <p className="text-xs text-muted-foreground truncate">{conversation.lastMessage}</p>
+            <p className="text-sm text-muted-foreground truncate">{conversation.lastMessage}</p>
         </div>
     </div>
 );
@@ -246,13 +240,12 @@ export default function ChatPage() {
     }, [rtdb, currentUser]);
     
     const handleSelectConversation = useCallback((conversation: Conversation) => {
-        // This is a simplified version. In a real app, you'd fetch the full user profile.
         const otherUserId = conversation.channelId.replace(currentUser?.uid || '', '').replace('_', '');
         const userProfile: UserProfile = {
             uid: otherUserId,
             displayName: conversation.displayName,
             photoURL: conversation.photoURL || '',
-            email: '', // Not available in this simplified conversation object
+            email: '', 
             searchName: ''
         };
         handleSelectUser(userProfile);
@@ -322,24 +315,21 @@ export default function ChatPage() {
         <div className="flex h-full font-sans bg-background text-foreground">
             {/* Conversations Panel */}
             <div className={cn(
-                "w-full lg:w-1/3 flex-shrink-0 flex flex-col bg-card border-r border-border",
+                "w-full md:w-2/5 lg:w-1/3 flex-shrink-0 flex flex-col bg-card border-r border-border",
                 showChat && "hidden md:flex"
             )}>
-                <div className="p-4 border-b border-border space-y-2">
-                    <Button variant="ghost" className="w-full flex justify-between items-center p-3 bg-card hover:bg-accent" onClick={() => setIsSearchOpen(true)}>
-                        <span className="font-semibold">Iniciar chat individual</span>
-                        <Plus className="w-5 h-5"/>
-                    </Button>
-                     <Button variant="ghost" className="w-full flex justify-between items-center p-3 bg-card hover:bg-accent" disabled>
-                        <span className="font-semibold">Criar grupo de chat</span>
-                        <Plus className="w-5 h-5"/>
-                    </Button>
+                <div className="p-3 border-b border-border space-y-2">
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        <Input
+                            placeholder="Pesquisar ou começar uma nova conversa"
+                            className="pl-10 h-10 bg-input rounded-full"
+                            onFocus={() => setIsSearchOpen(true)}
+                        />
+                    </div>
                 </div>
-                <div className='p-4 border-b border-t border-border flex items-center gap-3'>
-                    <MessageSquare className="w-6 h-6 text-primary"/>
-                    <h2 className="text-xl font-bold">Conversas</h2>
-                </div>
-                <div className="flex-1 overflow-y-auto p-2">
+
+                <div className="flex-1 overflow-y-auto">
                     {isLoadingConversations ? (
                         <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
                     ) : conversations.length > 0 ? (
@@ -353,7 +343,7 @@ export default function ChatPage() {
                         ))
                     ) : (
                          <div className="text-center text-sm text-muted-foreground py-10 px-4">
-                            Nenhuma conversa anterior. Inicie uma nova!
+                            Nenhuma conversa anterior.
                         </div>
                     )}
                 </div>
@@ -366,7 +356,7 @@ export default function ChatPage() {
             )}>
                 {selectedUser ? (
                     <>
-                        <header className="p-4 bg-card border-b border-border flex items-center justify-between gap-4 shadow-sm">
+                        <header className="p-3 bg-card border-b border-border flex items-center justify-between gap-4 shadow-sm">
                             <div className='flex items-center gap-4'>
                                 <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setSelectedUser(null)}>
                                     <ArrowLeft className="h-6 w-6" />
@@ -381,17 +371,17 @@ export default function ChatPage() {
                                 </div>
                             </div>
                         </header>
-                        <div className="flex-1 overflow-y-auto p-6">
-                            <div className="space-y-4">
+                        <div className="flex-1 overflow-y-auto p-4 md:p-6">
+                            <div className="space-y-2">
                                 {messages.map(msg => <ChatBubble key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} userPhotoURL={selectedUser.photoURL} />)}
                             </div>
                             <div ref={messagesEndRef} />
                         </div>
-                        <footer className="p-4 bg-card border-t border-border">
+                        <footer className="px-4 py-3 bg-card border-t border-border">
                             <form onSubmit={sendMessage} className="flex space-x-3 items-center">
                                 <Input
                                     type="text"
-                                    className="flex-1 bg-input h-12 rounded-full px-6 focus-visible:ring-primary"
+                                    className="flex-1 bg-input h-11 rounded-full px-5 focus-visible:ring-primary"
                                     placeholder="Escreva sua mensagem..."
                                     value={newMessage}
                                     onChange={(e) => setNewMessage(e.target.value)}
@@ -401,7 +391,7 @@ export default function ChatPage() {
                                     type="submit"
                                     size="icon"
                                     className={cn(
-                                        "bg-muted text-muted-foreground rounded-full w-12 h-12 flex-shrink-0 transition-colors duration-300",
+                                        "bg-muted text-muted-foreground rounded-full w-11 h-11 flex-shrink-0 transition-colors duration-300",
                                         newMessage.trim() && "bg-primary text-primary-foreground hover:bg-primary/90"
                                     )}
                                     disabled={!newMessage.trim()}
