@@ -16,9 +16,9 @@ import {
   update,
   set,
 } from 'firebase/database';
-import { collection, query, where, getDocs, doc, Firestore } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, type Firestore } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
-import { Loader2, MessageSquare, Send, Search as SearchIcon, Plus, Users, User as UserIcon } from 'lucide-react';
+import { Loader2, MessageSquare, Send, User as UserIcon, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -78,11 +78,10 @@ const searchUsers = async (
     }
 };
 
-const createOrUpdateConversation = async (rtdb: any, db: Firestore, currentUser: User, otherUser: UserProfile) => {
+const createOrUpdateConversation = async (rtdb: any, db: Firestore, currentUser: any, otherUser: UserProfile) => {
     const channelId = getChannelName(currentUser.uid, otherUser.uid);
     const now = serverTimestamp();
 
-    // Dados para o utilizador atual
     const conversationRefUser = ref(rtdb, `conversations/${currentUser.uid}/${channelId}`);
     const conversationUserData = {
         channelId: channelId,
@@ -94,7 +93,6 @@ const createOrUpdateConversation = async (rtdb: any, db: Firestore, currentUser:
     };
     await set(conversationRefUser, conversationUserData);
 
-    // Dados para o outro utilizador
     const conversationRefOther = ref(rtdb, `conversations/${otherUser.uid}/${channelId}`);
     const conversationOtherData = {
         channelId: channelId,
@@ -118,9 +116,9 @@ const ConversationItem = ({ conversation, onClick, isSelected }: { conversation:
         )}
         onClick={onClick}
     >
-        <Avatar className="h-9 w-9">
+        <Avatar className="h-10 w-10">
             <AvatarImage src={conversation.photoURL} alt={conversation.displayName} />
-            <AvatarFallback><UserIcon className="w-4 h-4" /></AvatarFallback>
+            <AvatarFallback><UserIcon className="w-5 h-5" /></AvatarFallback>
         </Avatar>
         <div className="flex-1 overflow-hidden">
             <p className="font-semibold text-sm text-foreground truncate">{conversation.displayName}</p>
@@ -162,12 +160,13 @@ const SearchUserDialog = ({ onSelectUser }: { onSelectUser: (user: UserProfile) 
         onSelectUser(user);
         setIsOpen(false);
         setSearchQuery('');
+        setSearchResults([]);
     };
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="ghost" className="w-full justify-start text-sm">
+                <Button variant="ghost" className="w-full justify-start text-sm font-medium text-muted-foreground hover:text-foreground">
                     <UserIcon className="mr-2 h-4 w-4" />
                     Iniciar Conversa
                 </Button>
@@ -185,14 +184,14 @@ const SearchUserDialog = ({ onSelectUser }: { onSelectUser: (user: UserProfile) 
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
-                     <Button type="submit" onClick={() => searchUsers(db!, searchQuery, currentUser!.uid)} disabled={isSearching}>
+                     <Button type="button" onClick={() => searchUsers(db!, searchQuery, currentUser!.uid)} disabled={isSearching}>
                         {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Procurar'}
                     </Button>
                 </div>
                 <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
                      {isSearching ? (
                         <div className="flex justify-center items-center h-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-                     ) : searchResults.map(user => (
+                     ) : searchResults.length > 0 ? searchResults.map(user => (
                         <button key={user.uid} onClick={() => handleSelect(user)} className="w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 rounded-lg">
                            <Avatar><AvatarImage src={user.photoURL} /><AvatarFallback><UserIcon/></AvatarFallback></Avatar>
                            <div>
@@ -200,10 +199,9 @@ const SearchUserDialog = ({ onSelectUser }: { onSelectUser: (user: UserProfile) 
                                <p className="text-xs text-muted-foreground">{user.email}</p>
                            </div>
                         </button>
-                    ))}
-                    {searchResults.length === 0 && searchQuery && !isSearching && (
-                         <div className="p-4 text-center">
-                            <p className="text-sm font-semibold text-destructive">Nenhum utilizador encontrado.</p>
+                    )) : (
+                         searchQuery && <div className="p-4 text-center">
+                            <p className="text-sm font-semibold">Nenhum utilizador encontrado.</p>
                             <p className="text-xs text-muted-foreground mt-1">Verifique o nome ou e-mail digitado.</p>
                         </div>
                     )}
@@ -217,13 +215,20 @@ const ChatMessage = ({ message, isMine }: { message: MessagePayload, isMine: boo
     const time = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '...';
 
     return (
-        <div key={message.id || message.timestamp} className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-3`}>
-            <div className={cn('max-w-xs sm:max-w-md px-4 py-2 rounded-2xl shadow-md', isMine ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-tl-none')}>
+        <div className={cn('flex w-full', isMine ? 'justify-end' : 'justify-start')}>
+            <div className={cn(
+                'max-w-xs sm:max-w-md md:max-w-lg px-4 py-2.5 rounded-2xl shadow-sm', 
+                isMine 
+                    ? 'bg-primary text-primary-foreground rounded-br-none' 
+                    : 'bg-card text-card-foreground rounded-tl-none'
+            )}>
                 {!isMine && (
                     <div className="font-semibold text-sm mb-1 text-primary">{message.senderName}</div>
                 )}
-                <p className="text-sm break-words">{message.text}</p>
-                <span className={cn('block text-xs mt-1 text-right', isMine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{time}</span>
+                <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
+                <span className={cn('block text-[11px] mt-1.5 text-right', isMine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
+                    {time}
+                </span>
             </div>
         </div>
     );
@@ -339,8 +344,8 @@ export default function ChatPage() {
     <div className="flex h-full font-sans bg-background">
       <aside className="hidden lg:flex lg:flex-col lg:w-1/3 xl:w-1/4 border-r border-border bg-card/50">
         <header className="p-4 border-b border-border flex justify-between items-center">
-            <div className="flex items-center gap-2">
-                <MessageSquare className="text-primary"/>
+            <div className="flex items-center gap-3">
+                <MessageSquare className="text-primary h-6 w-6"/>
                 <h2 className="text-xl font-bold text-foreground">
                     Conversas
                 </h2>
@@ -349,7 +354,7 @@ export default function ChatPage() {
         
         <div className="p-2 border-b border-border">
           <SearchUserDialog onSelectUser={handleSelectUser} />
-          <Button variant="ghost" className="w-full justify-start text-sm" disabled>
+          <Button variant="ghost" className="w-full justify-start text-sm font-medium text-muted-foreground hover:text-foreground" disabled>
               <Users className="mr-2 h-4 w-4" />
               Criar Grupo
           </Button>
@@ -371,7 +376,7 @@ export default function ChatPage() {
             </div>
           ) : (
              <div className="p-4 text-center text-sm text-muted-foreground">
-                Nenhuma conversa anterior.
+                Nenhuma conversa anterior. Inicie uma nova para começar.
              </div>
           )}
         </div>
@@ -380,48 +385,50 @@ export default function ChatPage() {
       <main className="flex flex-col flex-1 h-full bg-background">
         {selectedConversation ? (
           <>
-            <header className="p-4 bg-card border-b border-border shadow-sm flex items-center gap-3">
-              <Avatar>
+            <header className="p-4 bg-card border-b border-border shadow-sm flex items-center gap-4">
+              <Avatar className="h-11 w-11">
                 <AvatarImage src={selectedConversation.photoURL} alt={selectedConversation.displayName} />
-                <AvatarFallback><UserIcon className="w-4 h-4" /></AvatarFallback>
+                <AvatarFallback><UserIcon className="w-5 h-5" /></AvatarFallback>
               </Avatar>
               <div>
                 <h2 className="text-lg font-bold text-card-foreground">{selectedConversation.displayName}</h2>
-                {/* <p className="text-xs text-green-500">Online</p> */}
               </div>
             </header>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
-              {messages.map(msg => <ChatMessage key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} />)}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                <div className="space-y-4">
+                    {messages.map(msg => <ChatMessage key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} />)}
+                </div>
               <div ref={messagesEndRef} />
             </div>
 
-            <form onSubmit={sendMessage} className="p-4 bg-card border-t border-border">
-              <div className="flex space-x-3">
+            <footer className="p-4 bg-card border-t border-border">
+              <form onSubmit={sendMessage} className="flex space-x-3 items-center">
                 <Input
                   type="text"
-                  className="flex-1 bg-background"
+                  className="flex-1 bg-input h-11 rounded-full px-5"
                   placeholder="Escreva sua mensagem aqui..."
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   disabled={!selectedConversation}
+                  autoComplete="off"
                 />
                 <Button
                   type="submit"
                   size="icon"
-                  className="bg-primary text-primary-foreground rounded-full hover:bg-primary/90 disabled:opacity-50"
+                  className="bg-primary text-primary-foreground rounded-full w-11 h-11 flex-shrink-0 hover:bg-primary/90 disabled:opacity-50"
                   disabled={!selectedConversation || !newMessage.trim()}
                 >
                   <Send className="w-5 h-5"/>
                 </Button>
-              </div>
-            </form>
+              </form>
+            </footer>
           </>
         ) : (
-          <div className="flex flex-col items-center justify-center flex-1 p-6 text-muted-foreground">
+          <div className="flex flex-col items-center justify-center flex-1 p-6 text-center text-muted-foreground">
             <MessageSquare className="w-16 h-16 mb-4" />
-            <p className="text-xl font-semibold">Selecione uma conversa para começar.</p>
-            <p className="text-sm mt-2">Ou inicie uma nova conversa utilizando a barra lateral.</p>
+            <p className="text-xl font-semibold">Selecione uma conversa</p>
+            <p className="text-sm mt-2">Ou inicie uma nova conversa para começar a conversar.</p>
           </div>
         )}
       </main>
