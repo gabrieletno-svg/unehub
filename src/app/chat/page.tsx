@@ -16,7 +16,7 @@ import {
 } from 'firebase/database';
 import { collection, query, where, getDocs, doc, type Firestore } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
-import { Loader2, MessageSquare, Send, User as UserIcon, MoreVertical, Paperclip, Smile } from 'lucide-react';
+import { Loader2, MessageSquare, Send, User as UserIcon, MoreVertical, Paperclip, Smile, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -79,7 +79,7 @@ const searchUsers = async (
 
 const createOrUpdateConversation = async (rtdb: any, db: Firestore, currentUser: any, otherUser: UserProfile): Promise<Conversation> => {
     const channelId = getChannelName(currentUser.uid, otherUser.uid);
-    const now = serverTimestamp();
+    const now = Date.now(); // Usar timestamp local para consistência
 
     // Cria/Atualiza metadados da conversa para o utilizador atual
     const conversationRefUser = ref(rtdb, `conversations/${currentUser.uid}/${channelId}`);
@@ -89,7 +89,7 @@ const createOrUpdateConversation = async (rtdb: any, db: Firestore, currentUser:
         members: { [otherUser.uid]: true, [currentUser.uid]: true },
         displayName: otherUser.displayName,
         photoURL: otherUser.photoURL,
-        lastMessageTimestamp: Date.now(), // Usa timestamp local para ordenação imediata
+        lastMessageTimestamp: now,
     };
     await set(conversationRefUser, conversationUserData);
 
@@ -101,7 +101,7 @@ const createOrUpdateConversation = async (rtdb: any, db: Firestore, currentUser:
         members: { [otherUser.uid]: true, [currentUser.uid]: true },
         displayName: currentUser.displayName,
         photoURL: currentUser.photoURL,
-        lastMessageTimestamp: Date.now(),
+        lastMessageTimestamp: now,
     };
     await set(conversationRefOther, conversationOtherData);
     
@@ -124,11 +124,11 @@ const ConversationItem = ({ conversation, onClick, isSelected }: { conversation:
             <AvatarFallback className='bg-muted'><UserIcon className="w-5 h-5 text-muted-foreground" /></AvatarFallback>
         </Avatar>
         <div className="flex-1 overflow-hidden">
-            <p className="font-semibold text-sm truncate">{conversation.displayName}</p>
+            <p className="font-semibold text-sm truncate text-foreground">{conversation.displayName}</p>
             {conversation.lastMessage && <p className="text-xs text-muted-foreground truncate">{conversation.lastMessage}</p>}
         </div>
         {conversation.lastMessageTimestamp && (
-            <span className="text-xs text-muted-foreground self-start ml-2">
+            <span className="text-xs text-muted-foreground self-start ml-2 shrink-0">
                 {new Date(conversation.lastMessageTimestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
             </span>
         )}
@@ -213,7 +213,7 @@ const SearchUserDialog = ({ onSelectUser }: { onSelectUser: (user: UserProfile) 
               </DialogClose>
             ))
           ) : (
-            searchQuery && <p className="text-center text-sm text-muted-foreground py-4">Nenhum utilizador encontrado.</p>
+            searchQuery && !isSearching && <p className="text-center text-sm text-muted-foreground py-4">Nenhum utilizador encontrado.</p>
           )}
         </div>
       </div>
@@ -242,13 +242,12 @@ export default function ChatPage() {
   const handleSelectConversation = useCallback((conversation: Conversation) => {
     if (!rtdb) return;
 
-    // Cancela a subscrição anterior para evitar múltiplas escutas
     if (messagesListenerRef.current) {
         off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
     }
     
     setSelectedConversation(conversation);
-    setMessages([]); // Limpa as mensagens antigas antes de carregar as novas
+    setMessages([]);
 
     const messagesQuery = rtdbQuery(ref(rtdb, `chats/${conversation.channelId}/messages`), limitToLast(50));
     
@@ -260,7 +259,6 @@ export default function ChatPage() {
       setMessages(loadedMessages);
     });
     
-    // Armazena a nova referência da subscrição
     messagesListenerRef.current = { ref: messagesQuery, callback };
 
   }, [rtdb]);
@@ -268,13 +266,19 @@ export default function ChatPage() {
   const handleSelectUserFromSearch = async (user: UserProfile) => {
     if (!rtdb || !currentUser || !db) return;
     
-    const newConversationData = await createOrUpdateConversation(rtdb, db, currentUser, user);
-    handleSelectConversation(newConversationData);
+    const channelId = getChannelName(currentUser.uid, user.uid);
+    const existingConversation = conversations.find(c => c.channelId === channelId);
+
+    if (existingConversation) {
+        handleSelectConversation(existingConversation);
+    } else {
+        const newConversationData = await createOrUpdateConversation(rtdb, db, currentUser, user);
+        handleSelectConversation(newConversationData);
+    }
   };
 
 
   useEffect(() => {
-    // Função de limpeza ao desmontar o componente para cancelar a subscrição
     return () => {
       if (messagesListenerRef.current) {
         off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
@@ -300,12 +304,11 @@ export default function ChatPage() {
       
       await push(messagesRef, messagePayload);
 
-      // Atualiza a última mensagem e o timestamp para ambos os utilizadores na conversa
       const memberIds = Object.keys(selectedConversation.members);
       const updates: { [key: string]: any } = {};
       memberIds.forEach(memberId => {
           updates[`/conversations/${memberId}/${channelId}/lastMessage`] = newMessage.trim();
-          updates[`/conversations/${memberId}/${channelId}/lastMessageTimestamp`] = now;
+          updates[`/conversations/${memberId}/${channelId}/lastMessageTimestamp`] = Date.now();
       });
       
       await update(ref(rtdb), updates);
@@ -325,7 +328,6 @@ export default function ChatPage() {
   return (
     <div className="flex h-screen font-sans bg-background text-foreground">
       
-      {/* Coluna de Conversas e Ações */}
       <div className={cn(
         "w-full sm:w-2/5 lg:w-1/3 flex flex-col bg-card/50 border-r border-border transition-all duration-300",
         selectedConversation && "hidden sm:flex"
@@ -367,7 +369,6 @@ export default function ChatPage() {
         </div>
       </div>
 
-      {/* Área de Chat Principal */}
       <main className={cn(
           "flex-1 flex-col h-full bg-background",
           !selectedConversation ? "hidden sm:flex" : "flex"
@@ -377,7 +378,7 @@ export default function ChatPage() {
             <header className="p-4 bg-card/50 border-b border-border flex items-center justify-between gap-4">
               <div className='flex items-center gap-4'>
                 <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => setSelectedConversation(null)}>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                    <ArrowLeft className="h-6 w-6" />
                 </Button>
                 <Avatar className="h-10 w-10">
                   <AvatarImage src={selectedConversation.photoURL} alt={selectedConversation.displayName} />
@@ -402,14 +403,14 @@ export default function ChatPage() {
                 <div className='flex-1 relative'>
                   <Input
                     type="text"
-                    className="flex-1 bg-background h-12 rounded-full px-6 border-border focus-visible:ring-primary"
+                    className="flex-1 bg-input h-12 rounded-full px-6 border-border focus-visible:ring-primary"
                     placeholder="Escreva sua mensagem..."
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
                     disabled={!selectedConversation}
                     autoComplete="off"
                   />
-                  <div className='absolute right-4 top-1/2 -translate-y-1/2 flex gap-2'>
+                  <div className='absolute right-4 top-1/2 -translate-y-1/2 flex gap-1'>
                     <Button type='button' variant='ghost' size='icon' className='text-muted-foreground hover:text-foreground'><Paperclip className='w-5 h-5'/></Button>
                     <Button type='button' variant='ghost' size='icon' className='text-muted-foreground hover:text-foreground'><Smile className='w-5 h-5'/></Button>
                   </div>
