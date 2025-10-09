@@ -27,8 +27,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { useConversations } from '@/hooks/use-conversations'; // Import the new hook
-import { Skeleton } from '@/components/ui/skeleton';
+import { useConversations } from '@/hooks/use-conversations';
 
 // --- Helper Functions ---
 
@@ -37,35 +36,31 @@ const getChannelName = (uid1: string, uid2: string) => {
 };
 
 const searchUsers = async (db: Firestore, searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
-  if (!searchTerm.trim()) return [];
-  const term = searchTerm.trim().toLowerCase();
-
-  const usersRef = collection(db, 'users');
-  const nameQuery = query(usersRef, where('searchName', '>=', term), where('searchName', '<=', term + '\uf8ff'));
-  const emailQuery = query(usersRef, where('email', '==', term));
-
-  try {
-    const [nameSnapshot, emailSnapshot] = await Promise.all([getDocs(nameQuery), getDocs(emailQuery)]);
-    const userMap = new Map<string, UserProfile>();
-
-    const processSnapshot = (snapshot: any) => {
-      snapshot.forEach((doc: any) => {
+    if (!searchTerm.trim()) return [];
+    // Normaliza o termo de busca para minúsculas
+    const term = searchTerm.trim().toLowerCase();
+  
+    // Query otimizada usando 'array-contains' no campo 'searchTokens'
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, where('searchTokens', 'array-contains', term));
+  
+    try {
+      const querySnapshot = await getDocs(q);
+      const users: UserProfile[] = [];
+      querySnapshot.forEach((doc) => {
         const userData = { uid: doc.id, ...doc.data() } as UserProfile;
-        if (userData.uid !== currentUserUid && !userMap.has(userData.uid)) {
-          userMap.set(userData.uid, userData);
+        // Garante que o usuário atual não apareça nos resultados
+        if (userData.uid !== currentUserUid) {
+          users.push(userData);
         }
       });
-    };
-
-    processSnapshot(nameSnapshot);
-    processSnapshot(emailSnapshot);
-
-    return Array.from(userMap.values());
-  } catch (error) {
-    console.error("Error searching users:", error);
-    return [];
-  }
+      return users;
+    } catch (error) {
+      console.error("Error searching users with tokens:", error);
+      return [];
+    }
 };
+
 
 // --- UI Components ---
 
@@ -220,7 +215,8 @@ export default function ChatPage() {
 
         // Reset unread count for this conversation
         const conversationRef = doc(db, `users/${currentUser.uid}/conversations/${user.uid}`);
-        await updateDoc(conversationRef, { unreadCount: 0 });
+        await setDoc(conversationRef, { unreadCount: 0 }, { merge: true });
+
 
         setMessages([]);
         const channelId = getChannelName(currentUser.uid, user.uid);
@@ -246,7 +242,6 @@ export default function ChatPage() {
             displayName: conversation.displayName,
             photoURL: conversation.photoURL || '',
             email: '', // Not needed for selection, can be fetched if required
-            searchName: ''
         };
         handleSelectUser(userProfile);
     }, [currentUser, handleSelectUser]);
@@ -432,5 +427,3 @@ export default function ChatPage() {
         </div>
     );
 }
-
-    

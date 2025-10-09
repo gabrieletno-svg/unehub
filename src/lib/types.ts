@@ -8,7 +8,7 @@ export type UserProfile = {
   email: string;
   displayName: string;
   photoURL: string;
-  searchName: string;
+  searchTokens?: string[];
 };
 
 
@@ -106,5 +106,3 @@ export type Conversation = {
   displayName: string; 
   unreadCount: number; // New field
 };
-
-    

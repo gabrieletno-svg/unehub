@@ -46,19 +46,20 @@ export function useAuth() {
 const createUserInFirestore = (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
     const { displayName, photoURL } = user;
-    // Garante que o e-mail seja sempre guardado em minúsculas para uma pesquisa consistente
     const email = user.email?.toLowerCase() || '';
-    
-    // Garante que `searchName` nunca é `undefined`.
-    const searchName = displayName ? displayName.toLowerCase() : '';
+
+    // Create search tokens
+    const nameTokens = displayName ? displayName.toLowerCase().split(' ').filter(n => n) : [];
+    const emailPrefix = email.split('@')[0];
+    const searchTokens = [...new Set([...nameTokens, email, emailPrefix])];
 
     setDoc(userRef, {
         displayName: displayName || '',
-        email, // Email já está em minúsculas
+        email,
         photoURL: photoURL || '',
         lastLogin: serverTimestamp(),
         uid: user.uid,
-        searchName: searchName,
+        searchTokens, // Add the search tokens to the user document
     }, { merge: true }).catch(error => {
         console.error("Error creating/updating user in Firestore:", error);
     });
@@ -93,15 +94,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateUserProfile = async (updates: { displayName?: string; photoURL?: string }) => {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, updates);
-      const userRef = doc(db, 'users', auth.currentUser.uid);
-      const dataToUpdate: any = {...updates};
-      if (updates.displayName) {
-          dataToUpdate.searchName = updates.displayName.toLowerCase();
-      }
-      await setDoc(userRef, dataToUpdate, { merge: true });
-      // Força a atualização do estado do currentUser no contexto
-      const updatedUser = { ...auth.currentUser, ...updates };
-      setCurrentUser(updatedUser as User);
+      // Re-trigger the Firestore user creation/update to regenerate search tokens
+      createUserInFirestore(db, auth.currentUser);
+      
+      // Force a reload of the user to get the latest profile data
+      await auth.currentUser.reload();
+      const updatedUser = auth.currentUser;
+      
+      setCurrentUser(updatedUser);
     }
   };
   
