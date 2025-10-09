@@ -119,7 +119,7 @@ export default function ChatPage() {
 
   useEffect(() => {
       const handler = setTimeout(() => {
-          if (searchQuery) {
+          if (searchQuery && currentUser) {
               setIsSearching(true);
               searchUserByQuery(db, searchQuery, currentUser!.uid)
                 .then(setSearchResults)
@@ -141,6 +141,8 @@ export default function ChatPage() {
     
     setChatMate(mate);
     setMessages([]);
+    setSearchQuery(''); 
+    setSearchResults([]);
 
     const channelId = getChannelName(currentUser.uid, mate.uid);
     const messagesRef = ref(rtdb, `chats/${channelId}/messages`);
@@ -168,12 +170,16 @@ export default function ChatPage() {
       toast({ variant: 'destructive', title: 'Erro de Chat', description: "Falha ao carregar o chat em tempo real." });
     });
 
+  }, [rtdb, currentUser, toast]);
+
+  useEffect(() => {
+    // Cleanup listener on component unmount
     return () => {
       if (rtdbRef.current) {
         off(rtdbRef.current);
       }
     };
-  }, [rtdb, currentUser, toast]);
+  }, []);
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,11 +189,11 @@ export default function ChatPage() {
       const channelId = getChannelName(currentUser.uid, chatMate.uid);
       const messagesRef = ref(rtdb, `chats/${channelId}/messages`);
       
-      const messagePayload: MessagePayload = {
+      const messagePayload: Omit<MessagePayload, 'timestamp'> & {timestamp: object} = {
         text: newMessage.trim(),
         senderId: currentUser.uid,
         senderName: currentUser.displayName || `Usuário ${currentUser.uid.substring(0, 4)}`,
-        timestamp: serverTimestamp() as any,
+        timestamp: serverTimestamp(),
       };
 
       await push(messagesRef, messagePayload);
@@ -252,10 +258,7 @@ export default function ChatPage() {
               <button
                 key={user.uid}
                 className="w-full text-left p-4 my-2 bg-card rounded-xl shadow-lg hover:bg-indigo-50 transition duration-150 border-l-4 border-indigo-500 transform hover:translate-x-1"
-                onClick={() => {
-                  selectChatMate(user);
-                  setSearchQuery(''); 
-                }}
+                onClick={() => selectChatMate(user)}
               >
                 <p className="font-bold text-lg text-indigo-700">{user.displayName}</p>
                 <p className="text-xs text-gray-500">UID: {user.uid.substring(0, 10)}...</p>
