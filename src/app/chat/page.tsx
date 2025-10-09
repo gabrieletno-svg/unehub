@@ -17,6 +17,7 @@ import {
 import { collection, query, where, getDocs, Firestore } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload } from '@/lib/types';
 import { Loader2, MessageSquare, Send, Search as SearchIcon } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
 interface ChatMessage extends MessagePayload {
     id: string;
