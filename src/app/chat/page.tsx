@@ -16,7 +16,7 @@ import {
   update,
   set,
 } from 'firebase/database';
-import { collection, query, where, getDocs, doc, getDoc, Firestore, setDoc as setFirestoreDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, Firestore } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, Search as SearchIcon, Plus, Users, User as UserIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -151,19 +151,22 @@ const SearchUserDialog = ({ onSelectUser }: { onSelectUser: (user: UserProfile) 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8"><Plus className="w-5 h-5"/></Button>
+                <Button variant="ghost" className="w-full justify-start text-sm">
+                    <UserIcon className="mr-2 h-4 w-4" />
+                    Iniciar Conversa
+                </Button>
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Iniciar Nova Conversa</DialogTitle>
-                    <DialogDescription>Procure por um utilizador pelo nome ou e-mail para iniciar um chat individual.</DialogDescription>
+                    <DialogDescription>Procure por um utilizador pelo nome para iniciar um chat individual.</DialogDescription>
                 </DialogHeader>
                 <div className="relative mt-4">
                     <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         type="text"
                         className="w-full pl-9"
-                        placeholder="Buscar por nome ou e-mail..."
+                        placeholder="Buscar por nome..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
@@ -249,7 +252,6 @@ export default function ChatPage() {
   const handleSelectUser = async (user: UserProfile) => {
     if (!rtdb || !currentUser || !db) return;
     
-    // Persist this conversation so it shows up in the list next time
     await createOrUpdateConversation(rtdb, db, currentUser, user);
     
     const channelId = getChannelName(currentUser.uid, user.uid);
@@ -291,7 +293,6 @@ export default function ChatPage() {
       
       await push(messagesRef, messagePayload);
 
-      // Update conversation metadata for all members
       const memberIds = Object.keys(selectedConversation.members);
       const updates: { [key: string]: any } = {};
       memberIds.forEach(memberId => {
@@ -323,12 +324,16 @@ export default function ChatPage() {
                     Conversas
                 </h2>
             </div>
-            <div className="flex items-center">
-                <SearchUserDialog onSelectUser={handleSelectUser} />
-                <Button variant="ghost" size="icon" className="h-8 w-8"><Users className="w-5 h-5"/></Button>
-            </div>
         </header>
         
+        <div className="p-2 border-b border-border">
+          <SearchUserDialog onSelectUser={handleSelectUser} />
+          <Button variant="ghost" className="w-full justify-start text-sm" disabled>
+              <Users className="mr-2 h-4 w-4" />
+              Criar Grupo
+          </Button>
+        </div>
+
         <div className="flex-1 overflow-y-auto p-2">
           {isLoadingConversations ? (
              <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
@@ -345,7 +350,7 @@ export default function ChatPage() {
             </div>
           ) : (
              <div className="p-4 text-center text-sm text-muted-foreground">
-                Inicie uma nova conversa para a ver aqui.
+                Nenhuma conversa anterior.
              </div>
           )}
         </div>
@@ -361,7 +366,7 @@ export default function ChatPage() {
               </Avatar>
               <div>
                 <h2 className="text-lg font-bold text-card-foreground">{selectedConversation.displayName}</h2>
-                <p className="text-xs text-green-500">Online</p>
+                {/* <p className="text-xs text-green-500">Online</p> */}
               </div>
             </header>
 
@@ -395,12 +400,10 @@ export default function ChatPage() {
           <div className="flex flex-col items-center justify-center flex-1 p-6 text-muted-foreground">
             <MessageSquare className="w-16 h-16 mb-4" />
             <p className="text-xl font-semibold">Selecione uma conversa para começar.</p>
-            <p className="text-sm mt-2">Ou inicie uma nova conversa utilizando o botão '+' na barra lateral.</p>
+            <p className="text-sm mt-2">Ou inicie uma nova conversa utilizando a barra lateral.</p>
           </div>
         )}
       </main>
     </div>
   );
 };
-
-    
