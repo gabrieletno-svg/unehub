@@ -19,7 +19,7 @@ body {
     --secondary: 240 4% 15%;
     --secondary-foreground: 210 20% 98%;
     --muted: 240 4% 15%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted-foreground: 210 10% 65%;
     --accent: 240 4% 15%;
     --accent-foreground: 210 20% 98%;
     --destructive: 0 62.8% 30.6%;
@@ -64,7 +64,7 @@ body {
     --secondary: 240 4% 15%;
     --secondary-foreground: 210 20% 98%;
     --muted: 240 4% 15%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted-foreground: 210 10% 65%;
     --accent: 240 4% 15%;
     --accent-foreground: 210 20% 98%;
     --destructive: 0 62.8% 30.6%;
