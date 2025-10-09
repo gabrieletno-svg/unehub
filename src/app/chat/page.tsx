@@ -16,7 +16,7 @@ import {
   update,
   set,
 } from 'firebase/database';
-import { collection, query, where, getDocs, doc, Firestore } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, Firestore, or } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, Search as SearchIcon, Plus, Users, User as UserIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -42,20 +42,36 @@ const searchUsers = async (
     const term = searchTerm.trim().toLowerCase();
 
     const usersRef = collection(db, 'users');
-    const q = query(usersRef, 
+    
+    // Consulta dupla: uma para o 'searchName' e outra para o 'email'
+    const nameQuery = query(usersRef, 
         where('searchName', '>=', term),
         where('searchName', '<=', term + '\uf8ff')
     );
+    const emailQuery = query(usersRef, where('email', '==', term));
     
     try {
-        const querySnapshot = await getDocs(q);
+        const [nameSnapshot, emailSnapshot] = await Promise.all([
+            getDocs(nameQuery),
+            getDocs(emailQuery)
+        ]);
+
         const userMap = new Map<string, UserProfile>();
-        querySnapshot.forEach(doc => {
-            if (doc.id !== currentUserUid) {
-               userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
-            }
-        });
+        
+        const processSnapshot = (snapshot: any) => {
+            snapshot.forEach((doc: any) => {
+                const userData = { uid: doc.id, ...doc.data() } as UserProfile;
+                if (userData.uid !== currentUserUid && !userMap.has(userData.uid)) {
+                    userMap.set(userData.uid, userData);
+                }
+            });
+        };
+        
+        processSnapshot(nameSnapshot);
+        processSnapshot(emailSnapshot);
+
         return Array.from(userMap.values());
+
     } catch (error) {
         console.error("Erro ao procurar utilizadores:", error);
         return [];
@@ -158,22 +174,24 @@ const SearchUserDialog = ({ onSelectUser }: { onSelectUser: (user: UserProfile) 
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Iniciar Nova Conversa</DialogTitle>
-                    <DialogDescription>Procure por um utilizador pelo nome para iniciar um chat individual.</DialogDescription>
+                    <DialogTitle>Nova Conversa</DialogTitle>
+                    <DialogDescription>Procure por um utilizador pelo e-mail ou nome.</DialogDescription>
                 </DialogHeader>
-                <div className="relative mt-4">
-                    <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                 <div className="flex w-full items-center space-x-2 mt-4">
                     <Input
                         type="text"
-                        className="w-full pl-9"
-                        placeholder="Buscar por nome..."
+                        className="flex-1"
+                        placeholder="nome@email.com ou Nome Completo"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
+                     <Button type="submit" onClick={() => searchUsers(db!, searchQuery, currentUser!.uid)} disabled={isSearching}>
+                        {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Procurar'}
+                    </Button>
                 </div>
                 <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
                      {isSearching ? (
-                        <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                        <div className="flex justify-center items-center h-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
                      ) : searchResults.map(user => (
                         <button key={user.uid} onClick={() => handleSelect(user)} className="w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 rounded-lg">
                            <Avatar><AvatarImage src={user.photoURL} /><AvatarFallback><UserIcon/></AvatarFallback></Avatar>
@@ -184,7 +202,10 @@ const SearchUserDialog = ({ onSelectUser }: { onSelectUser: (user: UserProfile) 
                         </button>
                     ))}
                     {searchResults.length === 0 && searchQuery && !isSearching && (
-                         <p className="text-center text-sm text-muted-foreground py-4">Nenhum utilizador encontrado.</p>
+                         <div className="p-4 text-center">
+                            <p className="text-sm font-semibold text-destructive">Nenhum utilizador encontrado.</p>
+                            <p className="text-xs text-muted-foreground mt-1">Verifique o nome ou e-mail digitado.</p>
+                        </div>
                     )}
                 </div>
             </DialogContent>

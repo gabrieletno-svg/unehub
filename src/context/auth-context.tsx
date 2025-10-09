@@ -46,16 +46,16 @@ export function useAuth() {
 const createUserInFirestore = (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
     const { displayName, photoURL } = user;
+    // Garante que o e-mail seja sempre guardado em minúsculas para uma pesquisa consistente
     const email = user.email?.toLowerCase() || '';
     
-    // CORREÇÃO: Garante que `searchName` nunca é `undefined`.
-    // Se `displayName` for nulo, `searchName` será uma string vazia.
+    // Garante que `searchName` nunca é `undefined`.
     const searchName = displayName ? displayName.toLowerCase() : '';
 
     setDoc(userRef, {
-        displayName: displayName || '', // Garante que displayName não é nulo
-        email,
-        photoURL: photoURL || '', // Garante que photoURL não é nulo
+        displayName: displayName || '',
+        email, // Email já está em minúsculas
+        photoURL: photoURL || '',
         lastLogin: serverTimestamp(),
         uid: user.uid,
         searchName: searchName,
