@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { createContext, useMemo } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
 import type { Conversation } from '@/lib/types';
