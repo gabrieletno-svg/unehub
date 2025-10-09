@@ -14,7 +14,7 @@ import {
 } from 'firebase/database';
 import { collection, query, where, getDocs, doc, type Firestore, setDoc } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
-import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
+import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -82,8 +82,8 @@ const ChatBubble = ({ message, isMine, userPhotoURL }: { message: MessagePayload
         <div className={cn(
           'px-4 py-2.5 rounded-2xl shadow-md',
           isMine
-            ? 'bg-primary text-primary-foreground rounded-br-sm'
-            : 'bg-card text-card-foreground rounded-bl-sm'
+            ? 'bg-primary text-primary-foreground rounded-br-none'
+            : 'bg-card text-card-foreground rounded-bl-none'
         )}>
           <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
           <span className={cn('block text-[11px] mt-1 text-right', isMine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
@@ -321,15 +321,20 @@ export default function ChatPage() {
                 "w-full lg:w-1/3 flex flex-col bg-card border-r border-border",
                 showChat && "hidden md:flex"
             )}>
-                <header className="p-4 border-b border-border flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <MessageSquare className="w-6 h-6 text-primary"/>
-                      <h2 className="text-xl font-bold">Conversas</h2>
-                    </div>
-                    <Button variant="ghost" size="icon" onClick={() => setIsSearchOpen(true)}>
-                        <Plus className="w-6 h-6"/>
+                <div className="p-4 border-b border-border space-y-2">
+                    <Button variant="ghost" className="w-full flex justify-between items-center p-3 bg-card hover:bg-accent" onClick={() => setIsSearchOpen(true)}>
+                        <span className="font-semibold">Iniciar chat individual</span>
+                        <Plus className="w-5 h-5"/>
                     </Button>
-                </header>
+                     <Button variant="ghost" className="w-full flex justify-between items-center p-3 bg-card hover:bg-accent" disabled>
+                        <span className="font-semibold">Criar grupo de chat</span>
+                        <Plus className="w-5 h-5"/>
+                    </Button>
+                </div>
+                <div className='p-4 border-b border-t border-border flex items-center gap-3'>
+                    <MessageSquare className="w-6 h-6 text-primary"/>
+                    <h2 className="text-xl font-bold">Conversas</h2>
+                </div>
                 <div className="flex-1 overflow-y-auto p-2">
                     {isLoadingConversations ? (
                         <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
