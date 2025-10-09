@@ -85,10 +85,25 @@ export type Column = {
   tasks: Task[];
 };
 
-// Tipos para o chat com Firebase RTDB
+// --- Tipos para o Chat com Firebase RTDB ---
+
+// Representa uma única mensagem dentro de um canal de chat
 export type ChatMessage = {
+  id: string; // ID único da mensagem
   text: string;
   senderId: string;
   senderName: string;
   timestamp: number;
+};
+
+// Representa um canal de chat, que pode ser um chat individual ou um grupo
+export type Conversation = {
+  channelId: string; // ID do canal (e.g., uid1_uid2 ou um ID de grupo único)
+  isGroup: boolean;
+  groupName?: string; // Apenas se for um grupo
+  lastMessage?: string;
+  lastMessageTimestamp?: number;
+  members: Record<string, UserProfile>; // Dicionário de membros (uid: UserProfile)
+  photoURL?: string; // URL da foto (para grupos) ou do outro utilizador (em chat individual)
+  displayName: string; // Nome a ser exibido na lista (nome do grupo ou do outro utilizador)
 };

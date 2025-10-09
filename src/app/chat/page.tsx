@@ -12,119 +12,118 @@ import {
   serverTimestamp,
   query as rtdbQuery,
   limitToLast,
-  Database,
+  update,
 } from 'firebase/database';
-import { collection, query, where, getDocs, Firestore } from 'firebase/firestore';
-import type { UserProfile, ChatMessage as MessagePayload } from '@/lib/types';
-import { Loader2, MessageSquare, Send, Search as SearchIcon } from 'lucide-react';
+import { collection, query, where, getDocs, doc, getDoc, Firestore, setDoc } from 'firebase/firestore';
+import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
+import { Loader2, MessageSquare, Send, Search as SearchIcon, Plus, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { User } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
+import { useConversations } from '@/hooks/use-conversations';
 
-interface ChatMessage extends MessagePayload {
-    id: string;
-}
+
+// --- Funções de Lógica de Dados ---
 
 const getChannelName = (uid1: string, uid2: string) => {
   return [uid1, uid2].sort().join('_');
 };
 
-const searchUserByQuery = async (
+const searchUsers = async (
     db: Firestore, 
     searchTerm: string, 
     currentUserUid: string
 ): Promise<UserProfile[]> => {
-    
-    const USERS_COLLECTION_PATH = 'users';
-    const EMAIL_FIELD_NAME = 'email';
-    const DISPLAY_NAME_FIELD_NAME = 'displayName';
-
-    console.log("--- Iniciando Busca de Usuário ---");
-    console.log("Caminho da Coleção:", USERS_COLLECTION_PATH);
-    console.log("Campo de E-mail:", EMAIL_FIELD_NAME);
-    console.log("Campo de Nome:", DISPLAY_NAME_FIELD_NAME);
-    console.log("Termo Buscado:", searchTerm);
-
     if (!searchTerm.trim()) return [];
+    const term = searchTerm.trim().toLowerCase();
 
-    const term = searchTerm.trim();
-    const lowercasedTerm = term.toLowerCase();
-
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, 
+        where('searchName', '>=', term),
+        where('searchName', '<=', term + '\uf8ff')
+    );
+    
     try {
-        const usersRef = collection(db, USERS_COLLECTION_PATH);
-        
-        const emailQuery = query(usersRef, where(EMAIL_FIELD_NAME, '==', lowercasedTerm));
-        const nameQuery = query(usersRef, 
-            where(DISPLAY_NAME_FIELD_NAME, '>=', term),
-            where(DISPLAY_NAME_FIELD_NAME, '<=', term + '\uf8ff')
-        );
-
-        const [emailSnapshot, nameSnapshot] = await Promise.all([
-            getDocs(emailQuery),
-            getDocs(nameQuery),
-        ]);
-
-        if (emailSnapshot.empty) {
-            console.log("Falha na busca por E-mail: 0 resultados.");
-        } else {
-            console.log(`Sucesso na busca por E-mail: ${emailSnapshot.size} resultado(s) encontrado(s).`);
-        }
-        
-        if (nameSnapshot.empty) {
-            console.log("Falha na busca por Nome: 0 resultados.");
-        } else {
-            console.log(`Sucesso na busca por Nome: ${nameSnapshot.size} resultado(s) encontrado(s).`);
-        }
-        
+        const querySnapshot = await getDocs(q);
         const userMap = new Map<string, UserProfile>();
-
-        emailSnapshot.forEach(doc => {
+        querySnapshot.forEach(doc => {
             userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
         });
-
-        nameSnapshot.forEach(doc => {
-            userMap.set(doc.id, { uid: doc.id, ...doc.data() } as UserProfile);
-        });
-        
         userMap.delete(currentUserUid);
-
-        console.log(`--- Fim da Busca (${userMap.size} usuário(s) encontrado(s)) ---`);
         return Array.from(userMap.values());
-
-    } catch (error: any) {
-        console.error("ERRO DE PERMISSÃO/REDE NO FIRESTORE:", error.message, error);
-        throw new Error("Falha ao buscar usuário. Verifique sua conexão ou as permissões do Firestore.");
+    } catch (error) {
+        console.error("Erro ao procurar utilizadores:", error);
+        return [];
     }
-}
+};
 
-export default function ChatPage() {
-  const { currentUser, db, rtdb, loading: authLoading } = useAuth();
-  const { toast } = useToast();
-  
-  const [chatMate, setChatMate] = useState<UserProfile | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [newMessage, setNewMessage] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+const createOrUpdateConversation = async (rtdb: any, currentUser: User, otherUser: UserProfile) => {
+    const channelId = getChannelName(currentUser.uid, otherUser.uid);
+    const conversationRef = ref(rtdb, `conversations/${currentUser.uid}/${channelId}`);
 
-  const rtdbRef = useRef<any>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
+    const conversationData = {
+        channelId: channelId,
+        isGroup: false,
+        members: {
+            [currentUser.uid]: {
+                uid: currentUser.uid,
+                displayName: currentUser.displayName,
+                photoURL: currentUser.photoURL,
+                email: currentUser.email,
+            },
+            [otherUser.uid]: otherUser
+        },
+        displayName: otherUser.displayName,
+        photoURL: otherUser.photoURL,
+    };
+    
+    await setDoc(conversationRef as any, conversationData, { merge: true });
+};
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
 
-  useEffect(() => {
+// --- Componentes da UI ---
+
+const ConversationItem = ({ conversation, onClick, isSelected }: { conversation: Conversation; onClick: () => void; isSelected: boolean }) => (
+    <button
+        className={cn(
+            "w-full text-left p-3 hover:bg-accent/80 transition-colors duration-150 flex items-center gap-3 rounded-lg",
+            isSelected ? 'bg-accent' : ''
+        )}
+        onClick={onClick}
+    >
+        <Avatar className="h-9 w-9">
+            <AvatarImage src={conversation.photoURL} alt={conversation.displayName} />
+            <AvatarFallback><User className="w-4 h-4" /></AvatarFallback>
+        </Avatar>
+        <div className="flex-1 overflow-hidden">
+            <p className="font-semibold text-sm text-foreground truncate">{conversation.displayName}</p>
+            {conversation.lastMessage && <p className="text-xs text-muted-foreground truncate">{conversation.lastMessage}</p>}
+        </div>
+        {conversation.lastMessageTimestamp && (
+            <span className="text-xs text-muted-foreground self-start">
+                {new Date(conversation.lastMessageTimestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+        )}
+    </button>
+);
+
+
+const SearchUserDialog = ({ onSelectUser }: { onSelectUser: (user: UserProfile) => void }) => {
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
+    const [isSearching, setIsSearching] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
+    const { currentUser, db } = useAuth();
+    const { toast } = useToast();
+
+    useEffect(() => {
       const handler = setTimeout(() => {
           if (searchQuery && currentUser) {
               setIsSearching(true);
-              searchUserByQuery(db, searchQuery, currentUser!.uid)
+              searchUsers(db, searchQuery, currentUser!.uid)
                 .then(setSearchResults)
                 .catch(err => toast({ variant: 'destructive', title: 'Erro na busca', description: err.message }))
                 .finally(() => setIsSearching(false));
@@ -133,179 +132,246 @@ export default function ChatPage() {
           }
       }, 300);
       return () => clearTimeout(handler);
-  }, [searchQuery, db, currentUser, toast]);
+    }, [searchQuery, db, currentUser, toast]);
+
+    const handleSelect = (user: UserProfile) => {
+        onSelectUser(user);
+        setIsOpen(false);
+        setSearchQuery('');
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8"><Plus className="w-5 h-5"/></Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Iniciar Nova Conversa</DialogTitle>
+                    <DialogDescription>Procure por um utilizador pelo nome ou e-mail para iniciar um chat individual.</DialogDescription>
+                </DialogHeader>
+                <div className="relative mt-4">
+                    <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                        type="text"
+                        className="w-full pl-9"
+                        placeholder="Buscar por nome ou e-mail..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                </div>
+                <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
+                     {isSearching ? (
+                        <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                     ) : searchResults.map(user => (
+                        <button key={user.uid} onClick={() => handleSelect(user)} className="w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 rounded-lg">
+                           <Avatar><AvatarImage src={user.photoURL} /><AvatarFallback><User/></AvatarFallback></Avatar>
+                           <div>
+                               <p className="font-semibold text-foreground">{user.displayName}</p>
+                               <p className="text-xs text-muted-foreground">{user.email}</p>
+                           </div>
+                        </button>
+                    ))}
+                    {searchResults.length === 0 && searchQuery && !isSearching && (
+                         <p className="text-center text-sm text-muted-foreground py-4">Nenhum utilizador encontrado.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+const ChatMessage = ({ message, isMine }: { message: MessagePayload, isMine: boolean }) => {
+    const time = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '...';
+
+    return (
+        <div key={message.id || message.timestamp} className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-3`}>
+            <div className={cn('max-w-xs sm:max-w-md px-4 py-2 rounded-2xl shadow-md', isMine ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-tl-none')}>
+                {!isMine && (
+                    <div className="font-semibold text-sm mb-1 text-primary">{message.senderName}</div>
+                )}
+                <p className="text-sm break-words">{message.text}</p>
+                <span className={cn('block text-xs mt-1 text-right', isMine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{time}</span>
+            </div>
+        </div>
+    );
+};
+
+
+// --- Componente Principal da Página ---
+
+export default function ChatPage() {
+  const { currentUser, db, rtdb, loading: authLoading } = useAuth();
+  const { conversations, isLoading: isLoadingConversations } = useConversations();
+  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<MessagePayload[]>([]);
+  const [newMessage, setNewMessage] = useState('');
   
-  const selectChatMate = useCallback((mate: UserProfile) => {
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesListenerRef = useRef<any>(null);
+
+  const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+
+  useEffect(() => { scrollToBottom(); }, [messages]);
+  
+  const handleSelectConversation = useCallback((conversation: Conversation) => {
     if (!rtdb || !currentUser?.uid) return;
 
-    if (rtdbRef.current) {
-      off(rtdbRef.current);
+    if (messagesListenerRef.current) {
+        off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
     }
     
-    setChatMate(mate);
+    setSelectedConversation(conversation);
     setMessages([]);
-    setSearchQuery(''); 
-    setSearchResults([]);
 
-    const channelId = getChannelName(currentUser.uid, mate.uid);
-    const messagesRef = ref(rtdb, `chats/${channelId}/messages`);
-    rtdbRef.current = messagesRef; 
-
-    const messagesQuery = rtdbQuery(messagesRef, limitToLast(50));
+    const messagesQuery = rtdbQuery(ref(rtdb, `chats/${conversation.channelId}/messages`), limitToLast(50));
     
-    onValue(messagesQuery, (snapshot) => {
+    const callback = onValue(messagesQuery, (snapshot) => {
       const data = snapshot.val();
-      const loadedMessages: ChatMessage[] = [];
-      if (data) {
-        Object.keys(data).forEach(key => {
-          loadedMessages.push({
-            id: key,
-            ...data[key],
-          });
-        });
-        
-        loadedMessages.sort((a, b) => a.timestamp - b.timestamp);
-      }
+      const loadedMessages: MessagePayload[] = data 
+          ? Object.keys(data).map(key => ({ id: key, ...data[key] })).sort((a, b) => a.timestamp - b.timestamp)
+          : [];
       setMessages(loadedMessages);
-      setTimeout(scrollToBottom, 50); 
-    }, (error) => {
-      console.error("Erro ao ouvir o RTDB:", error);
-      toast({ variant: 'destructive', title: 'Erro de Chat', description: "Falha ao carregar o chat em tempo real." });
     });
+    
+    messagesListenerRef.current = { ref: messagesQuery, callback };
 
-  }, [rtdb, currentUser, toast]);
+  }, [rtdb, currentUser]);
+
+  const handleSelectUser = async (user: UserProfile) => {
+    if (!rtdb || !currentUser) return;
+    const channelId = getChannelName(currentUser.uid, user.uid);
+    const conversation: Conversation = {
+        channelId,
+        isGroup: false,
+        displayName: user.displayName || 'Utilizador',
+        photoURL: user.photoURL,
+        members: {
+            [currentUser.uid]: {
+                uid: currentUser.uid,
+                email: currentUser.email!,
+                displayName: currentUser.displayName!,
+                photoURL: currentUser.photoURL!,
+            },
+            [user.uid]: user
+        }
+    };
+    setSelectedConversation(conversation);
+    // Persist this conversation so it shows up in the list next time
+    await createOrUpdateConversation(rtdb, currentUser, user);
+    handleSelectConversation(conversation);
+  };
+
 
   useEffect(() => {
-    // Cleanup listener on component unmount
     return () => {
-      if (rtdbRef.current) {
-        off(rtdbRef.current);
+      if (messagesListenerRef.current) {
+        off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
       }
     };
   }, []);
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rtdb || !chatMate || !newMessage.trim() || !currentUser) return;
+    if (!rtdb || !selectedConversation || !newMessage.trim() || !currentUser) return;
 
     try {
-      const channelId = getChannelName(currentUser.uid, chatMate.uid);
+      const channelId = selectedConversation.channelId;
       const messagesRef = ref(rtdb, `chats/${channelId}/messages`);
       
-      const messagePayload: Omit<MessagePayload, 'timestamp'> & {timestamp: object} = {
+      const messagePayload = {
         text: newMessage.trim(),
         senderId: currentUser.uid,
-        senderName: currentUser.displayName || `Usuário ${currentUser.uid.substring(0, 4)}`,
+        senderName: currentUser.displayName || `Utilizador ${currentUser.uid.substring(0, 4)}`,
         timestamp: serverTimestamp(),
       };
-
+      
       await push(messagesRef, messagePayload);
+
+      // Update conversation metadata
+      const conversationRefUser = ref(rtdb, `conversations/${currentUser.uid}/${channelId}`);
+      update(conversationRefUser, {
+          lastMessage: newMessage.trim(),
+          lastMessageTimestamp: serverTimestamp(),
+      });
+      // Also update for the other user(s)
+      Object.keys(selectedConversation.members).forEach(memberId => {
+          if (memberId !== currentUser.uid) {
+              const conversationRefOther = ref(rtdb, `conversations/${memberId}/${channelId}`);
+              update(conversationRefOther, {
+                  lastMessage: newMessage.trim(),
+                  lastMessageTimestamp: serverTimestamp(),
+              });
+          }
+      });
+
 
       setNewMessage('');
     } catch (e: any) {
       console.error("Erro ao enviar mensagem RTDB:", e);
-      toast({ variant: 'destructive', title: 'Erro de Envio', description: "Não foi possível enviar a mensagem." });
     }
   };
   
-  const renderMessage = (message: ChatMessage) => {
-    const time = message.timestamp && typeof message.timestamp === 'number' 
-        ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) 
-        : '...';
-
-    const isMine = message.senderId === currentUser?.uid;
-
-    return (
-      <div key={message.id || message.timestamp} className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-3`}>
-        <div className={`max-w-xs sm:max-w-md px-4 py-2 rounded-2xl shadow-md ${isMine ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-tl-none'}`}>
-          {!isMine && (
-             <div className="font-semibold text-sm mb-1 text-primary">{message.senderName || message.senderId.substring(0, 8)}</div>
-          )}
-          <p className="text-sm break-words">{message.text}</p>
-          <span className={`block text-xs mt-1 ${isMine ? 'text-blue-200' : 'text-muted-foreground'} text-right`}>{time}</span>
-        </div>
-      </div>
-    );
-  };
-
-
   if (authLoading) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <div className="flex h-full w-full items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
     );
   }
 
   return (
     <div className="flex h-full font-sans bg-background">
-      {/* Coluna Esquerda: Busca e Lista de Conversas */}
-      <div className="hidden lg:flex lg:flex-col lg:w-1/3 xl:w-1/4 border-r border-border bg-card/30">
-        <div className="p-4 border-b border-border">
-          <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <MessageSquare className="text-primary"/>
-            Conversas
-          </h2>
-          <div className="relative mt-4">
-              <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="text"
-                className="w-full pl-9 bg-background"
-                placeholder="Buscar ou iniciar conversa..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-          </div>
-        </div>
+      <aside className="hidden lg:flex lg:flex-col lg:w-1/3 xl:w-1/4 border-r border-border bg-card/50">
+        <header className="p-4 border-b border-border flex justify-between items-center">
+            <div className="flex items-center gap-2">
+                <MessageSquare className="text-primary"/>
+                <h2 className="text-xl font-bold text-foreground">
+                    Conversas
+                </h2>
+            </div>
+            <div className="flex items-center">
+                <SearchUserDialog onSelectUser={handleSelectUser} />
+                <Button variant="ghost" size="icon" className="h-8 w-8"><Users className="w-5 h-5"/></Button>
+            </div>
+        </header>
         
-        <div className="flex-1 overflow-y-auto">
-          {isSearching ? (
+        <div className="flex-1 overflow-y-auto p-2">
+          {isLoadingConversations ? (
              <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-          ): searchResults.length > 0 ? (
-            searchResults.map(user => (
-              <button
-                key={user.uid}
-                className="w-full text-left p-4 hover:bg-accent transition-colors duration-150 flex items-center gap-3"
-                onClick={() => selectChatMate(user)}
-              >
-                <Avatar>
-                  <AvatarImage src={user.photoURL} alt={user.displayName} />
-                  <AvatarFallback><User className="w-4 h-4" /></AvatarFallback>
-                </Avatar>
-                <div>
-                  <p className="font-semibold text-foreground">{user.displayName}</p>
-                  <p className="text-xs text-muted-foreground">Iniciar conversa</p>
-                </div>
-              </button>
-            ))
+          ): conversations.length > 0 ? (
+            <div className="space-y-1">
+                {conversations.map(convo => (
+                  <ConversationItem
+                    key={convo.channelId}
+                    conversation={convo}
+                    onClick={() => handleSelectConversation(convo)}
+                    isSelected={selectedConversation?.channelId === convo.channelId}
+                  />
+                ))}
+            </div>
           ) : (
              <div className="p-4 text-center text-sm text-muted-foreground">
-                {searchQuery ? 'Nenhum usuário encontrado.' : 'Procure por utilizadores para conversar.'}
+                Inicie uma nova conversa para a ver aqui.
              </div>
           )}
         </div>
-      </div>
+      </aside>
 
-      {/* Coluna Direita: Área de Chat */}
-      <div className="flex flex-col flex-1 h-full bg-background">
-        {chatMate ? (
+      <main className="flex flex-col flex-1 h-full bg-background">
+        {selectedConversation ? (
           <>
-            <div className="p-4 bg-card border-b border-border shadow-sm flex items-center gap-3">
+            <header className="p-4 bg-card border-b border-border shadow-sm flex items-center gap-3">
               <Avatar>
-                <AvatarImage src={chatMate.photoURL} alt={chatMate.displayName} />
+                <AvatarImage src={selectedConversation.photoURL} alt={selectedConversation.displayName} />
                 <AvatarFallback><User className="w-4 h-4" /></AvatarFallback>
               </Avatar>
               <div>
-                <h2 className="text-lg font-bold text-card-foreground">{chatMate.displayName}</h2>
+                <h2 className="text-lg font-bold text-card-foreground">{selectedConversation.displayName}</h2>
                 <p className="text-xs text-green-500">Online</p>
               </div>
-            </div>
+            </header>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
-              {messages.length === 0 && (
-                  <div className="text-center text-muted-foreground italic pt-10">Inicie a conversa! As mensagens mais antigas serão apagadas periodicamente.</div>
-              )}
-              {messages.map(renderMessage)}
+              {messages.map(msg => <ChatMessage key={msg.id} message={msg} isMine={msg.senderId === currentUser?.uid} />)}
               <div ref={messagesEndRef} />
             </div>
 
@@ -317,13 +383,13 @@ export default function ChatPage() {
                   placeholder="Escreva sua mensagem aqui..."
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
-                  disabled={!chatMate || !rtdb}
+                  disabled={!selectedConversation || !rtdb}
                 />
                 <Button
                   type="submit"
                   size="icon"
                   className="bg-primary text-primary-foreground rounded-full hover:bg-primary/90 disabled:opacity-50"
-                  disabled={!chatMate || !newMessage.trim() || !rtdb}
+                  disabled={!selectedConversation || !newMessage.trim() || !rtdb}
                 >
                   <Send className="w-5 h-5"/>
                 </Button>
@@ -334,9 +400,10 @@ export default function ChatPage() {
           <div className="flex flex-col items-center justify-center flex-1 p-6 text-muted-foreground">
             <MessageSquare className="w-16 h-16 mb-4" />
             <p className="text-xl font-semibold">Selecione uma conversa para começar.</p>
+            <p className="text-sm mt-2">Ou inicie uma nova conversa utilizando o botão '+' na barra lateral.</p>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 };
