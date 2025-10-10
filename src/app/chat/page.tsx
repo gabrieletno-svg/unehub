@@ -37,11 +37,12 @@ const getChannelName = (uid1: string, uid2: string) => {
 
 const searchUsers = async (db: Firestore, searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
     if (!searchTerm.trim()) return [];
+    // Normalize the search term to match the tokens in Firestore
     const term = searchTerm.trim().toLowerCase();
 
     const usersRef = collection(db, 'users');
-    // This single query is efficient because `searchTokens` is an array
-    // containing parts of the name and the full email.
+    // This single query is efficient because `searchTokens` is an array-field indexed by Firestore.
+    // It finds any document where the normalized term is one of the elements in the searchTokens array.
     const q = query(usersRef, where('searchTokens', 'array-contains', term));
 
     try {
