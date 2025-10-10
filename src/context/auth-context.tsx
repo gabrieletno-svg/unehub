@@ -45,23 +45,23 @@ export function useAuth() {
 
 const createUserInFirestore = (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
-    const { displayName, photoURL } = user;
+    const displayName = user.displayName || '';
     const email = user.email?.toLowerCase() || '';
 
     // Create search tokens from display name and email
-    const nameTokens = displayName ? displayName.toLowerCase().split(' ').filter(n => n) : [];
+    const nameParts = displayName.toLowerCase().split(' ').filter(n => n);
     const emailPrefix = email.split('@')[0];
     
     // The Set ensures that all tokens are unique
-    const searchTokens = [...new Set([...nameTokens, email, emailPrefix])];
+    const searchTokens = [...new Set([...nameParts, email, emailPrefix])];
 
     setDoc(userRef, {
-        displayName: displayName || '',
-        email,
-        photoURL: photoURL || '',
+        displayName: displayName,
+        email: email,
+        photoURL: user.photoURL || '',
         lastLogin: serverTimestamp(),
         uid: user.uid,
-        searchTokens, // Add the generated search tokens
+        searchTokens: searchTokens,
     }, { merge: true }).catch(error => {
         console.error("Error creating/updating user in Firestore:", error);
     });

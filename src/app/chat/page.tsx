@@ -40,6 +40,8 @@ const searchUsers = async (db: Firestore, searchTerm: string, currentUserUid: st
     const term = searchTerm.trim().toLowerCase();
 
     const usersRef = collection(db, 'users');
+    // This single query is efficient because `searchTokens` is an array
+    // containing parts of the name and the full email.
     const q = query(usersRef, where('searchTokens', 'array-contains', term));
 
     try {
@@ -47,6 +49,7 @@ const searchUsers = async (db: Firestore, searchTerm: string, currentUserUid: st
         const users: UserProfile[] = [];
         querySnapshot.forEach((doc) => {
             const userData = { uid: doc.id, ...doc.data() } as UserProfile;
+            // Exclude the current user from the search results
             if (userData.uid !== currentUserUid) {
                 users.push(userData);
             }
@@ -124,9 +127,9 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser, db, currentUser }:
         e?.preventDefault();
         if (searchTerm.trim() && currentUser && db) {
             setIsSearching(true);
-            searchUsers(db, searchTerm, currentUser.uid)
-                .then(setSearchResults)
-                .finally(() => setIsSearching(false));
+            const users = await searchUsers(db, searchTerm, currentUser.uid);
+            setSearchResults(users);
+            setIsSearching(false);
         } else {
             setSearchResults([]);
         }
