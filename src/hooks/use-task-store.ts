@@ -71,7 +71,7 @@ const seedDemoData = async (db: any, userId: string) => {
 
   // 3. Create Tasks
   const tasksData = [
-      { columnId: 'todo', title: 'Desenvolver a página de login e autenticação' },
+      { columnId: 'todo', title: 'Desenvolver a página de login e autenticação', assignee: 'User' },
       { columnId: 'todo', title: 'Criar o design inicial do dashboard principal', assignee: 'User' },
       { columnId: 'todo', title: 'Configurar a estrutura da base de dados no Firestore' },
       { columnId: 'in-progress', title: 'Implementar a funcionalidade de chat em tempo real', assignee: 'User' },
@@ -79,14 +79,18 @@ const seedDemoData = async (db: any, userId: string) => {
       { columnId: 'done', title: 'Definir a identidade visual e o tema da aplicação' },
   ];
 
+  const userDisplayName = "User";
+
   tasksData.forEach((task, index) => {
     const taskRef = doc(collection(db, 'tasks'));
-    const taskPayload = {
-      ...task,
+    const taskPayload: Omit<Task, 'id'> = {
       boardId,
+      columnId: task.columnId as ColumnId,
+      title: task.title,
       order: index,
-      createdAt: serverTimestamp(),
+      createdAt: serverTimestamp() as any,
       uid: userId,
+      assignee: task.assignee === 'User' ? userDisplayName : undefined
     };
     batch.set(taskRef, taskPayload);
     const columnIndex = columnsData.findIndex(c => c.id === task.columnId);
@@ -122,12 +126,10 @@ export function useTaskStore(boardId: string): TaskStore {
       setIsLoading(false);
       return;
     }
-    
-    // Seed data if it doesn't exist
-    seedDemoData(db, currentUser.uid).then(() => {
-        setIsLoading(true);
-        const unsubscribes: (() => void)[] = [];
 
+    let unsubscribes: (() => void)[] = [];
+
+    const setupListeners = () => {
         // --- Subscribe to Board ---
         const boardQuery = doc(db, 'boards', boardId);
         unsubscribes.push(onSnapshot(boardQuery, 
@@ -152,11 +154,22 @@ export function useTaskStore(boardId: string): TaskStore {
             setTasks(newTasks);
             setIsLoading(false);
         }, (err) => { console.error(err); setError(err); setIsLoading(false); }));
+    }
 
+    const initialize = async () => {
+      try {
+        await seedDemoData(db, currentUser.uid);
+        setupListeners();
+      } catch (err) {
+        console.error("Failed to seed data, probably offline. Setting up listeners anyway.", err);
+        // Setup listeners even if seeding fails, as onSnapshot is resilient to offline mode.
+        setupListeners();
+      }
+    };
+    
+    initialize();
 
-        return () => unsubscribes.forEach(unsub => unsub());
-    });
-
+    return () => unsubscribes.forEach(unsub => unsub());
   }, [boardId, db, currentUser]);
 
   const addTask = async (columnId: ColumnId, title: string) => {
@@ -271,14 +284,14 @@ export function useTaskStore(boardId: string): TaskStore {
 
       // 2. Create default columns for the new board
       const defaultColumns = [
-          { title: 'A fazer', order: 0 },
-          { title: 'Em progresso', order: 1 },
-          { title: 'Concluído', order: 2 },
+          { id: 'todo', title: 'A fazer', order: 0 },
+          { id: 'in-progress', title: 'Em progresso', order: 1 },
+          { id: 'done', title: 'Concluído', order: 2 },
       ];
       
       const columnIds: string[] = [];
       defaultColumns.forEach(col => {
-          const newColRef = doc(collection(db, 'columns'));
+          const newColRef = doc(db, 'columns', col.id);
           const newColData = {
               boardId: newBoardRef.id,
               title: col.title,
