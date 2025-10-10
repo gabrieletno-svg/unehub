@@ -471,19 +471,15 @@ export default function TasksPage() {
         });
 
         // Update order of remaining tasks in source column
-        sourceColumn.tasks.forEach((task, index) => {
-            if (index > source.index) {
-                const otherTaskRef = doc(db, 'tasks', task.id);
-                batch.update(otherTaskRef, { order: index - 1 });
-            }
+        sourceColumn.tasks.slice(source.index + 1).forEach(task => {
+            const otherTaskRef = doc(db, 'tasks', task.id);
+            batch.update(otherTaskRef, { order: task.order - 1 });
         });
 
         // Update order of tasks in destination column
-        destColumn.tasks.forEach((task, index) => {
-            if (index >= destination.index) {
-                const otherTaskRef = doc(db, 'tasks', task.id);
-                batch.update(otherTaskRef, { order: index + 1 });
-            }
+        destColumn.tasks.slice(destination.index).forEach(task => {
+            const otherTaskRef = doc(db, 'tasks', task.id);
+            batch.update(otherTaskRef, { order: task.order + 1 });
         });
     }
 

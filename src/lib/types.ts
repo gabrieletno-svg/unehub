@@ -1,3 +1,4 @@
+
 import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
@@ -107,3 +108,5 @@ export type Conversation = {
   displayName: string; 
   unreadCount: number;
 };
+
+    
