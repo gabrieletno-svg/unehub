@@ -6,7 +6,7 @@ import { useTaskStore } from '@/hooks/use-task-store';
 import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import type { Task, Column, ColumnId } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -186,11 +186,11 @@ export default function TasksPage() {
   return (
     <div className="flex flex-col h-full overflow-hidden p-4 md:p-6 lg:p-8 bg-background">
       <header className="mb-6">
-          {isLoading ? (
+          {isLoading || !board ? (
             <Skeleton className="h-10 w-64"/>
           ) : (
             <h1 className="text-3xl font-bold text-foreground">
-                {board?.title || 'Mural de Tarefas'}
+                {board?.title || 'Carregando Mural...'}
             </h1>
           )}
       </header>

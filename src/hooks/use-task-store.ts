@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   collection,
   query,
@@ -13,6 +13,7 @@ import {
   addDoc,
   deleteDoc,
   updateDoc,
+  getDoc,
 } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
 import type { Task, Column, Board, ColumnId } from '@/lib/types';
@@ -34,6 +35,80 @@ type TaskStore = {
   createBoard: (title: string) => Promise<void>;
 };
 
+const seedDemoData = async (db: any, userId: string) => {
+  const boardId = 'default';
+  const boardRef = doc(db, 'boards', boardId);
+  const boardSnap = await getDoc(boardRef);
+
+  if (boardSnap.exists()) {
+    console.log("Demo board already exists.");
+    return;
+  }
+  
+  console.log("Seeding demo data...");
+
+  const batch = writeBatch(db);
+
+  // 1. Create Board
+  const boardData = {
+    title: "Projeto Alpha (Exemplo)",
+    creatorId: userId,
+    createdAt: serverTimestamp()
+  };
+  batch.set(boardRef, boardData);
+
+  // 2. Create Columns
+  const columnsData = [
+    { id: 'todo', title: 'A Fazer', order: 0, taskIds: [] as string[] },
+    { id: 'in-progress', title: 'Em Progresso', order: 1, taskIds: [] as string[] },
+    { id: 'done', title: 'Concluído', order: 2, taskIds: [] as string[] },
+  ];
+
+  columnsData.forEach(col => {
+    const colRef = doc(db, 'columns', col.id);
+    batch.set(colRef, { ...col, boardId });
+  });
+
+  // 3. Create Tasks
+  const tasksData = [
+      { columnId: 'todo', title: 'Desenvolver a página de login e autenticação' },
+      { columnId: 'todo', title: 'Criar o design inicial do dashboard principal', assignee: 'User' },
+      { columnId: 'todo', title: 'Configurar a estrutura da base de dados no Firestore' },
+      { columnId: 'in-progress', title: 'Implementar a funcionalidade de chat em tempo real', assignee: 'User' },
+      { columnId: 'in-progress', title: 'Desenvolver a API para o LiveKit' },
+      { columnId: 'done', title: 'Definir a identidade visual e o tema da aplicação' },
+  ];
+
+  tasksData.forEach((task, index) => {
+    const taskRef = doc(collection(db, 'tasks'));
+    const taskPayload = {
+      ...task,
+      boardId,
+      order: index,
+      createdAt: serverTimestamp(),
+      uid: userId,
+    };
+    batch.set(taskRef, taskPayload);
+    const columnIndex = columnsData.findIndex(c => c.id === task.columnId);
+    if (columnIndex !== -1) {
+        columnsData[columnIndex].taskIds.push(taskRef.id);
+    }
+  });
+
+  // 4. Update columns with taskIds and board with columnOrder
+  const columnOrder: string[] = [];
+  columnsData.forEach(col => {
+      columnOrder.push(col.id);
+      const colRef = doc(db, 'columns', col.id);
+      batch.update(colRef, { taskIds: col.taskIds });
+  });
+  batch.update(boardRef, { columnOrder });
+
+  await batch.commit();
+  console.log("Demo data seeded successfully.");
+};
+
+
 export function useTaskStore(boardId: string): TaskStore {
   const { db, currentUser } = useAuth();
   const [board, setBoard] = useState<Board | null>(null);
@@ -48,36 +123,39 @@ export function useTaskStore(boardId: string): TaskStore {
       return;
     }
     
-    setIsLoading(true);
-    const unsubscribes: (() => void)[] = [];
+    // Seed data if it doesn't exist
+    seedDemoData(db, currentUser.uid).then(() => {
+        setIsLoading(true);
+        const unsubscribes: (() => void)[] = [];
 
-    // --- Subscribe to Board ---
-    const boardQuery = doc(db, 'boards', boardId);
-    unsubscribes.push(onSnapshot(boardQuery, 
-      (doc) => setBoard({ id: doc.id, ...doc.data() } as Board),
-      (err) => { console.error(err); setError(err); }
-    ));
+        // --- Subscribe to Board ---
+        const boardQuery = doc(db, 'boards', boardId);
+        unsubscribes.push(onSnapshot(boardQuery, 
+          (doc) => setBoard({ id: doc.id, ...doc.data() } as Board),
+          (err) => { console.error(err); setError(err); }
+        ));
 
-    // --- Subscribe to Columns ---
-    const columnsQuery = query(collection(db, 'columns'), where('boardId', '==', boardId), orderBy('order'));
-    unsubscribes.push(onSnapshot(columnsQuery, (snapshot) => {
-        const cols = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Column));
-        setColumns(cols);
-    }, (err) => { console.error(err); setError(err); }));
+        // --- Subscribe to Columns ---
+        const columnsQuery = query(collection(db, 'columns'), where('boardId', '==', boardId), orderBy('order'));
+        unsubscribes.push(onSnapshot(columnsQuery, (snapshot) => {
+            const cols = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Column));
+            setColumns(cols);
+        }, (err) => { console.error(err); setError(err); }));
 
-    // --- Subscribe to Tasks ---
-    const tasksQuery = query(collection(db, 'tasks'), where('boardId', '==', boardId));
-    unsubscribes.push(onSnapshot(tasksQuery, (snapshot) => {
-        const newTasks = snapshot.docs.reduce((acc, doc) => {
-            acc[doc.id] = { id: doc.id, ...doc.data() } as Task;
-            return acc;
-        }, {} as Record<string, Task>);
-        setTasks(newTasks);
-        setIsLoading(false);
-    }, (err) => { console.error(err); setError(err); setIsLoading(false); }));
+        // --- Subscribe to Tasks ---
+        const tasksQuery = query(collection(db, 'tasks'), where('boardId', '==', boardId));
+        unsubscribes.push(onSnapshot(tasksQuery, (snapshot) => {
+            const newTasks = snapshot.docs.reduce((acc, doc) => {
+                acc[doc.id] = { id: doc.id, ...doc.data() } as Task;
+                return acc;
+            }, {} as Record<string, Task>);
+            setTasks(newTasks);
+            setIsLoading(false);
+        }, (err) => { console.error(err); setError(err); setIsLoading(false); }));
 
 
-    return () => unsubscribes.forEach(unsub => unsub());
+        return () => unsubscribes.forEach(unsub => unsub());
+    });
 
   }, [boardId, db, currentUser]);
 
