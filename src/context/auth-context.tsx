@@ -52,7 +52,7 @@ const createUserInFirestore = (db: Firestore, user: User) => {
     const nameParts = displayName.toLowerCase().split(' ').filter(n => n);
     const emailPrefix = email.split('@')[0];
     
-    // The Set ensures that all tokens are unique
+    // The Set ensures that all tokens are unique. CRITICAL FIX: Ensure full email is included.
     const searchTokens = [...new Set([...nameParts, email, emailPrefix])];
 
     setDoc(userRef, {
