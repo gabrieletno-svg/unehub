@@ -37,27 +37,24 @@ const getChannelName = (uid1: string, uid2: string) => {
 
 const searchUsers = async (db: Firestore, searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
     if (!searchTerm.trim()) return [];
-    // Normaliza o termo de busca para minúsculas
     const term = searchTerm.trim().toLowerCase();
-  
-    // Query otimizada usando 'array-contains' no campo 'searchTokens'
+
     const usersRef = collection(db, 'users');
     const q = query(usersRef, where('searchTokens', 'array-contains', term));
-  
+
     try {
-      const querySnapshot = await getDocs(q);
-      const users: UserProfile[] = [];
-      querySnapshot.forEach((doc) => {
-        const userData = { uid: doc.id, ...doc.data() } as UserProfile;
-        // Garante que o usuário atual não apareça nos resultados
-        if (userData.uid !== currentUserUid) {
-          users.push(userData);
-        }
-      });
-      return users;
+        const querySnapshot = await getDocs(q);
+        const users: UserProfile[] = [];
+        querySnapshot.forEach((doc) => {
+            const userData = { uid: doc.id, ...doc.data() } as UserProfile;
+            if (userData.uid !== currentUserUid) {
+                users.push(userData);
+            }
+        });
+        return users;
     } catch (error) {
-      console.error("Error searching users with tokens:", error);
-      return [];
+        console.error("Error searching users:", error);
+        return [];
     }
 };
 

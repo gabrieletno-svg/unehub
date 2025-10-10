@@ -48,9 +48,10 @@ const createUserInFirestore = (db: Firestore, user: User) => {
     const { displayName, photoURL } = user;
     const email = user.email?.toLowerCase() || '';
 
-    // Create search tokens
+    // Create search tokens from display name and email
     const nameTokens = displayName ? displayName.toLowerCase().split(' ').filter(n => n) : [];
     const emailPrefix = email.split('@')[0];
+    
     // The Set ensures that all tokens are unique
     const searchTokens = [...new Set([...nameTokens, email, emailPrefix])];
 
@@ -60,7 +61,7 @@ const createUserInFirestore = (db: Firestore, user: User) => {
         photoURL: photoURL || '',
         lastLogin: serverTimestamp(),
         uid: user.uid,
-        searchTokens, // Add the search tokens to the user document
+        searchTokens, // Add the generated search tokens
     }, { merge: true }).catch(error => {
         console.error("Error creating/updating user in Firestore:", error);
     });
