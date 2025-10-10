@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "ReplicatedContent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ReplicatedContent",
+      "type": "object",
+      "description": "Represents a piece of content replicated from a source URL.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the replicated content."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "description": "The URL from which the content was replicated.",
+          "format": "uri"
+        },
+        "contentType": {
+          "type": "string",
+          "description": "The type of content replicated (e.g., 'text', 'image', 'html')."
+        },
+        "contentData": {
+          "type": "string",
+          "description": "The actual replicated content data (e.g., text string, image URL, HTML code)."
+        },
+        "replicationDate": {
+          "type": "string",
+          "description": "The date and time when the content was replicated.",
+          "format": "date-time"
+        },
+        "styleData": {
+          "type": "string",
+          "description": "CSS style data replicated from the source URL."
+        }
+      },
+      "required": [
+        "id",
+        "sourceUrl",
+        "contentType",
+        "contentData",
+        "replicationDate"
+      ]
+    },
+    "ReplicationLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ReplicationLog",
+      "type": "object",
+      "description": "Represents a log entry for a content replication attempt.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the replication log entry."
+        },
+        "replicatedContentId": {
+          "type": "string",
+          "description": "Reference to ReplicatedContent. (Relationship: ReplicatedContent 1:1 ReplicationLog)"
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of the replication attempt (e.g., 'success', 'failure', 'pending')."
+        },
+        "message": {
+          "type": "string",
+          "description": "A message describing the replication attempt or any errors encountered."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp of the replication attempt.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "replicatedContentId",
+        "status",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/replicatedContent/{replicatedContentId}",
+        "definition": {
+          "entityName": "ReplicatedContent",
+          "schema": {
+            "$ref": "#/backend/entities/ReplicatedContent"
+          },
+          "description": "Stores the replicated content data. Each document represents a single piece of content replicated from a source URL.",
+          "params": [
+            {
+              "name": "replicatedContentId",
+              "description": "Unique identifier for the replicated content document."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/replicationLogs/{replicationLogId}",
+        "definition": {
+          "entityName": "ReplicationLog",
+          "schema": {
+            "$ref": "#/backend/entities/ReplicationLog"
+          },
+          "description": "Stores the logs for content replication attempts. Each document represents a single log entry for a specific replication attempt.",
+          "params": [
+            {
+              "name": "replicationLogId",
+              "description": "Unique identifier for the replication log document."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore data structure is designed to store replicated content and replication logs for the One Hub Replicator application. It prioritizes authorization independence and supports secure list operations. Since the provided information doesn't specify user-specific ownership or collaborative access, the structure assumes a relatively simple access control model where data might be managed by the application itself or a limited set of administrators (though this is not explicitly defined, the structure can easily expand to support that).  The structure separates `ReplicatedContent` and `ReplicationLog` into separate collections. Replicated content and its logs are stored independently at the root level, this design supports scalable and secure list operations without requiring complex filtering.  The design could be easily adapted to include user-specific ownership by adding a `/users/{userId}/replicatedContent/{contentId}` structure if needed."
+  }
+}
