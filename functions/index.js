@@ -62,7 +62,11 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
 
                 // Garante que o utilizador atual não apareça nos resultados
                 // e aplica o filtro de substring para maior precisão.
-                if (userId !== currentUserUid && (userData.name_normalized.includes(normalizedSearch) || userData.email_normalized.includes(normalizedSearch))) {
+                // **CORREÇÃO**: Adiciona verificação para campos potencialmente nulos.
+                const nameNormalized = userData.name_normalized || '';
+                const emailNormalized = userData.email_normalized || '';
+
+                if (userId !== currentUserUid && (nameNormalized.includes(normalizedSearch) || emailNormalized.includes(normalizedSearch))) {
                     results[userId] = {
                         uid: userId,
                         displayName: userData.displayName,
