@@ -79,31 +79,38 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
 });
 
 
-exports.syncUserIndex = functions.database.ref('/users/{userId}')
+exports.syncUserIndex = functions.firestore.document('/users/{userId}')
     .onWrite(async (change, context) => {
         const { userId } = context.params;
-        const afterData = change.after.val();
+        const afterData = change.after.data();
+        const beforeData = change.before.data();
 
+        // If user is deleted, remove from index
         if (!afterData) {
-            console.log(`Usuário ${userId} excluído. Removendo do índice.`);
-            // A remoção do índice requer o organizationId, que pode não estar disponível aqui.
-            // Para uma solução completa, seria necessário um mecanismo para buscar o ID da organização antes da exclusão.
+            const organizationId = beforeData?.organizationId;
+            if (organizationId) {
+                console.log(`Usuário ${userId} excluído da organização ${organizationId}. Removendo do índice.`);
+                const searchIndexRef = admin.database().ref(`/search_index/${organizationId}/${userId}`);
+                return searchIndexRef.remove();
+            }
             return null;
         }
 
         const { displayName, email, organizationId, photoURL } = afterData;
+
         if (!organizationId) {
             console.log(`Usuário ${userId} não possui organizationId. Índice não será criado.`);
             return null;
         }
-        
+
         const searchIndexRef = admin.database().ref(`/search_index/${organizationId}/${userId}`);
 
         const indexData = {
             name_normalized: normalizeText(displayName),
             email_normalized: normalizeText(email),
-            displayName: displayName,
-            email: email,
+            displayName: displayName || '',
+            email: email || '',
+
             photoURL: photoURL || ''
         };
 
@@ -172,3 +179,6 @@ exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *')
             return null;
         }
     });
+
+
+    

@@ -10,7 +10,7 @@
     "search_index": {
       "$organizationId": {
         ".read": "auth != null",
-        ".write": false 
+        ".write": false
       }
     },
     "chats": {
@@ -21,7 +21,14 @@
           ".indexOn": "timestamp"
         }
       }
+    },
+    "status": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
     }
   }
 }
 
+    

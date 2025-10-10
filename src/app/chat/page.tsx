@@ -1,9 +1,9 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/context/auth-context';
 import {
-  getDatabase,
   ref,
   push,
   onValue,
@@ -14,7 +14,7 @@ import {
   set as rtdbSet,
 } from 'firebase/database';
 import { getFunctions, httpsCallable, type Functions } from 'firebase/functions';
-import { doc, type Firestore, setDoc, Timestamp, updateDoc, increment, type User } from 'firebase/firestore';
+import { doc, type Firestore, setDoc, Timestamp, updateDoc, increment } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -37,19 +37,13 @@ const getChannelName = (uid1: string, uid2: string) => {
   return [uid1, uid2].sort().join('_');
 };
 
-
-// Função para buscar usuários via Cloud Function Callable
 const searchUsers = async (functions: Functions, searchTerm: string): Promise<UserProfile[]> => {
     if (!searchTerm.trim()) return [];
 
     try {
         const searchUsersFunction = httpsCallable(functions, 'searchUsersV2');
-        const result = await searchUsersFunction({
-            searchTerm,
-        });
-        
+        const result = await searchUsersFunction({ searchTerm });
         return result.data as UserProfile[];
-
     } catch (error) {
         console.error("Error calling search function:", error);
         return [];
@@ -424,3 +418,5 @@ export default function ChatPage() {
         </div>
     );
 }
+
+    
