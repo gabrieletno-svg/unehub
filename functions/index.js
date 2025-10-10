@@ -22,8 +22,8 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
     const currentUserUid = context.auth.uid;
 
     // 2. Validação Rígida de Parâmetros de Entrada
-    if (!searchTerm) {
-        throw new functions.https.HttpsError('invalid-argument', 'O parâmetro searchTerm é obrigatório.');
+    if (typeof searchTerm !== 'string' || !searchTerm.trim()) {
+        throw new functions.https.HttpsError('invalid-argument', 'O parâmetro searchTerm é obrigatório e deve ser uma string.');
     }
 
     // 3. Bloco try...catch para toda a lógica de acesso ao banco de dados
@@ -44,6 +44,7 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
 
         console.log(`Busca iniciada. ORG: ${organizationId}, Termo: ${searchTerm}`);
 
+        // Otimização: Combina as duas buscas em uma lógica mais simples.
         const nameQuery = searchIndexRef.orderByChild('name_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
         const emailQuery = searchIndexRef.orderByChild('email_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
 
@@ -56,7 +57,7 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
                 const userId = childSnapshot.key;
                 const snapData = childSnapshot.val();
 
-                // Robustez: Usa optional chaining para evitar erros com dados nulos
+                // Robustez: Usa optional chaining e fallbacks para evitar erros com dados nulos ou malformados.
                 const nameNormalized = snapData?.name_normalized || '';
                 const emailNormalized = snapData?.email_normalized || '';
 
