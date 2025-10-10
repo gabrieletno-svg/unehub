@@ -3,10 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from 'react-beautiful-dnd';
 import { useTaskStore } from '@/hooks/use-task-store';
-import { MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Plus, Trash2, UserPlus, Circle, CheckCircle, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import type { Task, Column, ColumnId } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,11 +14,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/context/auth-context';
+import { Separator } from '@/components/ui/separator';
 
 // --- Sub-components ---
 
-const TaskCard = ({ task, index, onDelete }: { task: Task; index: number; onDelete: () => void }) => {
+const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index: number; onAssign: () => void; onToggleStatus: () => void; }) => {
+  const { currentUser } = useAuth();
   if (!task) return null;
+
+  const isAssignedToMe = task.assignee === currentUser?.displayName;
 
   return (
     <Draggable draggableId={task.id} index={index}>
@@ -34,7 +39,23 @@ const TaskCard = ({ task, index, onDelete }: { task: Task; index: number; onDele
         >
           <div className="flex justify-between items-start">
             <h4 className="font-semibold text-sm text-foreground">{task.title}</h4>
-             <Button variant="ghost" size="icon" className="h-6 w-6 flex-shrink-0" onClick={onDelete}><Trash2 className="h-4 w-4 text-muted-foreground"/></Button>
+             {task.assignee ? (
+                isAssignedToMe ? (
+                    <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onToggleStatus}>
+                        {task.status === 'done' ? (
+                            <CheckCircle className="h-5 w-5 text-primary"/>
+                        ) : (
+                            <Circle className="h-5 w-5 text-muted-foreground"/>
+                        )}
+                    </Button>
+                ) : (
+                   <div/>
+                )
+            ) : (
+                <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onAssign}>
+                    <UserPlus className="h-5 w-5 text-muted-foreground hover:text-primary"/>
+                </Button>
+            )}
           </div>
           
           <div className="mt-3 flex items-center justify-between">
@@ -43,8 +64,7 @@ const TaskCard = ({ task, index, onDelete }: { task: Task; index: number; onDele
             </div>
             {task.assignee && (
                 <Avatar className="h-6 w-6">
-                    {/* Idealmente, teria um mapeamento de ID para URL da foto */}
-                    <AvatarFallback className="text-xs">{task.assignee.charAt(0)}</AvatarFallback>
+                     <AvatarFallback className="text-xs bg-muted-foreground/20">{task.assignee.charAt(0)}</AvatarFallback>
                 </Avatar>
             )}
           </div>
@@ -90,7 +110,7 @@ const AddTaskForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCa
     )
 }
 
-const TaskColumn = ({ column, tasks, onAddTask, onDeleteTask }: { column: Column; tasks: Task[]; onAddTask: (columnId: ColumnId, title: string) => void, onDeleteTask: (taskId: string, columnId: ColumnId) => void }) => {
+const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus }: { column: Column; tasks: Task[]; onAddTask: (columnId: ColumnId, title: string) => void, onAssignTask: (taskId: string) => void; onToggleTaskStatus: (taskId: string, currentStatus: Task['status']) => void; }) => {
   const [isAdding, setIsAdding] = useState(false);
   
   const handleAdd = (title: string) => {
@@ -119,7 +139,13 @@ const TaskColumn = ({ column, tasks, onAddTask, onDeleteTask }: { column: Column
                 )}
             >
                 {tasks.map((task, index) => (
-                <TaskCard key={task.id} task={task} index={index} onDelete={() => onDeleteTask(task.id, column.id)} />
+                    <TaskCard 
+                        key={task.id} 
+                        task={task} 
+                        index={index} 
+                        onAssign={() => onAssignTask(task.id)}
+                        onToggleStatus={() => onToggleTaskStatus(task.id, task.status)}
+                    />
                 ))}
                 {provided.placeholder}
             </div>
@@ -143,7 +169,8 @@ const TaskColumn = ({ column, tasks, onAddTask, onDeleteTask }: { column: Column
 // --- Main Page Component ---
 
 export default function TasksPage() {
-  const { board, columns, tasks, isLoading, moveTask, addTask, deleteTask, createBoard } = useTaskStore('default');
+  const { board, columns, tasks, isLoading, moveTask, addTask, updateTask, createBoard } = useTaskStore('default');
+  const { currentUser } = useAuth();
   const [isClient, setIsClient] = useState(false);
   const [isBoardDialogOpen, setIsBoardDialogOpen] = useState(false);
   const [newBoardTitle, setNewBoardTitle] = useState('');
@@ -181,71 +208,147 @@ export default function TasksPage() {
     moveTask(draggableId, source, destination);
   };
   
+  const handleAssignTask = async (taskId: string) => {
+    if (!currentUser) return;
+    try {
+        await updateTask(taskId, { assignee: currentUser.displayName || 'Utilizador', status: 'todo' });
+        toast({ title: "Tarefa assumida!", description: "A tarefa foi movida para o seu quadro 'A Fazer'." });
+    } catch(e) {
+        toast({ variant: "destructive", title: "Erro ao assumir tarefa." });
+    }
+  }
+
+  const handleToggleTaskStatus = async (taskId: string, currentStatus: Task['status']) => {
+    const newStatus = currentStatus === 'done' ? 'in-progress' : 'done';
+     try {
+        await updateTask(taskId, { status: newStatus });
+        toast({ title: `Tarefa movida para '${newStatus === 'done' ? 'Concluído' : 'Em Progresso'}'`});
+    } catch(e) {
+        toast({ variant: "destructive", title: "Erro ao atualizar tarefa." });
+    }
+  }
+  
   const orderedColumns = board?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [];
 
+  const myTasks = Object.values(tasks).filter(task => task.assignee === currentUser?.displayName);
+  const myTasksTodo = myTasks.filter(t => t.status === 'todo');
+  const myTasksInProgress = myTasks.filter(t => t.status === 'in-progress');
+  const myTasksDone = myTasks.filter(t => t.status === 'done');
+
   return (
-    <div className="flex flex-col h-full overflow-hidden p-4 md:p-6 lg:p-8 bg-background">
-      <header className="mb-6">
-          {isLoading || !board ? (
-            <Skeleton className="h-10 w-64"/>
-          ) : (
-            <h1 className="text-3xl font-bold text-foreground">
-                {board?.title || 'Carregando Mural...'}
-            </h1>
-          )}
-      </header>
+    <div className="flex flex-col h-full overflow-hidden bg-background">
+      <div className="p-4 md:p-6 lg:p-8">
+        <header className="mb-6">
+            {isLoading || !board ? (
+              <Skeleton className="h-10 w-64"/>
+            ) : (
+              <h1 className="text-3xl font-bold text-foreground">
+                  {board?.title || 'Carregando Mural...'}
+              </h1>
+            )}
+        </header>
+        
+        {isClient && (
+          <DragDropContext onDragEnd={onDragEnd}>
+              <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 -mx-4 px-4">
+                  <div className="flex gap-4 items-start h-full">
+                      {isLoading ? (
+                          [1,2,3].map(i => (
+                              <div key={i} className="w-80 flex-shrink-0">
+                                  <Skeleton className="h-8 w-full mb-4"/>
+                                  <Skeleton className="h-24 w-full mb-3"/>
+                                  <Skeleton className="h-24 w-full mb-3"/>
+                              </div>
+                          ))
+                      ) : (
+                          orderedColumns.map(col => {
+                              const columnTasks = col.taskIds.map(taskId => tasks[taskId]).filter(Boolean);
+                              return (
+                                <TaskColumn 
+                                    key={col.id} 
+                                    column={col} 
+                                    tasks={columnTasks} 
+                                    onAddTask={addTask}
+                                    onAssignTask={handleAssignTask}
+                                    onToggleTaskStatus={handleToggleTaskStatus}
+                                />
+                              );
+                          })
+                      )}
+                      <div className='flex-shrink-0'>
+                          <Dialog open={isBoardDialogOpen} onOpenChange={setIsBoardDialogOpen}>
+                              <DialogTrigger asChild>
+                                  <Button variant="outline" className="w-80 bg-card/80 hover:bg-accent">
+                                      <Plus className="h-4 w-4 mr-2"/>
+                                      Criar novo mural
+                                  </Button>
+                              </DialogTrigger>
+                              <DialogContent>
+                                  <DialogHeader>
+                                      <DialogTitle>Criar Novo Mural</DialogTitle>
+                                      <DialogDescription>Dê um nome ao seu novo mural de projeto.</DialogDescription>
+                                  </DialogHeader>
+                                  <div className='py-4'>
+                                      <Label htmlFor='board-title'>Título do Mural</Label>
+                                      <Input 
+                                          id="board-title"
+                                          value={newBoardTitle}
+                                          onChange={(e) => setNewBoardTitle(e.target.value)}
+                                          placeholder='Ex: Marketing Q3'
+                                      />
+                                  </div>
+                                  <DialogFooter>
+                                      <Button variant="ghost" onClick={() => setIsBoardDialogOpen(false)}>Cancelar</Button>
+                                      <Button onClick={handleCreateBoard}>Criar</Button>
+                                  </DialogFooter>
+                              </DialogContent>
+                          </Dialog>
+                      </div>
+                  </div>
+              </div>
+          </DragDropContext>
+        )}
+      </div>
       
-       {isClient && (
-        <DragDropContext onDragEnd={onDragEnd}>
-            <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4">
-                <div className="flex gap-4 items-start h-full">
-                    {isLoading ? (
-                        [1,2,3].map(i => (
-                            <div key={i} className="w-80 flex-shrink-0">
-                                <Skeleton className="h-8 w-full mb-4"/>
-                                <Skeleton className="h-24 w-full mb-3"/>
-                                <Skeleton className="h-24 w-full mb-3"/>
-                            </div>
-                        ))
-                    ) : (
-                        orderedColumns.map(col => {
-                            const columnTasks = col.taskIds.map(taskId => tasks[taskId]).filter(Boolean);
-                            return <TaskColumn key={col.id} column={col} tasks={columnTasks} onAddTask={addTask} onDeleteTask={deleteTask} />;
-                        })
-                    )}
-                     <div className='flex-shrink-0'>
-                        <Dialog open={isBoardDialogOpen} onOpenChange={setIsBoardDialogOpen}>
-                            <DialogTrigger asChild>
-                                <Button variant="outline" className="w-80 bg-card/80 hover:bg-accent">
-                                    <Plus className="h-4 w-4 mr-2"/>
-                                    Criar novo mural
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                                <DialogHeader>
-                                    <DialogTitle>Criar Novo Mural</DialogTitle>
-                                    <DialogDescription>Dê um nome ao seu novo mural de projeto.</DialogDescription>
-                                </DialogHeader>
-                                <div className='py-4'>
-                                    <Label htmlFor='board-title'>Título do Mural</Label>
-                                    <Input 
-                                        id="board-title"
-                                        value={newBoardTitle}
-                                        onChange={(e) => setNewBoardTitle(e.target.value)}
-                                        placeholder='Ex: Marketing Q3'
-                                    />
-                                </div>
-                                <DialogFooter>
-                                    <Button variant="ghost" onClick={() => setIsBoardDialogOpen(false)}>Cancelar</Button>
-                                    <Button onClick={handleCreateBoard}>Criar</Button>
-                                </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
+      {/* Personal Productivity Dashboard */}
+       <div className="sticky bottom-0 left-0 right-0 mt-auto border-t border-border bg-background/95 backdrop-blur-sm p-4">
+         <div className='max-w-7xl mx-auto'>
+            <div className="flex items-center gap-2 mb-4">
+               <Target className="w-6 h-6 text-primary"/>
+               <h2 className="text-xl font-semibold">Meu Quadro de Produtividade</h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* A Fazer */}
+                <div className='bg-card/50 rounded-lg p-3'>
+                    <h3 className='font-semibold mb-2 px-1'>A Fazer ({myTasksTodo.length})</h3>
+                    <div className='space-y-2'>
+                        {myTasksTodo.length > 0 ? myTasksTodo.map(task => (
+                            <div key={task.id} className="p-2 bg-card rounded-md shadow-sm text-sm">{task.title}</div>
+                        )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
+                    </div>
+                </div>
+                 {/* Em Progresso */}
+                <div className='bg-card/50 rounded-lg p-3'>
+                    <h3 className='font-semibold mb-2 px-1'>Em Progresso ({myTasksInProgress.length})</h3>
+                     <div className='space-y-2'>
+                        {myTasksInProgress.length > 0 ? myTasksInProgress.map(task => (
+                            <div key={task.id} className="p-2 bg-card rounded-md shadow-sm text-sm">{task.title}</div>
+                        )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
+                    </div>
+                </div>
+                 {/* Concluído */}
+                <div className='bg-card/50 rounded-lg p-3'>
+                    <h3 className='font-semibold mb-2 px-1'>Concluído ({myTasksDone.length})</h3>
+                     <div className='space-y-2'>
+                        {myTasksDone.length > 0 ? myTasksDone.map(task => (
+                            <div key={task.id} className="p-2 bg-card rounded-md shadow-sm text-sm text-muted-foreground line-through">{task.title}</div>
+                        )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
                     </div>
                 </div>
             </div>
-        </DragDropContext>
-       )}
+         </div>
+       </div>
+
     </div>
   );
 }

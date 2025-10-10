@@ -57,10 +57,12 @@ export type Task = {
   title: string;
   description?: string;
   order: number;
-  assignee?: string;
+  assignee: string | null;
+  status: 'todo' | 'in-progress' | 'done';
   tags?: string[];
   dueDate?: Timestamp;
   createdAt: Timestamp;
+  lastModified?: Timestamp;
   uid: string; // ID do criador
 };
 

@@ -13,7 +13,6 @@ import {
   addDoc,
   deleteDoc,
   updateDoc,
-  getDoc,
   getDocFromServer,
 } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
@@ -36,7 +35,7 @@ type TaskStore = {
   createBoard: (title: string) => Promise<void>;
 };
 
-const seedDemoData = async (db: any, userId: string) => {
+const seedDemoData = async (db: any, userId: string, displayName: string) => {
   const boardId = 'default';
   const boardRef = doc(db, 'boards', boardId);
 
@@ -81,15 +80,14 @@ const seedDemoData = async (db: any, userId: string) => {
 
   // 3. Create Tasks
   const tasksData = [
-      { columnId: 'todo', title: 'Desenvolver a página de login e autenticação', assignee: 'User' },
-      { columnId: 'todo', title: 'Criar o design inicial do dashboard principal', assignee: 'User' },
-      { columnId: 'todo', title: 'Configurar a estrutura da base de dados no Firestore' },
-      { columnId: 'in-progress', title: 'Implementar a funcionalidade de chat em tempo real', assignee: 'User' },
-      { columnId: 'in-progress', title: 'Desenvolver a API para o LiveKit' },
-      { columnId: 'done', title: 'Definir a identidade visual e o tema da aplicação' },
+      { columnId: 'todo', title: 'Desenvolver a página de login e autenticação', assignee: displayName, status: 'todo' },
+      { columnId: 'todo', title: 'Criar o design inicial do dashboard principal', assignee: null, status: 'todo' },
+      { columnId: 'todo', title: 'Configurar a estrutura da base de dados no Firestore', assignee: null, status: 'todo' },
+      { columnId: 'in-progress', title: 'Implementar a funcionalidade de chat em tempo real', assignee: displayName, status: 'in-progress'},
+      { columnId: 'in-progress', title: 'Desenvolver a API para o LiveKit', assignee: null, status: 'todo' },
+      { columnId: 'done', title: 'Definir a identidade visual e o tema da aplicação', assignee: displayName, status: 'done' },
   ];
 
-  const userDisplayName = "User";
   const taskPromises = tasksData.map(async (task, index) => {
     const taskRef = doc(collection(db, 'tasks'));
     const taskPayload: Omit<Task, 'id'> = {
@@ -99,7 +97,8 @@ const seedDemoData = async (db: any, userId: string) => {
       order: index,
       createdAt: serverTimestamp() as any,
       uid: userId,
-      assignee: task.assignee === 'User' ? userDisplayName : undefined
+      assignee: task.assignee,
+      status: task.status as Task['status'],
     };
     batch.set(taskRef, taskPayload);
     
@@ -168,7 +167,7 @@ export function useTaskStore(boardId: string): TaskStore {
 
     const initializeBoard = async () => {
       try {
-        await seedDemoData(db, currentUser.uid);
+        await seedDemoData(db, currentUser.uid, currentUser.displayName || 'Utilizador');
       } catch (err) {
         console.error("Failed to seed demo data. This can happen when offline.", err);
         // Don't throw, just log the error. The listeners will still be set up.
@@ -199,6 +198,8 @@ export function useTaskStore(boardId: string): TaskStore {
       order: column.taskIds.length,
       createdAt: serverTimestamp() as any,
       uid: currentUser.uid,
+      status: 'todo', // Default personal status
+      assignee: null,
     };
     batch.set(newTaskRef, newTask);
 
@@ -213,7 +214,7 @@ export function useTaskStore(boardId: string): TaskStore {
   const updateTask = async (taskId: string, updates: Partial<Task>) => {
     if (!db) return;
     const taskRef = doc(db, 'tasks', taskId);
-    await updateDoc(taskRef, updates);
+    await updateDoc(taskRef, {...updates, lastModified: serverTimestamp()});
   }
 
   const deleteTask = async (taskId: string, columnId: ColumnId) => {
