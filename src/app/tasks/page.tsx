@@ -78,10 +78,10 @@ const TaskCard = ({ task, onOpenDetail }: { task: Task, onOpenDetail: (task: Tas
                         )}
                     </div>
                     
-                    <Avatar className="h-6 w-6">
-                        <AvatarImage src={currentUser?.photoURL || undefined} />
-                        <AvatarFallback className='text-xs'>{currentUser?.displayName?.charAt(0)}</AvatarFallback>
-                    </Avatar>
+                     {task.assignee && <Avatar className="h-6 w-6">
+                        {/* A foto do responsável viria aqui se estivesse disponível */}
+                        <AvatarFallback className='text-xs'>{task.assignee.charAt(0)}</AvatarFallback>
+                    </Avatar>}
                 </div>
             </CardContent>
         </Card>
@@ -157,7 +157,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
     const handleAssignToSelf = () => {
         if (!currentUser) return;
         const activityLog = { text: `assumiu a tarefa.`, timestamp: Timestamp.now(), user: currentUser.displayName || 'Desconhecido' };
-        onUpdate(task.id, { assignee: currentUser.displayName, column: 'todo' }, activityLog);
+        onUpdate(task.id, { assignee: currentUser.displayName }, activityLog);
     }
     
     const checklistProgress = useMemo(() => {
@@ -453,6 +453,9 @@ export default function TasksPage() {
     } else { // Moving to a different column
         const sourceColumn = columns[sourceColId];
         const destColumn = columns[destColId];
+        const movedTask = sourceColumn.tasks.find(t => t.id === draggableId);
+
+        if (!movedTask) return;
 
         // Update moved task
         const taskRef = doc(db, 'tasks', draggableId);
