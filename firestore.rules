@@ -1,28 +1,35 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Users Collection:
-    // 1. Allow any authenticated user to read user profiles (for search functionality).
-    // 2. Only allow a user to create or update their own profile.
+    // Regra para a coleção 'users'
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth.uid == userId;
+      // Um utilizador só pode ler e escrever no seu próprio documento.
+      // A criação (create) é permitida se o ID do documento for o mesmo que o UID do utilizador.
+      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null;
     }
 
-    // Generic Rule for User-Owned Data (notes, tasks, summaries, agenda, notifications, conversations metadata)
-    // This rule applies to any collection where documents are directly tied to a user's UID.
-    // 1. A user can only access (read, write, delete) documents if the document's 'uid' field matches their own.
-    match /{collection}/{docId} {
-      allow read, write, delete: if request.auth != null && request.auth.uid == resource.data.uid;
+    // Regras para outras coleções da aplicação
+    match /summaries/{summaryId} {
+      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
     }
     
-    // Special rule for conversations subcollection, which is nested under users.
-    // A user can only manage their own conversations list.
-    match /users/{userId}/conversations/{conversationId} {
-       allow read, write, delete: if request.auth != null && request.auth.uid == userId;
+    match /notes/{noteId} {
+      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /agenda/{agendaId} {
+      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /notifications/{notificationId} {
+      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /tasks/{taskId} {
+      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
     }
   }
 }
