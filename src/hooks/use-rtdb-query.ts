@@ -11,6 +11,8 @@ export function useRTDBQuery<T>(query: Query | null) {
   const [error, setError] = useState<Error | null>(null);
   const { toast } = useToast();
 
+  // O uso do useMemoFirebase previne a recriação da subscrição ao RTDB
+  // a cada re-renderização, um ganho crítico de performance para o chat.
   const memoizedQuery = useMemoFirebase(() => query, [query]);
 
   useEffect(() => {
