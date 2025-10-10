@@ -1,4 +1,5 @@
 
+
 import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
@@ -51,6 +52,8 @@ export type Notification = {
 
 // --- Tipos para o Quadro de Tarefas (Kanban) ---
 
+export type BoardVisibility = 'workspace' | 'private';
+
 export type Task = {
   id: string;
   boardId: string;
@@ -83,6 +86,7 @@ export type Board = {
     creatorId: string;
     createdAt: Timestamp;
     columnOrder: ColumnId[];
+    visibility: BoardVisibility;
 }
 
 // --- Tipos para o Chat com Firebase ---

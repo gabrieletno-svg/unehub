@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -19,7 +20,7 @@ import {
   FieldValue,
 } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
-import type { Task, Column, Board, ColumnId } from '@/lib/types';
+import type { Task, Column, Board, ColumnId, BoardVisibility } from '@/lib/types';
 
 type TaskStore = {
   quadro: Board | null;
@@ -35,7 +36,7 @@ type TaskStore = {
     source: { droppableId: ColumnId; index: number },
     destination: { droppableId: ColumnId; index: number }
   ) => Promise<void>;
-  createQuadro: (title: string) => Promise<void>;
+  createQuadro: (title: string, visibility: BoardVisibility) => Promise<void>;
   updateTaskStatus: (taskId: string, currentStatus: Task['status']) => Promise<void>;
   addColumn: (title: string) => Promise<void>;
 };
@@ -281,7 +282,7 @@ export function useTaskStore(quadroId: string): TaskStore {
     }
   };
 
-  const createQuadro = async (title: string) => {
+  const createQuadro = async (title: string, visibility: BoardVisibility) => {
       if (!db || !currentUser) return;
       
       await runTransaction(db, async (transaction) => {
@@ -292,12 +293,12 @@ export function useTaskStore(quadroId: string): TaskStore {
             throw new Error("Um quadro com o ID 'default' já existe.");
         }
 
-        const newQuadroData = {
-            id: 'default',
+        const newQuadroData: Omit<Board, 'id'> = {
             title,
             creatorId: currentUser.uid,
-            createdAt: serverTimestamp(),
+            createdAt: serverTimestamp() as any,
             columnOrder: [],
+            visibility,
         };
         transaction.set(newQuadroRef, newQuadroData);
       });

@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -9,13 +10,21 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import type { Task, Column, ColumnId } from '@/lib/types';
+import type { Task, Column, ColumnId, BoardVisibility } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/auth-context';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+
 
 // --- Sub-components ---
 
@@ -223,6 +232,7 @@ export default function TasksPage() {
   const [isClient, setIsClient] = useState(false);
   const [isQuadroDialogOpen, setIsQuadroDialogOpen] = useState(false);
   const [newQuadroTitle, setNewQuadroTitle] = useState('');
+  const [newQuadroVisibility, setNewQuadroVisibility] = useState<BoardVisibility>('private');
   const [isAddingList, setIsAddingList] = useState(false);
   const [isAddingFirstTask, setIsAddingFirstTask] = useState(false);
   const { toast } = useToast();
@@ -237,9 +247,10 @@ export default function TasksPage() {
           return;
       }
       try {
-          await createQuadro(newQuadroTitle);
+          await createQuadro(newQuadroTitle, newQuadroVisibility);
           toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
           setNewQuadroTitle('');
+          setNewQuadroVisibility('private');
           setIsQuadroDialogOpen(false);
       } catch (error) {
           console.error("Error creating quadro:", error);
@@ -376,16 +387,31 @@ export default function TasksPage() {
                                 <DialogContent>
                                     <DialogHeader>
                                         <DialogTitle>Criar Novo Quadro</DialogTitle>
-                                        <DialogDescription>Dê um nome ao seu novo quadro de projeto.</DialogDescription>
+                                        <DialogDescription>Dê um nome e defina a visibilidade para o seu novo quadro.</DialogDescription>
                                     </DialogHeader>
-                                    <div className='py-4'>
-                                        <Label htmlFor="board-title" className="sr-only">Título do Quadro</Label>
-                                        <Input 
-                                            id="board-title"
-                                            value={newQuadroTitle}
-                                            onChange={(e) => setNewQuadroTitle(e.target.value)}
-                                            placeholder='Ex: Marketing Q3'
-                                        />
+                                    <div className='py-4 space-y-4'>
+                                        <div>
+                                            <Label htmlFor="board-title">Título do quadro *</Label>
+                                            <Input 
+                                                id="board-title"
+                                                value={newQuadroTitle}
+                                                onChange={(e) => setNewQuadroTitle(e.target.value)}
+                                                placeholder='Ex: Marketing Q3'
+                                                className="mt-2"
+                                            />
+                                        </div>
+                                        <div>
+                                            <Label htmlFor="board-visibility">Visibilidade</Label>
+                                            <Select value={newQuadroVisibility} onValueChange={(value) => setNewQuadroVisibility(value as BoardVisibility)}>
+                                                <SelectTrigger id="board-visibility" className="mt-2">
+                                                    <SelectValue placeholder="Selecione a visibilidade" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="private">Particular</SelectItem>
+                                                    <SelectItem value="workspace">Área de Trabalho</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
                                     </div>
                                     <DialogFooter>
                                         <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
