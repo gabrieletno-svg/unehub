@@ -25,18 +25,19 @@ const normalizeText = (text) => {
  * Implementa busca por prefixo no RTDB e filtro de substring em memória.
  */
 exports.searchUsersV2 = functions.https.onRequest(async (req, res) => {
-    // 1. Definição do CORS
-    res.set('Access-Control-Allow-Origin', '*'); // Permite qualquer domínio
+    // 1. Definição do CORS para permitir pedidos de qualquer origem.
+    res.set('Access-Control-Allow-Origin', '*');
     res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.set('Access-Control-Allow-Headers', 'Content-Type');
 
-    // 2. Lógica para lidar com pre-flight requests (OPTIONS)
+    // 2. Lógica para lidar com pre-flight requests (OPTIONS) do browser.
+    // O browser envia um pedido OPTIONS antes do POST para verificar as permissões de CORS.
     if (req.method === 'OPTIONS') {
         res.status(204).send('');
         return;
     }
 
-    // 3. A lógica de busca real continua aqui...
+    // 3. A lógica de busca real continua aqui, para pedidos que não são OPTIONS.
     if (req.method !== 'POST') {
         return res.status(405).send('Method Not Allowed');
     }
@@ -51,26 +52,28 @@ exports.searchUsersV2 = functions.https.onRequest(async (req, res) => {
     const searchIndexRef = admin.database().ref(`/search_index/${organizationId}`);
 
     try {
-        // Consulta por nome normalizado
+        // Consulta por nome normalizado (busca por prefixo)
         const nameQuery = searchIndexRef.orderByChild('name_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
-        // Consulta por email normalizado
+        // Consulta por email normalizado (busca por prefixo)
         const emailQuery = searchIndexRef.orderByChild('email_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
 
         const [nameSnapshot, emailSnapshot] = await Promise.all([nameQuery, emailQuery]);
 
         const results = {};
 
+        // Função para processar os snapshots e aplicar o filtro de substring
         const processSnapshot = (snapshot) => {
             snapshot.forEach(childSnapshot => {
                 const userId = childSnapshot.key;
                 const userData = childSnapshot.val();
 
-                // Aplica filtro de substring e exclui o usuário atual
+                // Garante que o utilizador atual não apareça nos resultados
+                // e aplica o filtro de substring para maior precisão.
                 if (userId !== currentUserUid && (userData.name_normalized.includes(normalizedSearch) || userData.email_normalized.includes(normalizedSearch))) {
                     results[userId] = {
                         uid: userId,
-                        displayName: userData.displayName, // Retorna o nome de exibição original
-                        email: userData.email, // Retorna o e-mail original
+                        displayName: userData.displayName,
+                        email: userData.email,
                         photoURL: userData.photoURL || ''
                     };
                 }
@@ -100,9 +103,9 @@ exports.syncUserIndex = functions.database.ref('/users/{userId}')
         // Se o usuário foi excluído, remove do índice
         if (!afterData) {
             console.log(`Usuário ${userId} excluído. Removendo do índice.`);
-            // Precisamos do organizationId, que pode não estar disponível na exclusão.
-            // Para uma implementação robusta, seria necessário buscar o ID da org antes da deleção.
-            // Por simplicidade aqui, focamos na criação/atualização.
+            // A exclusão do índice requer o organizationId, que pode não estar disponível aqui.
+            // Para uma solução completa, seria necessário um mecanismo para buscar o ID da organização antes da exclusão.
+            // Por simplicidade, o foco é na criação e atualização.
             return null;
         }
 
@@ -117,8 +120,8 @@ exports.syncUserIndex = functions.database.ref('/users/{userId}')
         const indexData = {
             name_normalized: normalizeText(displayName),
             email_normalized: normalizeText(email),
-            displayName: displayName, // Armazena o nome original para exibição
-            email: email, // Armazena o email original
+            displayName: displayName,
+            email: email,
             photoURL: photoURL || ''
         };
 
