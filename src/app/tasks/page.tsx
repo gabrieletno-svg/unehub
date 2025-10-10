@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from 'react-beautiful-dnd';
 import { useTaskStore } from '@/hooks/use-task-store';
 import { Plus, UserPlus, Circle, CheckCircle, Target } from 'lucide-react';
@@ -86,7 +86,7 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
 };
 
 
-const AddTaskForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCancel: () => void }) => {
+const AddCardForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCancel: () => void }) => {
     const [title, setTitle] = useState('');
     const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -121,6 +121,43 @@ const AddTaskForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCa
     )
 }
 
+const AddListForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCancel: () => void }) => {
+  const [title, setTitle] = useState('');
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const handleAdd = () => {
+    if (title.trim()) {
+      onAdd(title.trim());
+      setTitle('');
+    }
+  };
+
+  return (
+    <div className="w-80 flex-shrink-0 bg-accent/40 rounded-xl p-2">
+      <Input
+        ref={inputRef}
+        value={title}
+        onChange={e => setTitle(e.target.value)}
+        placeholder="Insira o título da lista..."
+        className="mb-2 bg-card border-border/80"
+        onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAdd())}
+        onBlur={onCancel} // Cancels if the user clicks away
+      />
+      <div className="flex items-center gap-2">
+        <Button onClick={handleAdd} size="sm">Adicionar Lista</Button>
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onCancel}>
+          <Plus className="h-4 w-4 rotate-45" />
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+
 const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus }: { column: Column; tasks: Task[]; onAddTask: (columnId: ColumnId, title: string) => void, onAssignTask: (taskId: string) => void; onToggleTaskStatus: (taskId: string, currentStatus: Task['status']) => void; }) => {
   const [isAdding, setIsAdding] = useState(false);
   const [isClient, setIsClient] = useState(false);
@@ -128,7 +165,7 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
     setIsClient(true);
   }, []);
   
-  const handleAdd = (title: string) => {
+  const handleAddCard = (title: string) => {
       onAddTask(column.id, title);
       setIsAdding(false);
   }
@@ -165,7 +202,7 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
         </Droppable>
         
         {isAdding ? (
-            <AddTaskForm onAdd={handleAdd} onCancel={() => setIsAdding(false)}/>
+            <AddCardForm onAdd={handleAddCard} onCancel={() => setIsAdding(false)}/>
         ) : (
             <Button variant="ghost" className="w-full justify-start mt-2" onClick={() => setIsAdding(true)}>
             <Plus className="h-4 w-4 mr-2" />
@@ -181,32 +218,46 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
 // --- Main Page Component ---
 
 export default function TasksPage() {
-  const { board, columns, tasks, isLoading, moveTask, addTask, updateTask, createBoard, updateTaskStatus } = useTaskStore('default');
+  const { quadro, columns, tasks, isLoading, moveTask, addTask, updateTask, createQuadro, updateTaskStatus, addColumn } = useTaskStore('default');
   const { currentUser } = useAuth();
   const [isClient, setIsClient] = useState(false);
-  const [isBoardDialogOpen, setIsBoardDialogOpen] = useState(false);
-  const [newBoardTitle, setNewBoardTitle] = useState('');
+  const [isQuadroDialogOpen, setIsQuadroDialogOpen] = useState(false);
+  const [newQuadroTitle, setNewQuadroTitle] = useState('');
+  const [isAddingList, setIsAddingList] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
     setIsClient(true);
   }, []);
   
-  const handleCreateBoard = async () => {
-      if (!newBoardTitle.trim()) {
-          toast({ variant: 'destructive', title: 'O título do mural é obrigatório.'});
+  const handleCreateQuadro = async () => {
+      if (!newQuadroTitle.trim()) {
+          toast({ variant: 'destructive', title: 'O título do quadro é obrigatório.'});
           return;
       }
       try {
-          await createBoard(newBoardTitle);
-          toast({ title: `Mural "${newBoardTitle}" criado com sucesso!`});
-          setNewBoardTitle('');
-          setIsBoardDialogOpen(false);
+          await createQuadro(newQuadroTitle);
+          toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
+          setNewQuadroTitle('');
+          setIsQuadroDialogOpen(false);
       } catch (error) {
-          console.error("Error creating board:", error);
-          toast({ variant: 'destructive', title: 'Erro ao criar mural.'});
+          console.error("Error creating quadro:", error);
+          toast({ variant: 'destructive', title: 'Erro ao criar quadro.'});
       }
   }
+
+  const handleAddColumn = async (title: string) => {
+    if (!title.trim() || !quadro) return;
+    try {
+      await addColumn(title);
+      toast({ title: `Lista "${title}" adicionada.` });
+      setIsAddingList(false);
+    } catch (error) {
+      console.error("Error adding column:", error);
+      toast({ variant: 'destructive', title: 'Erro ao adicionar lista.' });
+    }
+  };
+
 
   const onDragEnd = (result: DropResult) => {
     const { destination, source, draggableId } = result;
@@ -235,7 +286,7 @@ export default function TasksPage() {
     }
   }
   
-  const orderedColumns = board?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [];
+  const orderedColumns = quadro?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [];
   const tasksArray = React.useMemo(() => Object.values(tasks), [tasks]);
   const myTasks = React.useMemo(() => tasksArray.filter(task => task.assignee === currentUser?.displayName), [tasksArray, currentUser]);
   const myTasksTodo = React.useMemo(() => myTasks.filter(t => t.status === 'todo'), [myTasks]);
@@ -246,11 +297,11 @@ export default function TasksPage() {
     <div className="flex flex-col h-full overflow-hidden bg-background">
       <div className="p-4 md:p-6 lg:p-8">
         <header className="mb-6">
-            {isLoading && !board ? (
+            {isLoading && !quadro ? (
               <Skeleton className="h-10 w-64 rounded-lg"/>
-            ) : board ? (
+            ) : quadro ? (
               <h1 className="text-3xl font-bold text-foreground">
-                  {board?.title}
+                  {quadro?.title}
               </h1>
             ) : null}
         </header>
@@ -281,71 +332,71 @@ export default function TasksPage() {
                                 />
                               );
                           })
-                      ) : !isLoading && (
+                      ) : !isLoading && quadro ? (
+                         <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full">
+                            <h3 className="text-lg font-semibold text-foreground mb-4">Este quadro está vazio</h3>
+                            <p className="text-sm max-w-sm mx-auto">Comece por adicionar a sua primeira lista de tarefas para organizar o seu trabalho.</p>
+                             <Button className="mt-6" variant="outline" onClick={() => setIsAddingList(true)}>
+                                <Plus className="h-4 w-4 mr-2"/>
+                                Adicionar uma lista
+                            </Button>
+                        </div>
+                      )
+                      
+                      : !isLoading && !quadro && (
                         <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full w-full">
-                            <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu espaço de trabalho</h3>
-                            <p className="text-sm max-w-sm mx-auto">Comece por criar o seu primeiro mural para organizar projetos, tarefas e ideias.</p>
-                            <Dialog open={isBoardDialogOpen} onOpenChange={setIsBoardDialogOpen}>
+                           <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu Mural</h3>
+                            <p className="text-sm max-w-sm mx-auto">Comece por criar o seu primeiro quadro para organizar projetos, tarefas e ideias.</p>
+                            <Dialog open={isQuadroDialogOpen} onOpenChange={setIsQuadroDialogOpen}>
                                 <DialogTrigger asChild>
                                      <Button className="mt-6">
                                         <Plus className="h-4 w-4 mr-2"/>
-                                        Criar Novo Mural
+                                        Criar Novo Quadro
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent>
                                     <DialogHeader>
-                                        <DialogTitle>Criar Novo Mural</DialogTitle>
-                                        <DialogDescription>Dê um nome ao seu novo mural de projeto.</DialogDescription>
+                                        <DialogTitle>Criar Novo Quadro</DialogTitle>
+                                        <DialogDescription>Dê um nome ao seu novo quadro de projeto.</DialogDescription>
                                     </DialogHeader>
                                     <div className='py-4'>
-                                        <Label htmlFor='board-title' className="sr-only">Título do Mural</Label>
+                                        <Label htmlFor='board-title' className="sr-only">Título do Quadro</Label>
                                         <Input 
                                             id="board-title"
-                                            value={newBoardTitle}
-                                            onChange={(e) => setNewBoardTitle(e.target.value)}
+                                            value={newQuadroTitle}
+                                            onChange={(e) => setNewQuadroTitle(e.target.value)}
                                             placeholder='Ex: Marketing Q3'
                                         />
                                     </div>
                                     <DialogFooter>
                                         <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
-                                        <Button onClick={handleCreateBoard}>Criar</Button>
+                                        <Button onClick={handleCreateQuadro}>Criar</Button>
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
                         </div>
                       )}
 
-                        {orderedColumns.length > 0 && (
+                        {quadro && (
                           <div className='flex-shrink-0'>
-                              <Dialog open={isBoardDialogOpen} onOpenChange={setIsBoardDialogOpen}>
-                                  <DialogTrigger asChild>
-                                      <Button variant="outline" className="w-80 bg-card/80 hover:bg-accent">
-                                          <Plus className="h-4 w-4 mr-2"/>
-                                          Criar novo mural
-                                      </Button>
-                                  </DialogTrigger>
-                                  <DialogContent>
-                                      <DialogHeader>
-                                          <DialogTitle>Criar Novo Mural</DialogTitle>
-                                          <DialogDescription>Dê um nome ao seu novo mural de projeto.</DialogDescription>
-                                      </DialogHeader>
-                                      <div className='py-4'>
-                                          <Label htmlFor='board-title-dialog' className="sr-only">Título do Mural</Label>
-                                          <Input 
-                                              id="board-title-dialog"
-                                              value={newBoardTitle}
-                                              onChange={(e) => setNewBoardTitle(e.target.value)}
-                                              placeholder='Ex: Marketing Q3'
-                                          />
-                                      </div>
-                                      <DialogFooter>
-                                          <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
-                                          <Button onClick={handleCreateBoard}>Criar</Button>
-                                      </DialogFooter>
-                                  </DialogContent>
-                              </Dialog>
+                            {isAddingList ? (
+                              <AddListForm
+                                onAdd={handleAddColumn}
+                                onCancel={() => setIsAddingList(false)}
+                              />
+                            ) : (
+                              <Button
+                                variant="outline"
+                                className="w-80 bg-card/80 hover:bg-accent"
+                                onClick={() => setIsAddingList(true)}
+                              >
+                                <Plus className="h-4 w-4 mr-2" />
+                                Adicionar outra lista
+                              </Button>
+                            )}
                           </div>
                         )}
+
                   </div>
               </div>
           </DragDropContext>
