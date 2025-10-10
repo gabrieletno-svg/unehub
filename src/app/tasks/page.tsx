@@ -243,7 +243,7 @@ export default function TasksPage() {
               <Skeleton className="h-10 w-64"/>
             ) : (
               <h1 className="text-3xl font-bold text-foreground">
-                  {board?.title || 'Carregando Mural...'}
+                  {board?.title}
               </h1>
             )}
         </header>
