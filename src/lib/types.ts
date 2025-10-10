@@ -60,6 +60,7 @@ export type ChecklistItem = {
 export type ActivityLog = {
   text: string;
   timestamp: Timestamp;
+  user: string;
 };
 
 export type Task = {

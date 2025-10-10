@@ -5,7 +5,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from 'react-beautif
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, MoreHorizontal, Trash2, Plus, ListTodo, Activity, CheckCircle } from 'lucide-react';
+import { Calendar, MoreHorizontal, Trash2, Plus, ListTodo, Activity, CheckCircle, UserPlus, File, GripVertical } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -109,21 +109,21 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
 
     const handleUpdate = (field: keyof Task, value: any) => {
         let activityLog;
-        if (field === 'description') {
-            activityLog = { text: `atualizou a descrição.`, timestamp: Timestamp.now() };
+        if (field === 'description' && value !== task.description) {
+            activityLog = { text: `atualizou a descrição.`, timestamp: Timestamp.now(), user: currentUser?.displayName || 'Desconhecido' };
         }
         onUpdate(task.id, { [field]: value }, activityLog);
     };
     
     const handleTitleUpdate = () => {
         if (title !== task.title) {
-            const activityLog = { text: `renomeou o cartão de "${task.title}" para "${title}"`, timestamp: Timestamp.now() };
+            const activityLog = { text: `renomeou o cartão de "${task.title}" para "${title}"`, timestamp: Timestamp.now(), user: currentUser?.displayName || 'Desconhecido' };
             onUpdate(task.id, { title }, activityLog);
         }
     }
     
     const handleChecklistUpdate = (newChecklist: ChecklistItem[]) => {
-        const activityLog = { text: `atualizou o checklist.`, timestamp: Timestamp.now() };
+        const activityLog = { text: `atualizou o checklist.`, timestamp: Timestamp.now(), user: currentUser?.displayName || 'Desconhecido' };
         setChecklist(newChecklist);
         onUpdate(task.id, { checklist: newChecklist }, activityLog);
     }
@@ -149,8 +149,14 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
     const handleDateUpdate = (date: Date | undefined) => {
         const newDueDate = date === undefined || date === null ? null : Timestamp.fromDate(date);
         setDueDate(date || undefined);
-        const activityLog = { text: `atualizou a data de entrega para ${date ? format(date, "dd MMM yyyy", { locale: ptBR }) : 'Nenhuma'}`, timestamp: Timestamp.now() };
+        const activityLog = { text: `atualizou a data de entrega para ${date ? format(date, "dd MMM yyyy", { locale: ptBR }) : 'Nenhuma'}`, timestamp: Timestamp.now(), user: currentUser?.displayName || 'Desconhecido' };
         onUpdate(task.id, { dueDate: newDueDate }, activityLog);
+    }
+
+    const handleAssignToSelf = () => {
+        if (!currentUser) return;
+        const activityLog = { text: `assumiu a tarefa.`, timestamp: Timestamp.now(), user: currentUser.displayName || 'Desconhecido' };
+        onUpdate(task.id, { assignee: currentUser.displayName }, activityLog);
     }
     
     const checklistProgress = useMemo(() => {
@@ -161,7 +167,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-3xl h-[80vh]">
+            <DialogContent className="max-w-3xl h-[80vh] flex flex-col">
                 <DialogHeader>
                     <DialogTitle>
                         <Input 
@@ -175,12 +181,12 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
                         na coluna <span className="font-semibold text-primary">{initialColumns.find(c => c.id === task.column)?.title}</span>
                     </DialogDescription>
                 </DialogHeader>
-                <div className="grid grid-cols-3 gap-6 py-4 max-h-[calc(80vh-150px)] overflow-y-auto pr-4">
+                <div className="grid grid-cols-3 gap-6 py-4 flex-1 overflow-y-auto pr-4">
                     {/* Coluna Principal */}
                     <div className="col-span-2 space-y-6">
                         {/* Descrição */}
                         <div>
-                            <h4 className="font-semibold mb-2">Descrição</h4>
+                            <h4 className="font-semibold mb-2 flex items-center gap-2"><GripVertical className="w-5 h-5 text-muted-foreground"/>Descrição</h4>
                             <Textarea 
                                 id="task-description"
                                 value={description}
@@ -194,7 +200,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
                         {/* Checklist */}
                         <div>
                             <div className="flex items-center gap-2">
-                               <ListTodo className="w-5 h-5"/>
+                               <ListTodo className="w-5 h-5 text-muted-foreground"/>
                                <h4 className="font-semibold">Checklist</h4>
                             </div>
                             {checklist.length > 0 && <Progress value={checklistProgress} className="h-1.5 my-2"/>}
@@ -213,7 +219,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
                                     value={newChecklistItem} 
                                     onChange={(e) => setNewChecklistItem(e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && handleAddChecklistItem()}
-                                    className="h-9"
+                                    className="h-9 bg-input"
                                 />
                                 <Button onClick={handleAddChecklistItem} size="sm">Adicionar</Button>
                             </div>
@@ -222,53 +228,62 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
                          {/* Atividade */}
                         <div>
                              <div className="flex items-center gap-2 mb-2">
-                               <Activity className="w-5 h-5"/>
+                               <Activity className="w-5 h-5 text-muted-foreground"/>
                                <h4 className="font-semibold">Atividade Recente</h4>
                             </div>
                             <div className="space-y-3 text-sm text-muted-foreground border-l-2 border-border/50 pl-4 py-2">
                                 {task.activity?.slice().reverse().map((act, index) => (
                                     <p key={index}>
-                                      <span className="font-semibold text-foreground/80">{currentUser?.displayName}</span> {act.text} <span className="text-xs">({format(act.timestamp.toDate(), "dd MMM 'às' HH:mm", {locale: ptBR})})</span>
+                                      <span className="font-semibold text-foreground/80">{act.user}</span> {act.text} <span className="text-xs">({format(act.timestamp.toDate(), "dd MMM 'às' HH:mm", {locale: ptBR})})</span>
                                     </p>
                                 ))}
-                                <p><span className="font-semibold text-foreground/80">{currentUser?.displayName}</span> criou este cartão em {format(task.createdAt.toDate(), "dd MMM yyyy", {locale: ptBR})}</p>
+                                <p><span className="font-semibold text-foreground/80">{task.activity?.[0]?.user || 'Alguém'}</span> criou este cartão em {format(task.createdAt.toDate(), "dd MMM yyyy", {locale: ptBR})}</p>
                             </div>
                         </div>
                     </div>
                      {/* Coluna Lateral */}
                     <div className="col-span-1 space-y-4">
                         <div>
-                            <Label className="font-semibold text-xs">Prazo</Label>
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal mt-1", !dueDate && "text-muted-foreground")}>
-                                        <Calendar className="mr-2 h-4 w-4" />
-                                        {dueDate ? format(dueDate, "dd 'de' MMMM", { locale: ptBR }) : <span>Definir prazo</span>}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                    <CalendarPicker
-                                        mode="single"
-                                        selected={dueDate}
-                                        onSelect={(date) => handleDateUpdate(date)}
-                                        initialFocus
-                                    />
-                                </PopoverContent>
-                            </Popover>
-                        </div>
-                         <div>
-                            <Label className="font-semibold text-xs">Responsável</Label>
-                            <div className="flex items-center gap-2 mt-1">
-                                <Avatar className="h-8 w-8">
-                                    <AvatarImage src={currentUser?.photoURL || undefined} />
-                                    <AvatarFallback>{currentUser?.displayName?.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                <span className="font-medium text-sm">{currentUser?.displayName}</span>
+                            <h4 className="font-semibold mb-2">Adicionar ao cartão</h4>
+                            <div className="flex flex-col gap-2">
+                               {task.assignee !== currentUser?.displayName && <Button variant="outline" className="w-full justify-start" onClick={handleAssignToSelf}><UserPlus className="mr-2 h-4 w-4"/>Assumir Tarefa</Button>}
+                                <Button variant="outline" className="w-full justify-start"><File className="mr-2 h-4 w-4"/>Anexo</Button>
+                                 <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !dueDate && "text-muted-foreground")}>
+                                            <Calendar className="mr-2 h-4 w-4" />
+                                            {dueDate ? format(dueDate, "dd 'de' MMMM", { locale: ptBR }) : <span>Data de entrega</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <CalendarPicker
+                                            mode="single"
+                                            selected={dueDate}
+                                            onSelect={(date) => handleDateUpdate(date)}
+                                            initialFocus
+                                        />
+                                    </PopoverContent>
+                                </Popover>
                             </div>
                         </div>
+                         <div>
+                            <h4 className="font-semibold mb-2">Responsável</h4>
+                             {task.assignee ? (
+                                <div className="flex items-center gap-2 mt-1">
+                                    <Avatar className="h-8 w-8">
+                                        {/* A foto do responsável viria aqui se estivesse disponível */}
+                                        <AvatarFallback>{task.assignee.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    <span className="font-medium text-sm">{task.assignee}</span>
+                                </div>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">Ninguém assumiu esta tarefa ainda.</p>
+                            )}
+                        </div>
                         <div>
-                            <Button variant="outline" className="w-full justify-start" onClick={() => { onDelete(task.id); onClose(); }}>
-                                <Trash2 className="mr-2 h-4 w-4 text-destructive"/>Excluir Tarefa
+                            <h4 className="font-semibold mb-2">Ações</h4>
+                            <Button variant="destructive" className="w-full justify-start" onClick={() => { onDelete(task.id); onClose(); }}>
+                                <Trash2 className="mr-2 h-4 w-4"/>Excluir Tarefa
                             </Button>
                         </div>
                     </div>
@@ -282,7 +297,6 @@ export default function TasksPage() {
   const { currentUser, db } = useAuth();
   const { toast } = useToast();
   
-  // O boardId será 'default' por enquanto, preparando para múltiplos murais.
   const { tasks, isLoading } = useTaskStore('default');
 
   const [isClient, setIsClient] = useState(false);
@@ -333,8 +347,18 @@ export default function TasksPage() {
         if (activityLog) {
             dataToUpdate.activity = arrayUnion(activityLog);
         }
+        
+        if (updates.assignee && !updates.column) {
+            dataToUpdate.column = 'todo';
+        }
 
         await updateDoc(taskRef, dataToUpdate);
+
+        // Update selected task in dialog
+        if (selectedTask && selectedTask.id === taskId) {
+           setSelectedTask(prev => prev ? { ...prev, ...dataToUpdate } : null);
+        }
+
     } catch (error) {
         console.error("Error updating task: ", error);
         toast({
@@ -342,7 +366,7 @@ export default function TasksPage() {
             title: "Erro ao atualizar tarefa",
         });
     }
-  }, [toast, db]);
+  }, [toast, db, selectedTask]);
 
   const handleDeleteTask = useCallback(async (taskId: string) => {
       if (!db) return;
@@ -385,11 +409,11 @@ export default function TasksPage() {
             title: newTaskTitle,
             description: '',
             tag: 'Geral',
-            assignee: currentUser.displayName || 'Não atribuído',
+            assignee: '',
             column: columnId,
             order: order,
             createdAt: Timestamp.now(),
-            activity: [],
+            activity: [{ text: 'criou este cartão', timestamp: Timestamp.now(), user: currentUser.displayName }],
             checklist: [],
             dueDate: null,
         });
@@ -414,12 +438,9 @@ export default function TasksPage() {
     const sourceColId = source.droppableId as ColumnId;
     const destColId = destination.droppableId as ColumnId;
     
-    // Firestore é a fonte da verdade. O cliente apenas envia a intenção de mudança.
-    // O onSnapshot do hook useTaskStore irá atualizar a UI automaticamente.
     const batch = writeBatch(db);
 
     if (sourceColId === destColId) {
-      // Reordenar na mesma coluna
       const column = columns[sourceColId];
       const newTasks = Array.from(column.tasks);
       const [movedTask] = newTasks.splice(source.index, 1);
@@ -432,11 +453,11 @@ export default function TasksPage() {
         }
       });
     } else {
-      // Mover para uma coluna diferente
       const taskRef = doc(db, 'tasks', draggableId);
       const activityLog: ActivityLog = {
           text: `moveu de "${columns[sourceColId].title}" para "${columns[destColId].title}"`,
           timestamp: Timestamp.now(),
+          user: currentUser?.displayName || 'Desconhecido',
       };
       
       batch.update(taskRef, {
@@ -445,14 +466,12 @@ export default function TasksPage() {
           activity: arrayUnion(activityLog)
       });
   
-      // Atualiza a ordem das tarefas na coluna de destino
       columns[destColId].tasks.forEach((task, index) => {
         if (index >= destination.index) {
            const otherTaskRef = doc(db, 'tasks', task.id);
            batch.update(otherTaskRef, { order: index + 1 });
         }
       });
-       // Atualiza a ordem das tarefas na coluna de origem
       columns[sourceColId].tasks.forEach((task, index) => {
         if (index > source.index) {
             const otherTaskRef = doc(db, 'tasks', task.id);
@@ -474,7 +493,7 @@ export default function TasksPage() {
     <>
         <main className="flex flex-col flex-1 h-full overflow-hidden bg-background">
              <header className="p-4 border-b border-border">
-                <h1 className="text-xl font-semibold">Project Management</h1>
+                <h1 className="text-xl font-semibold">Mural do Projeto Alpha</h1>
                 {/* Outros controles do cabeçalho do mural virão aqui */}
             </header>
             <div className="flex-1 p-4 overflow-x-auto">
@@ -525,7 +544,7 @@ export default function TasksPage() {
                                                 onChange={(e) => setNewTaskTitle(e.target.value)}
                                                 autoFocus
                                                 onKeyDown={(e) => e.key === 'Enter' && handleAddNewTask(col.id)}
-                                                onBlur={() => handleAddNewTask(col.id)}
+                                                onBlur={() => setAddingTaskToColumn(null)}
                                                 className="bg-input"
                                             />
                                             <div className="flex items-center gap-2">

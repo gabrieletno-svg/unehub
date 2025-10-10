@@ -100,9 +100,13 @@ const ProjectCard = ({ name, progress, status }: { name: string, progress: numbe
 
 
 const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
+    const { currentUser } = useAuth();
+    if (!currentUser) return null;
+
     const projects = useMemo(() => {
         if (tasks.length === 0) return [];
         const projectsMap = tasks.reduce((acc, task) => {
+            if (task.uid !== currentUser.uid) return acc; // Considera apenas tarefas do gestor
             const project = task.tag || 'Sem Projeto';
             if (!acc[project]) {
                 acc[project] = { total: 0, done: 0 };
@@ -119,13 +123,13 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
             progress: total > 0 ? (done / total) * 100 : 0,
             status: 'Em Andamento'
         }));
-    }, [tasks]);
+    }, [tasks, currentUser]);
 
     return (
         <Card className="bg-card border-card">
             <CardHeader>
                 <CardTitle>Visão Geral dos Projetos</CardTitle>
-                <CardDescription>Progresso dos projetos baseado em tarefas concluídas.</CardDescription>
+                <CardDescription>Progresso dos projetos que você gerencia.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 {isLoading ? (
@@ -148,11 +152,12 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
 
 const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
     const { toast } = useToast();
-    const { db } = useAuth();
+    const { db, currentUser } = useAuth();
 
     const priorities = useMemo(() => {
-        return tasks.filter(t => t.column === 'todo' || t.column === 'in-progress');
-    }, [tasks]);
+        if (!currentUser) return [];
+        return tasks.filter(t => (t.column === 'todo' || t.column === 'in-progress') && t.assignee === currentUser.displayName);
+    }, [tasks, currentUser]);
 
     const handleToggle = useCallback(async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
         if (!db) return;
@@ -173,7 +178,7 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
                     <Target className="w-6 h-6 text-primary" />
                     <CardTitle className="text-xl">Prioridades de Hoje</CardTitle>
                 </div>
-                <Button variant="link" className="text-primary" asChild><Link href="/tasks">Ver Todas</Link></Button>
+                <Button variant="link" className="text-primary" asChild><Link href="/tasks">Ver Mural</Link></Button>
             </CardHeader>
             <CardContent className="space-y-2">
                 {isLoading ? (
@@ -183,7 +188,7 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
                         <Skeleton className="h-12 w-full" />
                     </div>
                 ) : priorities.length === 0 ? (
-                    <div className="text-center text-muted-foreground py-4">Nenhuma prioridade definida.</div>
+                    <div className="text-center text-muted-foreground py-4">Nenhuma tarefa atribuída a você.</div>
                 ) : (
                     priorities.slice(0, 4).map((task) => (
                         <div
@@ -441,7 +446,7 @@ export default function HomePage() {
   const [userRole] = useState<UserRole>('employee');
   const [coachingQuote, setCoachingQuote] = useState('');
   const [isCoachingLoading, setIsCoachingLoading] = useState(true);
-  const { tasks, isLoading: isLoadingTasks } = useTaskStore();
+  const { tasks, isLoading: isLoadingTasks } = useTaskStore('default');
   const { agendaItems, isLoading: isLoadingAgenda } = useAgenda();
   const { createDailyAgendaNotification } = useNotifications();
   const { language } = useLanguage();
@@ -485,12 +490,10 @@ export default function HomePage() {
           }
         };
         
-        // Delay fetching the quote to prioritize essential data
         const timer = setTimeout(() => {
           fetchOrGetCachedQuote();
         }, 1000);
 
-        // Cleanup timer on component unmount
         return () => clearTimeout(timer);
     }
   }, [language]);
@@ -576,7 +579,7 @@ export default function HomePage() {
 
             <NotificationsCard />
             
-            <ManagerDashboard tasks={tasks} isLoading={isLoadingTasks} />
+            {userRole === 'manager' && <ManagerDashboard tasks={tasks} isLoading={isLoadingTasks} />}
 
           </div>
 
