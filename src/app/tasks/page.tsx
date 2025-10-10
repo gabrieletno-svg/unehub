@@ -3,10 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from 'react-beautiful-dnd';
 import { useTaskStore } from '@/hooks/use-task-store';
-import { MoreHorizontal, Plus, Trash2, UserPlus, Circle, CheckCircle, Target } from 'lucide-react';
+import { MoreHorizontal, Plus, UserPlus, Circle, CheckCircle, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import type { Task, Column, ColumnId } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,7 +15,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/auth-context';
-import { Separator } from '@/components/ui/separator';
 
 // --- Sub-components ---
 
@@ -38,7 +37,18 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
           )}
         >
           <div className="flex justify-between items-start">
-            <h4 className="font-semibold text-sm text-foreground">{task.title}</h4>
+            <div className="flex items-center gap-2">
+              {task.assignee && (
+                <div
+                  className={cn('w-2 h-2 rounded-full flex-shrink-0', {
+                    'bg-red-500': task.status === 'todo',
+                    'bg-blue-500': task.status === 'in-progress',
+                    'bg-green-500': task.status === 'done',
+                  })}
+                ></div>
+              )}
+              <h4 className="font-semibold text-sm text-foreground">{task.title}</h4>
+            </div>
              {task.assignee ? (
                 isAssignedToMe ? (
                     <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onToggleStatus}>
@@ -240,7 +250,7 @@ export default function TasksPage() {
       <div className="p-4 md:p-6 lg:p-8">
         <header className="mb-6">
             {isLoading || !board ? (
-              <Skeleton className="h-10 w-64"/>
+              <Skeleton className="h-10 w-64 rounded-lg"/>
             ) : (
               <h1 className="text-3xl font-bold text-foreground">
                   {board?.title}
@@ -323,7 +333,10 @@ export default function TasksPage() {
                     <h3 className='font-semibold mb-2 px-1'>A Fazer ({myTasksTodo.length})</h3>
                     <div className='space-y-2'>
                         {myTasksTodo.length > 0 ? myTasksTodo.map(task => (
-                            <div key={task.id} className="p-2 bg-card rounded-md shadow-sm text-sm">{task.title}</div>
+                            <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm">
+                                <div className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></div>
+                                <span className="flex-grow">{task.title}</span>
+                            </div>
                         )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
                     </div>
                 </div>
@@ -332,7 +345,10 @@ export default function TasksPage() {
                     <h3 className='font-semibold mb-2 px-1'>Em Progresso ({myTasksInProgress.length})</h3>
                      <div className='space-y-2'>
                         {myTasksInProgress.length > 0 ? myTasksInProgress.map(task => (
-                            <div key={task.id} className="p-2 bg-card rounded-md shadow-sm text-sm">{task.title}</div>
+                            <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm">
+                                <div className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></div>
+                                <span className="flex-grow">{task.title}</span>
+                            </div>
                         )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
                     </div>
                 </div>
@@ -341,7 +357,10 @@ export default function TasksPage() {
                     <h3 className='font-semibold mb-2 px-1'>Concluído ({myTasksDone.length})</h3>
                      <div className='space-y-2'>
                         {myTasksDone.length > 0 ? myTasksDone.map(task => (
-                            <div key={task.id} className="p-2 bg-card rounded-md shadow-sm text-sm text-muted-foreground line-through">{task.title}</div>
+                            <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm text-muted-foreground">
+                                <div className="w-2 h-2 rounded-full bg-green-500 flex-shrink-0"></div>
+                                <span className="flex-grow line-through">{task.title}</span>
+                            </div>
                         )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
                     </div>
                 </div>
