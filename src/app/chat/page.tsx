@@ -42,12 +42,9 @@ const getChannelName = (uid1: string, uid2: string) => {
 const searchUsers = async (functions: Functions, searchTerm: string): Promise<UserProfile[]> => {
     if (!searchTerm.trim()) return [];
 
-    const organizationId = 'ORG_X';
-
     try {
         const searchUsersFunction = httpsCallable(functions, 'searchUsersV2');
         const result = await searchUsersFunction({
-            organizationId,
             searchTerm,
         });
         

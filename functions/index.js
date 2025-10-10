@@ -1,76 +1,63 @@
-// Cloud Function para limpeza de mensagens antigas do Firebase Realtime Database (RTDB).
-// Esta função visa a conservação do limite gratuito de 1 GB de armazenamento e a melhoria de performance.
-// Ela deve ser implantada no seu projeto Firebase (ex: firebase deploy --only functions).
 
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 
-// Inicializa o Admin SDK para interagir com o RTDB de forma segura.
 if (!admin.apps.length) {
     admin.initializeApp();
 }
 
-/**
- * Normaliza uma string para busca, convertendo para minúsculas e removendo acentos.
- * @param {string} text O texto a ser normalizado.
- * @returns {string} O texto normalizado.
- */
 const normalizeText = (text) => {
     if (!text) return '';
     return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 };
 
-/**
- * Cloud Function acionada por HTTPS para buscar usuários.
- * Implementa busca por prefixo no RTDB e filtro de substring em memória.
- */
 exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
-    // 1. Verificação de autenticação
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'A função deve ser chamada por um utilizador autenticado.');
     }
 
-    const { organizationId, searchTerm } = data;
+    const { searchTerm } = data;
     const currentUserUid = context.auth.uid;
 
-    // 2. Validação de parâmetros
-    if (!organizationId || !searchTerm) {
-        console.error('Parâmetros em falta na chamada da função.', { organizationId, searchTerm });
-        throw new functions.https.HttpsError('invalid-argument', 'organizationId e searchTerm são obrigatórios.');
+    if (!searchTerm) {
+        throw new functions.https.HttpsError('invalid-argument', 'O parâmetro searchTerm é obrigatório.');
     }
 
-    const normalizedSearch = normalizeText(searchTerm);
-    const searchIndexRef = admin.database().ref(`/search_index/${organizationId}`);
-
     try {
+        const userRecord = await admin.firestore().collection('users').doc(currentUserUid).get();
+        const userData = userRecord.data();
+        const organizationId = userData?.organizationId;
+
+        if (!organizationId) {
+            throw new functions.https.HttpsError('failed-precondition', 'O utilizador não pertence a uma organização.');
+        }
+
+        const normalizedSearch = normalizeText(searchTerm);
+        const searchIndexRef = admin.database().ref(`/search_index/${organizationId}`);
+
         console.log(`Busca iniciada. ORG: ${organizationId}, Termo: ${searchTerm}`);
 
-        // Consulta por nome normalizado (busca por prefixo)
         const nameQuery = searchIndexRef.orderByChild('name_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
-        // Consulta por email normalizado (busca por prefixo)
         const emailQuery = searchIndexRef.orderByChild('email_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
 
         const [nameSnapshot, emailSnapshot] = await Promise.all([nameQuery, emailQuery]);
 
         const results = {};
-
-        // Função para processar os snapshots e aplicar o filtro de substring
+        
         const processSnapshot = (snapshot) => {
             snapshot.forEach(childSnapshot => {
                 const userId = childSnapshot.key;
-                const userData = childSnapshot.val();
+                const snapData = childSnapshot.val();
 
-                // Garante que o utilizador atual não apareça nos resultados
-                // e aplica o filtro de substring para maior precisão.
-                const nameNormalized = userData?.name_normalized || '';
-                const emailNormalized = userData?.email_normalized || '';
+                const nameNormalized = snapData?.name_normalized || '';
+                const emailNormalized = snapData?.email_normalized || '';
 
                 if (userId !== currentUserUid && (nameNormalized.includes(normalizedSearch) || emailNormalized.includes(normalizedSearch))) {
                     results[userId] = {
                         uid: userId,
-                        displayName: userData.displayName,
-                        email: userData.email,
-                        photoURL: userData.photoURL || ''
+                        displayName: snapData.displayName,
+                        email: snapData.email,
+                        photoURL: snapData.photoURL || ''
                     };
                 }
             });
@@ -79,32 +66,28 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
         processSnapshot(nameSnapshot);
         processSnapshot(emailSnapshot);
 
-        // Retorna um array de resultados
         console.log(`Busca concluída. Encontrados ${Object.values(results).length} resultados.`);
         return Object.values(results);
 
     } catch (error) {
         console.error('Erro ao buscar usuários na função:', error);
+        if (error instanceof functions.https.HttpsError) {
+            throw error;
+        }
         throw new functions.https.HttpsError('internal', 'Erro interno do servidor ao buscar usuários.');
     }
 });
 
 
-/**
- * Cloud Function acionada por gatilhos do RTDB para sincronizar o índice de busca.
- * Mantém o nó /search_index atualizado quando um usuário é criado ou modificado.
- */
 exports.syncUserIndex = functions.database.ref('/users/{userId}')
     .onWrite(async (change, context) => {
         const { userId } = context.params;
         const afterData = change.after.val();
 
-        // Se o usuário foi excluído, remove do índice
         if (!afterData) {
             console.log(`Usuário ${userId} excluído. Removendo do índice.`);
-            // A exclusão do índice requer o organizationId, que pode não estar disponível aqui.
+            // A remoção do índice requer o organizationId, que pode não estar disponível aqui.
             // Para uma solução completa, seria necessário um mecanismo para buscar o ID da organização antes da exclusão.
-            // Por simplicidade, o foco é na criação e atualização.
             return null;
         }
 
@@ -130,11 +113,8 @@ exports.syncUserIndex = functions.database.ref('/users/{userId}')
 
 
 
-/**
- * Função agendada para limpar mensagens no RTDB com mais de 7 dias de idade.
- */
-exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *') // Executa diariamente à 1:00 AM
-    .timeZone('America/Sao_Paulo') // Define o fuso horário para consistência
+exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *')
+    .timeZone('America/Sao_Paulo')
     .onRun(async (context) => {
         
         console.log('--- Iniciando rotina de limpeza de mensagens (7 dias) ---');
