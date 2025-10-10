@@ -47,31 +47,29 @@ const createUserInDb = (db: Firestore, rtdb: Database, user: User) => {
     // Hardcoded organizationId for now, can be made dynamic later
     const organizationId = "ORG_X"; 
 
-    // Firestore user document
-    const userDocRef = doc(db, 'users', user.uid);
-    setDoc(userDocRef, {
+    const userPayload = {
         displayName: user.displayName || '',
-        email: user.email || '',
+        email: user.email?.toLowerCase() || '',
         photoURL: user.photoURL || '',
         lastLogin: serverTimestamp(),
         uid: user.uid,
         organizationId: organizationId,
-    }, { merge: true }).catch(error => {
+        is_active: true
+    };
+    
+    // Firestore user document
+    const userDocRef = doc(db, 'users', user.uid);
+    setDoc(userDocRef, userPayload, { merge: true }).catch(error => {
         console.error("Error creating/updating user in Firestore:", error);
     });
 
     // Realtime Database user document
     const userRtdbRef = ref(rtdb, `users/${user.uid}`);
-    rtdbSet(userRtdbRef, {
-        displayName: user.displayName || '',
-        email: user.email || '',
-        photoURL: user.photoURL || '',
-        organizationId: organizationId,
-        is_active: true
-    }).catch(error => {
+    rtdbSet(userRtdbRef, userPayload).catch(error => {
         console.error("Error creating/updating user in RTDB:", error);
     });
 }
+
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
