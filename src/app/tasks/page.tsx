@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -11,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/auth-context';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, deleteDoc, Timestamp, orderBy, arrayUnion } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, deleteDoc, Timestamp, orderBy, arrayUnion, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
@@ -437,50 +436,90 @@ export default function TasksPage() {
   }, [tasks]);
   
   const memoizedColumns = useMemo(() => {
-    return initialColumns.map(col => ({
-        ...col,
-        tasks: tasks
-            .filter(task => task.column === col.id)
-            .sort((a, b) => (a.order || 0) - (b.order || 0))
-    }));
+    const columns: Record<ColumnId, Column> = {
+      todo: { id: 'todo', title: 'A Fazer', tasks: [] },
+      'in-progress': { id: 'in-progress', title: 'Em Progresso', tasks: [] },
+      done: { id: 'done', title: 'Concluído', tasks: [] },
+    };
+
+    tasks.forEach(task => {
+        if (columns[task.column]) {
+            columns[task.column].tasks.push(task);
+        }
+    });
+
+    for (const columnId in columns) {
+        columns[columnId as ColumnId].tasks.sort((a, b) => a.order - b.order);
+    }
+
+    return Object.values(columns);
   }, [tasks]);
 
   const onDragEnd = (result: DropResult) => {
-    const { source, destination } = result;
-
-    if (!destination || !db) return;
-
+    const { source, destination, draggableId } = result;
+  
+    if (!destination || !db) {
+      return;
+    }
+  
     const sourceColId = source.droppableId as ColumnId;
     const destColId = destination.droppableId as ColumnId;
-
-    const startCol = memoizedColumns.find(c => c.id === sourceColId);
-    const endCol = memoizedColumns.find(c => c.id === destColId);
-
-    if (!startCol || !endCol) return;
-
-    // Different column
-    if (sourceColId !== destColId) {
-        const [removed] = startCol.tasks.splice(source.index, 1);
-        
-        const activityLog: ActivityLog = {
-            text: `moveu de "${startCol.title}" para "${endCol.title}"`,
-            timestamp: Timestamp.now(),
-        };
-
-        updateDoc(doc(db, 'tasks', removed.id), {
-            column: destColId,
-            activity: arrayUnion(activityLog)
-        });
-
-    } else { // Same column
-        const [removed] = startCol.tasks.splice(source.index, 1);
-        startCol.tasks.splice(destination.index, 0, removed);
-        
-        // Update order for all tasks in the column
-        startCol.tasks.forEach((task, index) => {
-            updateDoc(doc(db, 'tasks', task.id), { order: index });
-        });
+  
+    // Firestore is the source of truth, so we just update it.
+    // The onSnapshot listener will handle the UI update.
+    const batch = writeBatch(db);
+  
+    if (sourceColId === destColId) {
+      // Reordering within the same column
+      const column = memoizedColumns.find(c => c.id === sourceColId);
+      if (!column) return;
+  
+      const newTasks = Array.from(column.tasks);
+      const [movedTask] = newTasks.splice(source.index, 1);
+      newTasks.splice(destination.index, 0, movedTask);
+  
+      // Update the 'order' of all affected tasks in the batch
+      newTasks.forEach((task, index) => {
+        const taskRef = doc(db, 'tasks', task.id);
+        batch.update(taskRef, { order: index });
+      });
+  
+    } else {
+      // Moving to a different column
+      const destColumn = memoizedColumns.find(c => c.id === destColId);
+      if (!destColumn) return;
+      
+      const taskRef = doc(db, 'tasks', draggableId);
+      
+      const activityLog: ActivityLog = {
+          text: `moveu de "${initialColumns.find(c => c.id === sourceColId)?.title}" para "${initialColumns.find(c => c.id === destColId)?.title}"`,
+          timestamp: Timestamp.now(),
+      };
+      
+      // Update column, order and activity log for the moved task
+      batch.update(taskRef, {
+          column: destColId,
+          order: destination.index,
+          activity: arrayUnion(activityLog)
+      });
+  
+      // Update order for tasks in the destination column
+      destColumn.tasks.forEach((task, index) => {
+        if (index >= destination.index && task.id !== draggableId) {
+           const otherTaskRef = doc(db, 'tasks', task.id);
+           batch.update(otherTaskRef, { order: index + 1 });
+        }
+      });
     }
+  
+    // Commit all updates in one go
+    batch.commit().catch(error => {
+      console.error("Error updating tasks in batch: ", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao mover tarefa"
+      });
+    });
   };
 
   const handleAddNewTask = useCallback(async () => {
@@ -559,7 +598,7 @@ export default function TasksPage() {
                   <DragDropContext onDragEnd={onDragEnd}>
                       <div className="flex gap-6 h-full">
                           {memoizedColumns.map((col) => (
-                            <Droppable droppableId={col.id} key={col.id} isDropDisabled={false} isCombineEnabled={false} ignoreContainerClipping={false}>
+                            <Droppable droppableId={col.id} key={col.id}>
                               {(provided, snapshot) => (
                                 <div 
                                   {...provided.droppableProps}
