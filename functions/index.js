@@ -55,8 +55,8 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
                 if (userId !== currentUserUid && (nameNormalized.includes(normalizedSearch) || emailNormalized.includes(normalizedSearch))) {
                     results[userId] = {
                         uid: userId,
-                        displayName: snapData.displayName,
-                        email: snapData.email,
+                        displayName: snapData.displayName || '',
+                        email: snapData.email || '',
                         photoURL: snapData.photoURL || ''
                     };
                 }
@@ -179,6 +179,3 @@ exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *')
             return null;
         }
     });
-
-
-    
