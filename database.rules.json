@@ -1,0 +1,17 @@
+
+{
+  "rules": {
+    "chats": {
+      "$channelId": {
+        // A user can only read/write to a chat channel if their UID is part of the channelId string.
+        // This is a simple and effective way to secure one-on-one chats where the channelId
+        // is a sorted combination of two user UIDs (e.g., "uid1_uid2").
+        ".read": "auth != null && $channelId.contains(auth.uid)",
+        ".write": "auth != null && $channelId.contains(auth.uid)",
+        "messages": {
+          ".indexOn": "timestamp"
+        }
+      }
+    }
+  }
+}
