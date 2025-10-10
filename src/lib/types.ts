@@ -1,4 +1,3 @@
-
 import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
@@ -49,40 +48,39 @@ export type Notification = {
     createdAt: Timestamp;
 };
 
-export type ChecklistItem = {
-  text: string;
-  completed: boolean;
-};
-
-export type ActivityLog = {
-  text: string;
-  timestamp: Timestamp;
-  user: string;
-};
+// --- Tipos para o Quadro de Tarefas (Kanban) ---
 
 export type Task = {
   id: string;
-  boardId: string; // Adicionado para vincular a tarefa a um mural
+  boardId: string;
+  columnId: ColumnId;
   title: string;
-  description: string;
-  tag: string;
-  dueDate: Timestamp | null;
-  assignee: string;
-  column: ColumnId;
-  uid: string;
+  description?: string;
   order: number;
+  assignee?: string;
+  tags?: string[];
+  dueDate?: Timestamp;
   createdAt: Timestamp;
-  checklist?: ChecklistItem[];
-  activity?: ActivityLog[];
+  uid: string; // ID do criador
 };
 
-export type ColumnId = 'todo' | 'in-progress' | 'done';
+export type ColumnId = 'todo' | 'in-progress' | 'done' | string; // Permite colunas customizadas
 
 export type Column = {
   id: ColumnId;
+  boardId: string;
   title: string;
-  tasks: Task[];
+  taskIds: string[]; // Apenas IDs para manter a ordem
+  order: number;
 };
+
+export type Board = {
+    id: string;
+    title: string;
+    creatorId: string;
+    createdAt: Timestamp;
+    columnOrder: ColumnId[];
+}
 
 // --- Tipos para o Chat com Firebase ---
 
