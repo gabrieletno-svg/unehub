@@ -50,26 +50,24 @@ const createUserInDb = async (db: Firestore, rtdb: Database, user: User) => {
     const organizationId = "ORG_X"; 
 
     try {
-        // 1. Tenta obter os dados existentes do utilizador no Firestore.
-        const userDoc = await getDoc(userDocRef);
-        const existingData = userDoc.exists() ? userDoc.data() : {};
-
-        // 2. Define um displayName padrão se não existir.
-        const displayName = user.displayName || existingData.displayName || user.email?.split('@')[0] || 'Utilizador';
+        // Define um displayName padrão se não existir, usando o email.
+        const displayName = user.displayName || user.email?.split('@')[0] || 'Utilizador';
         
-        // 3. Funde os dados existentes com os novos dados do objeto user.
-        //    Isto garante que não se perdem dados e que o perfil está sempre o mais completo possível.
+        // Define o payload de dados a ser salvo.
+        // O `merge: true` na chamada setDoc irá fundir estes dados com quaisquer dados existentes.
         const userPayload = {
             displayName: displayName,
             email: user.email?.toLowerCase() || '',
-            photoURL: user.photoURL || existingData.photoURL || '',
+            photoURL: user.photoURL || '',
             lastLogin: serverTimestamp(),
             uid: user.uid,
-            organizationId: existingData.organizationId || organizationId,
+            organizationId: organizationId,
             is_active: true,
         };
 
-        // 4. Salva os dados fundidos no Firestore e no RTDB.
+        // Usa setDoc com { merge: true } para criar o documento se não existir,
+        // ou para atualizar (fundir) se ele já existir.
+        // Isto elimina a necessidade de um getDoc() inicial, resolvendo o erro de permissão.
         await setDoc(userDocRef, userPayload, { merge: true });
         
         const userRtdbRef = ref(rtdb, `users/${user.uid}`);
@@ -88,11 +86,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        // A operação agora é assíncrona para garantir a consistência dos dados.
+        // Assegura que o perfil está sincronizado com a base de dados
         await createUserInDb(db, rtdb, user);
-        // Recarrega o estado do utilizador para garantir que a UI tem os dados mais recentes.
+        
+        // Após a sincronização, busca o perfil atualizado do Firestore para garantir que
+        // o estado da UI (currentUser) tenha os dados mais completos.
         const userInDb = await getDoc(doc(db, 'users', user.uid));
         if (userInDb.exists()) {
+             // Funde o objeto do Auth com os dados do Firestore
              setCurrentUser({ ...user, ...userInDb.data() } as User);
         } else {
              setCurrentUser(user);
