@@ -48,7 +48,6 @@ const createUserInDb = async (db: Firestore, user: User) => {
     const organizationId = "ORG_X"; 
 
     try {
-        // Use a displayName from the user object, or generate one from the email
         const displayName = user.displayName || user.email?.split('@')[0] || 'Utilizador';
         
         const userPayload = {
@@ -59,14 +58,10 @@ const createUserInDb = async (db: Firestore, user: User) => {
             uid: user.uid,
             organizationId: organizationId,
         };
-
-        // Use merge:true so we can safely call this function for both new and existing users.
-        // It will create the doc if it doesn't exist, and update it if it does, without overwriting existing fields.
         await setDoc(userDocRef, userPayload, { merge: true });
 
     } catch (error) {
         console.error("Error creating/updating user in DB:", error);
-        // Re-throw the error to be caught by the calling function if needed
         throw error;
     }
 }
@@ -99,22 +94,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [currentUser, rtdb]);
 
-  const handleAuthAction = async (authPromise: Promise<UserCredential>) => {
-      try {
-          const userCredential = await authPromise;
-          if (userCredential.user && db) {
-            // Check if this is a new user by checking for creation time
-            const metadata = userCredential.user.metadata;
-            if (metadata.creationTime === metadata.lastSignInTime) {
-                // This is a new user registration.
-                await createUserInDb(db, userCredential.user);
-            }
-          }
-          return userCredential;
-      } catch (error) {
-          // Re-throw the error to be handled by the component calling the auth function
-          throw error;
-      }
+  const signup = async (email, password) => {
+    if (!auth || !db) throw new Error("Firebase not initialized");
+    try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        await createUserInDb(db, userCredential.user);
+        return userCredential;
+    } catch (error) {
+        throw error;
+    }
+  };
+
+  const loginWithGoogle = async () => {
+    if (!auth || !db) throw new Error("Firebase not initialized");
+    try {
+        const userCredential = await signInWithPopup(auth, googleProvider);
+        const userDocRef = doc(db, 'users', userCredential.user.uid);
+        const userDoc = await getDoc(userDocRef);
+        // Create user in DB only if they don't exist
+        if (!userDoc.exists()) {
+            await createUserInDb(db, userCredential.user);
+        }
+        return userCredential;
+    } catch(error) {
+        throw error;
+    }
   };
 
   const updateUserProfile = async (updates: { displayName?: string; photoURL?: string }) => {
@@ -124,17 +128,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
          await setDoc(doc(db, 'users', auth.currentUser.uid), updates, { merge: true });
       }
       await auth.currentUser.reload();
-      // The user state will be updated by the onAuthStateChanged in FirebaseProvider
     }
   };
   
   const value = useMemo(() => ({
     currentUser,
     loading,
-    login: (email, password) => handleAuthAction(signInWithEmailAndPassword(auth, email, password)),
-    signup: (email, password) => handleAuthAction(createUserWithEmailAndPassword(auth, email, password)),
+    login: (email, password) => signInWithEmailAndPassword(auth, email, password),
+    signup,
     logout: () => signOut(auth),
-    loginWithGoogle: () => handleAuthAction(signInWithPopup(auth, googleProvider)),
+    loginWithGoogle,
     updateUserProfile,
   }), [currentUser, loading, auth, db]);
 
