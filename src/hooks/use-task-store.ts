@@ -31,6 +31,7 @@ type TaskStore = {
     source: { droppableId: ColumnId; index: number },
     destination: { droppableId: ColumnId; index: number }
   ) => Promise<void>;
+  createBoard: (title: string) => Promise<void>;
 };
 
 export function useTaskStore(boardId: string): TaskStore {
@@ -176,5 +177,45 @@ export function useTaskStore(boardId: string): TaskStore {
     }
   };
 
-  return { board, columns, tasks, isLoading, error, addTask, updateTask, deleteTask, moveTask };
+  const createBoard = async (title: string) => {
+      if (!db || !currentUser) return;
+      
+      const batch = writeBatch(db);
+
+      // 1. Create the new board document
+      const newBoardRef = doc(collection(db, 'boards'));
+      const newBoardData = {
+          title,
+          creatorId: currentUser.uid,
+          createdAt: serverTimestamp()
+      };
+      batch.set(newBoardRef, newBoardData);
+
+      // 2. Create default columns for the new board
+      const defaultColumns = [
+          { title: 'A fazer', order: 0 },
+          { title: 'Em progresso', order: 1 },
+          { title: 'Concluído', order: 2 },
+      ];
+      
+      const columnIds: string[] = [];
+      defaultColumns.forEach(col => {
+          const newColRef = doc(collection(db, 'columns'));
+          const newColData = {
+              boardId: newBoardRef.id,
+              title: col.title,
+              order: col.order,
+              taskIds: []
+          };
+          batch.set(newColRef, newColData);
+          columnIds.push(newColRef.id);
+      });
+
+      // 3. Update the board with the order of the new columns
+      batch.update(newBoardRef, { columnOrder: columnIds });
+
+      await batch.commit();
+  }
+
+  return { board, columns, tasks, isLoading, error, addTask, updateTask, deleteTask, moveTask, createBoard };
 }
