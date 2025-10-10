@@ -13,7 +13,7 @@ export function initializeFirebase() {
   if (!getApps().length) {
     let firebaseApp;
     try {
-      firebaseApp = initializeApp();
+      firebaseApp = initializeApp(firebaseConfig);
     } catch (e) {
       if (process.env.NODE_ENV === 'production') {
         console.warn(
@@ -37,11 +37,11 @@ export function getSdks(firebaseApp: FirebaseApp) {
   if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
     // This is a local development environment. Connect to the emulators.
     // Note: The logic inside of this if statement will be tree-shaken in production builds.
-    const host = window.location.hostname;
-    connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-    connectFirestoreEmulator(firestore, host, 8080);
-    connectDatabaseEmulator(rtdb, host, 9000);
-    connectFunctionsEmulator(functions, host, 5001);
+    const emulatorHost = '127.0.0.1';
+    connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
+    connectFirestoreEmulator(firestore, emulatorHost, 8080);
+    connectDatabaseEmulator(rtdb, emulatorHost, 9000);
+    connectFunctionsEmulator(functions, emulatorHost, 5001);
   }
 
   return {
