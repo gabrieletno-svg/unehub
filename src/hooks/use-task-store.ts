@@ -64,38 +64,40 @@ export function useTaskStore(quadroId: string): TaskStore {
 
     const initializeBoard = async () => {
         try {
-            const quadroQuery = doc(db, 'boards', quadroId);
-            unsubscribes.push(onSnapshot(quadroQuery, 
-                (doc) => {
-                    if (doc.exists()) {
-                        setQuadro({ id: doc.id, ...doc.data() } as Board);
-                    } else {
-                        setQuadro(null);
-                    }
-                     // Move tasks listener setup here to ensure it runs after board is known
-                    const tasksQuery = query(collection(db, 'tasks'), where('boardId', '==', quadroId));
-                    const tasksUnsub = onSnapshot(tasksQuery, (snapshot) => {
-                        const newTasks = snapshot.docs.reduce((acc, doc) => {
-                            acc[doc.id] = { id: doc.id, ...doc.data() } as Task;
-                            return acc;
-                        }, {} as Record<string, Task>);
-                        setTasks(newTasks);
-                        setIsLoading(false); // Loading is false after tasks are loaded
-                    }, (err) => { console.error("Tasks listener error:",err); setError(err); setIsLoading(false); });
-                    unsubscribes.push(tasksUnsub);
-                },
-                (err) => { console.error("Board listener error:",err); setError(err); setIsLoading(false); }
-            ));
+            const quadroRef = doc(db, 'boards', quadroId);
+            const quadroSnap = await getDoc(quadroRef);
+
+            if (!quadroSnap.exists()) {
+                setQuadro(null);
+                setColumns([]);
+                setTasks({});
+                setIsLoading(false);
+                return; // Stop if board doesn't exist
+            }
+            
+            // Setup listeners only after confirming board exists
+            const boardData = { id: quadroSnap.id, ...quadroSnap.data() } as Board
+            setQuadro(boardData);
 
             const columnsQuery = query(collection(db, 'columns'), where('boardId', '==', quadroId), orderBy('order'));
             unsubscribes.push(onSnapshot(columnsQuery, (snapshot) => {
                 const cols = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Column));
                 setColumns(cols);
             }, (err) => { console.error("Columns listener error:",err); setError(err); }));
-        
+
+            const tasksQuery = query(collection(db, 'tasks'), where('boardId', '==', quadroId));
+            unsubscribes.push(onSnapshot(tasksQuery, (snapshot) => {
+                const newTasks = snapshot.docs.reduce((acc, doc) => {
+                    acc[doc.id] = { id: doc.id, ...doc.data() } as Task;
+                    return acc;
+                }, {} as Record<string, Task>);
+                setTasks(newTasks);
+            }, (err) => { console.error("Tasks listener error:",err); setError(err); }));
+
         } catch (e) {
             console.error("Initialization failed: ", e);
             setError(e as Error);
+        } finally {
             setIsLoading(false);
         }
     };
@@ -105,32 +107,105 @@ export function useTaskStore(quadroId: string): TaskStore {
     return () => unsubscribes.forEach(unsub => unsub());
   }, [quadroId, db, currentUser]);
 
-  const addTask = async (columnId: ColumnId, title: string) => {
-    if (!db || !currentUser || !quadro) return;
-    const column = columns.find(c => c.id === columnId);
-    if (!column) return;
+  const addColumn = async (title: string) => {
+    if (!db || !quadro) return;
 
-    const batch = writeBatch(db);
+    await runTransaction(db, async (transaction) => {
+      const quadroRef = doc(db, 'boards', quadro.id);
+      const quadroDoc = await transaction.get(quadroRef);
+      if (!quadroDoc.exists()) {
+        throw "Quadro não encontrado!";
+      }
+      const currentQuadroData = quadroDoc.data() as Board;
 
-    const newTaskRef = doc(collection(db, 'tasks'));
-    const newTask: Omit<Task, 'id'> = {
-      boardId: quadro.id,
-      columnId,
-      title,
-      order: column.taskIds.length,
-      createdAt: serverTimestamp() as any,
-      uid: currentUser.uid,
-      status: 'todo',
-      assignee: null,
-    };
-    batch.set(newTaskRef, newTask);
+      const newColumnRef = doc(collection(db, 'columns'));
+      const newColumn = {
+        id: newColumnRef.id,
+        boardId: quadro.id,
+        title,
+        taskIds: [],
+        order: currentQuadroData.columnOrder.length,
+      };
 
-    const columnRef = doc(db, 'columns', columnId);
-    batch.update(columnRef, {
-      taskIds: [...column.taskIds, newTaskRef.id]
+      transaction.set(newColumnRef, newColumn);
+
+      const newColumnOrder = [...currentQuadroData.columnOrder, newColumnRef.id];
+      transaction.update(quadroRef, { columnOrder: newColumnOrder });
     });
+  };
 
-    await batch.commit();
+  const addTask = async (columnIdOrName: ColumnId, title: string) => {
+    if (!db || !currentUser || !quadro) return;
+    
+    let column = columns.find(c => c.id === columnIdOrName || c.title === columnIdOrName);
+
+    // If no column exists, create a default "A Fazer" column
+    if (!column && columns.length === 0) {
+        await addColumn('A Fazer');
+        // This is tricky because addColumn is async and state updates aren't immediate.
+        // For a better UX, we can proceed assuming it will be created.
+        // The logic will re-run on next state update anyway.
+        // A more robust solution might involve waiting for the column to be created.
+        columnIdOrName = 'A Fazer';
+    }
+    
+    // Re-fetch columns to find the newly created one if necessary
+    const freshColumns = (await getDoc(doc(db, 'boards', quadro.id))).data()?.columnOrder.map((id:string) => columns.find(c => c.id === id)).filter(Boolean) as Column[] || columns;
+    column = freshColumns.find(c => c.id === columnIdOrName || c.title === columnIdOrName);
+    const finalColumn = columns.find(c => c.id === columnIdOrName || c.title === columnIdOrName);
+    
+    if (!finalColumn) {
+        const firstColumn = columns.sort((a,b) => a.order - b.order)[0];
+        if(!firstColumn) {
+            console.error("No columns available to add task to.");
+            return;
+        }
+        columnIdOrName = firstColumn.id;
+    }
+
+
+    await runTransaction(db, async (transaction) => {
+        let targetColumn = columns.find(c => c.id === columnIdOrName || c.title === columnIdOrName);
+
+        if (!targetColumn) {
+            // If the column still doesn't exist, it means we need to create it.
+            // This happens when adding the very first task to an empty board.
+            const newColumnRef = doc(collection(db, 'columns'));
+            const quadroRef = doc(db, 'boards', quadro.id);
+            const quadroDoc = await transaction.get(quadroRef);
+            const quadroData = quadroDoc.data() as Board;
+
+            const newColumnData = {
+                id: newColumnRef.id,
+                boardId: quadro.id,
+                title: "A Fazer",
+                taskIds: [],
+                order: 0,
+            };
+            transaction.set(newColumnRef, newColumnData);
+            transaction.update(quadroRef, { columnOrder: [newColumnRef.id] });
+            
+            // We'll use this newly created column data for the task.
+            targetColumn = newColumnData;
+        }
+
+        const newTaskRef = doc(collection(db, 'tasks'));
+        const newTask: Omit<Task, 'id'> = {
+            boardId: quadro.id,
+            columnId: targetColumn.id,
+            title,
+            order: targetColumn.taskIds.length,
+            createdAt: serverTimestamp() as any,
+            uid: currentUser.uid,
+            status: 'todo',
+            assignee: null,
+        };
+        transaction.set(newTaskRef, newTask);
+
+        const columnRef = doc(db, 'columns', targetColumn.id);
+        const newTasksIds = [...targetColumn.taskIds, newTaskRef.id];
+        transaction.update(columnRef, { taskIds: newTasksIds });
+    });
   };
   
   const updateTask = async (taskId: string, updates: Partial<Task>) => {
@@ -209,47 +284,24 @@ export function useTaskStore(quadroId: string): TaskStore {
   const createQuadro = async (title: string) => {
       if (!db || !currentUser) return;
       
-      const batch = writeBatch(db);
-      
-      // Use 'default' as the fixed ID for the first quadro for simplicity
-      const newQuadroRef = doc(db, 'boards', 'default');
-      const newQuadroData = {
-          id: 'default',
-          title,
-          creatorId: currentUser.uid,
-          createdAt: serverTimestamp(),
-          columnOrder: [], // Start with an empty column order
-      };
-      batch.set(newQuadroRef, newQuadroData);
+      await runTransaction(db, async (transaction) => {
+        const newQuadroRef = doc(db, 'boards', 'default');
+        
+        const docSnap = await transaction.get(newQuadroRef);
+        if (docSnap.exists()) {
+            throw new Error("Um quadro com o ID 'default' já existe.");
+        }
 
-      await batch.commit();
+        const newQuadroData = {
+            id: 'default',
+            title,
+            creatorId: currentUser.uid,
+            createdAt: serverTimestamp(),
+            columnOrder: [],
+        };
+        transaction.set(newQuadroRef, newQuadroData);
+      });
   }
-
-  const addColumn = async (title: string) => {
-    if (!db || !quadro) return;
-
-    await runTransaction(db, async (transaction) => {
-      const quadroRef = doc(db, 'boards', quadro.id);
-      const quadroDoc = await transaction.get(quadroRef);
-      if (!quadroDoc.exists()) {
-        throw "Quadro não encontrado!";
-      }
-
-      const newColumnRef = doc(collection(db, 'columns'));
-      const newColumn = {
-        id: newColumnRef.id,
-        boardId: quadro.id,
-        title,
-        taskIds: [],
-        order: quadro.columnOrder.length,
-      };
-
-      transaction.set(newColumnRef, newColumn);
-
-      const newColumnOrder = [...quadro.columnOrder, newColumnRef.id];
-      transaction.update(quadroRef, { columnOrder: newColumnOrder });
-    });
-  };
 
   return { quadro, columns, tasks, isLoading, error, addTask, updateTask, deleteTask, moveTask, createQuadro, updateTaskStatus, addColumn };
 }

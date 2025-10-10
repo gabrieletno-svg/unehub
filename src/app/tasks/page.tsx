@@ -86,7 +86,7 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
 };
 
 
-const AddCardForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCancel: () => void }) => {
+const AddCardForm = ({ onAdd, onCancel, isFirstTask = false }: { onAdd: (title: string) => void, onCancel: () => void, isFirstTask?: boolean }) => {
     const [title, setTitle] = useState('');
     const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -115,7 +115,7 @@ const AddCardForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCa
             />
             <div className="flex items-center gap-2">
                 <Button onClick={handleAdd} size="sm">Adicionar Cartão</Button>
-                <Button variant="ghost" size="sm" onClick={onCancel}>Cancelar</Button>
+                {!isFirstTask && <Button variant="ghost" size="sm" onClick={onCancel}>Cancelar</Button>}
             </div>
         </div>
     )
@@ -224,6 +224,7 @@ export default function TasksPage() {
   const [isQuadroDialogOpen, setIsQuadroDialogOpen] = useState(false);
   const [newQuadroTitle, setNewQuadroTitle] = useState('');
   const [isAddingList, setIsAddingList] = useState(false);
+  const [isAddingFirstTask, setIsAddingFirstTask] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -285,6 +286,18 @@ export default function TasksPage() {
         toast({ variant: "destructive", title: "Erro ao atualizar tarefa." });
     }
   }
+
+  const handleAddFirstTask = async (title: string) => {
+      if (!quadro) return;
+      try {
+        await addTask(quadro.columnOrder[0] || 'A Fazer', title);
+        toast({ title: `Tarefa "${title}" adicionada!`});
+        setIsAddingFirstTask(false);
+      } catch (error) {
+        console.error("Error adding first task:", error);
+        toast({ variant: 'destructive', title: 'Erro ao adicionar tarefa.'});
+      }
+  }
   
   const orderedColumns = quadro?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [];
   const tasksArray = React.useMemo(() => Object.values(tasks), [tasks]);
@@ -333,13 +346,19 @@ export default function TasksPage() {
                               );
                           })
                       ) : !isLoading && quadro ? (
-                         <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full">
+                         <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full w-80 flex-shrink-0">
                             <h3 className="text-lg font-semibold text-foreground mb-4">Este quadro está vazio</h3>
-                            <p className="text-sm max-w-sm mx-auto">Comece por adicionar a sua primeira lista de tarefas para organizar o seu trabalho.</p>
-                             <Button className="mt-6" variant="outline" onClick={() => setIsAddingList(true)}>
-                                <Plus className="h-4 w-4 mr-2"/>
-                                Adicionar uma lista
-                            </Button>
+                            <p className="text-sm max-w-sm mx-auto">Comece por adicionar a sua primeira tarefa para organizar o seu trabalho.</p>
+                            {isAddingFirstTask ? (
+                                <div className='w-full mt-4'>
+                                    <AddCardForm onAdd={handleAddFirstTask} onCancel={() => setIsAddingFirstTask(false)} isFirstTask={true} />
+                                </div>
+                            ) : (
+                                <Button className="mt-6" variant="outline" onClick={() => setIsAddingFirstTask(true)}>
+                                    <Plus className="h-4 w-4 mr-2"/>
+                                    Adicionar uma tarefa
+                                </Button>
+                            )}
                         </div>
                       )
                       
@@ -360,7 +379,7 @@ export default function TasksPage() {
                                         <DialogDescription>Dê um nome ao seu novo quadro de projeto.</DialogDescription>
                                     </DialogHeader>
                                     <div className='py-4'>
-                                        <Label htmlFor='board-title' className="sr-only">Título do Quadro</Label>
+                                        <Label htmlFor="board-title" className="sr-only">Título do Quadro</Label>
                                         <Input 
                                             id="board-title"
                                             value={newQuadroTitle}
@@ -377,7 +396,7 @@ export default function TasksPage() {
                         </div>
                       )}
 
-                        {quadro && (
+                        {quadro && orderedColumns.length > 0 && (
                           <div className='flex-shrink-0'>
                             {isAddingList ? (
                               <AddListForm
