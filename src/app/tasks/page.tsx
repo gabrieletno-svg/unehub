@@ -499,7 +499,7 @@ export default function TasksPage() {
                 {/* Outros controles do cabeçalho do mural virão aqui */}
             </header>
             <div className="flex-1 p-4 overflow-x-auto">
-              {(!isClient || isLoading) ? (
+              {isLoading ? (
                   <div className="flex gap-4 h-full">
                   {Array.from({ length: 3 }).map((_, i) => (
                       <div key={i} className="bg-card/50 rounded-xl w-80 flex-shrink-0 p-1">
@@ -517,7 +517,7 @@ export default function TasksPage() {
                                     <h2 className="font-semibold text-foreground">{col.title}</h2>
                                     <MoreHorizontal className="w-5 h-5 text-muted-foreground"/>
                                 </div>
-                                <Droppable droppableId={col.id}>
+                                <Droppable droppableId={col.id} isDropDisabled={!isClient}>
                                   {(provided, snapshot) => (
                                     <div 
                                       {...provided.droppableProps}
@@ -586,3 +586,5 @@ export default function TasksPage() {
     </>
   );
 }
+
+    
