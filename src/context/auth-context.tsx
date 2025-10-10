@@ -13,9 +13,9 @@ import {
   updateProfile,
   Auth,
 } from 'firebase/auth';
-import { auth, db, rtdb } from '@/lib/firebase';
 import { doc, setDoc, serverTimestamp as firestoreServerTimestamp, Firestore, getDoc } from 'firebase/firestore';
-import { Database, ref, set as rtdbSet, onDisconnect, serverTimestamp as rtdbServerTimestamp, goOffline, goOnline } from 'firebase/database';
+import { Database, ref, set as rtdbSet, onDisconnect, serverTimestamp as rtdbServerTimestamp } from 'firebase/database';
+import { useFirebase } from '@/firebase';
 
 
 const googleProvider = new GoogleAuthProvider();
@@ -23,14 +23,11 @@ const googleProvider = new GoogleAuthProvider();
 interface AuthContextType {
   currentUser: User | null;
   loading: boolean;
-  login: typeof signInWithEmailAndPassword;
-  signup: typeof createUserWithEmailAndPassword;
-  logout: typeof signOut;
+  login: (email, password) => Promise<any>;
+  signup: (email, password) => Promise<any>;
+  logout: () => Promise<void>;
   loginWithGoogle: () => Promise<any>;
   updateUserProfile: (updates: { displayName?: string; photoURL?: string }) => Promise<void>;
-  auth: Auth;
-  db: Firestore;
-  rtdb: Database;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -70,9 +67,8 @@ const createUserInDb = (db: Firestore, user: User) => {
 }
 
 const managePresence = (rtdb: Database, user: User) => {
+    if (!rtdb || !user) return;
     const userStatusRef = ref(rtdb, `/status/${user.uid}`);
-
-    goOnline(rtdb);
 
     const presencePayload = {
         isOnline: true,
@@ -90,37 +86,16 @@ const managePresence = (rtdb: Database, user: User) => {
 
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { auth, firestore: db, rtdb, user: currentUser, isUserLoading: loading } = useFirebase();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        // Run DB sync in the background without blocking UI
-        createUserInDb(db, user);
-        managePresence(rtdb, user);
-        
-        const userWithDisplayName = {
-          ...user,
-          displayName: user.displayName || user.email?.split('@')[0] || 'Utilizador',
-        } as User;
-        
-        setCurrentUser(userWithDisplayName);
-
-      } else {
-        if (currentUser) {
-          // If there was a user and now there isn't (logout), go offline.
-          goOffline(rtdb);
-        }
-        setCurrentUser(null);
-      }
-      setLoading(false);
-    });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [currentUser, rtdb]);
+    if (currentUser && db) {
+        createUserInDb(db, currentUser);
+    }
+    if (currentUser && rtdb) {
+        managePresence(rtdb, currentUser);
+    }
+  }, [currentUser, db, rtdb]);
 
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
@@ -134,12 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateUserProfile = async (updates: { displayName?: string; photoURL?: string }) => {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, updates);
-      
-      // The onAuthStateChanged listener will handle the DB sync automatically
       await auth.currentUser.reload();
-      
-      // Manually update the user in the context to reflect changes immediately
-      setCurrentUser(auth.currentUser);
+      // The user state will be updated by the onAuthStateChanged in FirebaseProvider
     }
   };
   
@@ -151,10 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout: () => signOut(auth),
     loginWithGoogle: () => handleAuthAction(signInWithPopup(auth, googleProvider)),
     updateUserProfile,
-    auth,
-    db,
-    rtdb,
-  }), [currentUser, loading]);
+  }), [currentUser, loading, auth]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

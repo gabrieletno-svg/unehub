@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useAuth } from '@/context/auth-context';
+import { useUser } from '@/firebase';
 import React, { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/sidebar';
@@ -10,10 +10,9 @@ import { BottomBar } from '@/components/bottom-bar';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMeeting } from '@/context/meeting-context';
 import LiveKitVideoContainer from '@/components/livekit-video';
-import { ConversationsProvider } from '@/context/conversations-context';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
-  const { currentUser, loading: isAuthLoading } = useAuth();
+  const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const { isInMeeting, meetingDetails, leaveMeeting } = useMeeting();
   const pathname = usePathname();
   const router = useRouter();
@@ -58,18 +57,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
 
     return (
-      <ConversationsProvider>
-        <div className="flex min-h-screen w-full">
-          <Sidebar />
-          <div className="flex flex-col w-full md:pl-20">
-            <Header />
-            <main className="flex flex-1 flex-col bg-background text-foreground pt-14 pb-20 md:pb-0">
-              {children}
-            </main>
-            <BottomBar />
-          </div>
+      <div className="flex min-h-screen w-full">
+        <Sidebar />
+        <div className="flex flex-col w-full md:pl-20">
+          <Header />
+          <main className="flex flex-1 flex-col bg-background text-foreground pt-14 pb-20 md:pb-0">
+            {children}
+          </main>
+          <BottomBar />
         </div>
-      </ConversationsProvider>
+      </div>
     );
   }
   

@@ -6,6 +6,8 @@ import { Toaster } from '@/components/ui/toaster';
 import ClientLayout from './client-layout';
 import '@livekit/components-styles';
 import { Providers } from '@/components/providers';
+import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { ConversationsProvider } from '@/context/conversations-context';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -26,10 +28,14 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
       <body className="font-body antialiased">
-        <Providers>
-          <ClientLayout>{children}</ClientLayout>
-          <Toaster />
-        </Providers>
+        <FirebaseClientProvider>
+          <Providers>
+            <ConversationsProvider>
+              <ClientLayout>{children}</ClientLayout>
+            </ConversationsProvider>
+            <Toaster />
+          </Providers>
+        </FirebaseClientProvider>
       </body>
     </html>
   );
