@@ -4,8 +4,6 @@
 
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
-const cors = require('cors')({origin: true});
-
 
 // Inicializa o Admin SDK para interagir com o RTDB de forma segura.
 if (!admin.apps.length) {
@@ -26,57 +24,67 @@ const normalizeText = (text) => {
  * Cloud Function acionada por HTTPS para buscar usuários.
  * Implementa busca por prefixo no RTDB e filtro de substring em memória.
  */
-exports.searchUsersV2 = functions.https.onRequest((req, res) => {
-    cors(req, res, async () => {
-        if (req.method !== 'POST') {
-            return res.status(405).send('Method Not Allowed');
-        }
+exports.searchUsersV2 = functions.https.onRequest(async (req, res) => {
+    // 1. Definição do CORS
+    res.set('Access-Control-Allow-Origin', '*'); // Permite qualquer domínio
+    res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
 
-        const { organizationId, searchTerm, currentUserUid } = req.body;
+    // 2. Lógica para lidar com pre-flight requests (OPTIONS)
+    if (req.method === 'OPTIONS') {
+        res.status(204).send('');
+        return;
+    }
 
-        if (!organizationId || !searchTerm) {
-            return res.status(400).send('organizationId e searchTerm são obrigatórios.');
-        }
+    // 3. A lógica de busca real continua aqui...
+    if (req.method !== 'POST') {
+        return res.status(405).send('Method Not Allowed');
+    }
 
-        const normalizedSearch = normalizeText(searchTerm);
-        const searchIndexRef = admin.database().ref(`/search_index/${organizationId}`);
+    const { organizationId, searchTerm, currentUserUid } = req.body;
 
-        try {
-            // Consulta por nome normalizado
-            const nameQuery = searchIndexRef.orderByChild('name_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
-            // Consulta por email normalizado
-            const emailQuery = searchIndexRef.orderByChild('email_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
+    if (!organizationId || !searchTerm) {
+        return res.status(400).send('organizationId e searchTerm são obrigatórios.');
+    }
 
-            const [nameSnapshot, emailSnapshot] = await Promise.all([nameQuery, emailQuery]);
+    const normalizedSearch = normalizeText(searchTerm);
+    const searchIndexRef = admin.database().ref(`/search_index/${organizationId}`);
 
-            const results = {};
+    try {
+        // Consulta por nome normalizado
+        const nameQuery = searchIndexRef.orderByChild('name_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
+        // Consulta por email normalizado
+        const emailQuery = searchIndexRef.orderByChild('email_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
 
-            const processSnapshot = (snapshot) => {
-                snapshot.forEach(childSnapshot => {
-                    const userId = childSnapshot.key;
-                    const userData = childSnapshot.val();
+        const [nameSnapshot, emailSnapshot] = await Promise.all([nameQuery, emailQuery]);
 
-                    // Aplica filtro de substring e exclui o usuário atual
-                    if (userId !== currentUserUid && (userData.name_normalized.includes(normalizedSearch) || userData.email_normalized.includes(normalizedSearch))) {
-                        results[userId] = {
-                            uid: userId,
-                            displayName: userData.displayName, // Retorna o nome de exibição original
-                            email: userData.email, // Retorna o e-mail original
-                            photoURL: userData.photoURL || ''
-                        };
-                    }
-                });
-            };
+        const results = {};
 
-            processSnapshot(nameSnapshot);
-            processSnapshot(emailSnapshot);
+        const processSnapshot = (snapshot) => {
+            snapshot.forEach(childSnapshot => {
+                const userId = childSnapshot.key;
+                const userData = childSnapshot.val();
 
-            res.status(200).json(Object.values(results));
-        } catch (error) {
-            console.error('Erro ao buscar usuários:', error);
-            res.status(500).send('Erro interno do servidor ao buscar usuários.');
-        }
-    });
+                // Aplica filtro de substring e exclui o usuário atual
+                if (userId !== currentUserUid && (userData.name_normalized.includes(normalizedSearch) || userData.email_normalized.includes(normalizedSearch))) {
+                    results[userId] = {
+                        uid: userId,
+                        displayName: userData.displayName, // Retorna o nome de exibição original
+                        email: userData.email, // Retorna o e-mail original
+                        photoURL: userData.photoURL || ''
+                    };
+                }
+            });
+        };
+
+        processSnapshot(nameSnapshot);
+        processSnapshot(emailSnapshot);
+
+        res.status(200).json(Object.values(results));
+    } catch (error) {
+        console.error('Erro ao buscar usuários:', error);
+        res.status(500).send('Erro interno do servidor ao buscar usuários.');
+    }
 });
 
 
