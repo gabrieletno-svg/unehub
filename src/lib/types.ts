@@ -1,4 +1,3 @@
-
 import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
@@ -65,6 +64,7 @@ export type ActivityLog = {
 
 export type Task = {
   id: string;
+  boardId: string; // Adicionado para vincular a tarefa a um mural
   title: string;
   description: string;
   tag: string;
