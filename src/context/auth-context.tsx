@@ -14,8 +14,8 @@ import {
   Auth,
 } from 'firebase/auth';
 import { auth, db, rtdb } from '@/lib/firebase';
-import { doc, setDoc, serverTimestamp, Firestore } from 'firebase/firestore';
-import { Database, ref, set as rtdbSet, onDisconnect, serverTime, goOffline, goOnline } from 'firebase/database';
+import { doc, setDoc, serverTimestamp as firestoreServerTimestamp, Firestore, getDoc } from 'firebase/firestore';
+import { Database, ref, set as rtdbSet, onDisconnect, serverTimestamp as rtdbServerTimestamp, goOffline, goOnline } from 'firebase/database';
 
 
 const googleProvider = new GoogleAuthProvider();
@@ -43,7 +43,7 @@ export function useAuth() {
   return context;
 }
 
-const createUserInDb = async (db: Firestore, user: User) => {
+const createUserInDb = (db: Firestore, user: User) => {
     if (!user) return;
 
     const userDocRef = doc(db, 'users', user.uid);
@@ -56,13 +56,13 @@ const createUserInDb = async (db: Firestore, user: User) => {
             displayName: displayName,
             email: user.email?.toLowerCase() || '',
             photoURL: user.photoURL || '',
-            lastLogin: serverTimestamp(),
+            lastLogin: firestoreServerTimestamp(),
             uid: user.uid,
             organizationId: organizationId,
         };
 
         // Use merge:true to create or update without overwriting existing fields
-        await setDoc(userDocRef, userPayload, { merge: true });
+        setDoc(userDocRef, userPayload, { merge: true });
 
     } catch (error) {
         console.error("Error creating/updating user in DB:", error);
@@ -76,12 +76,12 @@ const managePresence = (rtdb: Database, user: User) => {
 
     const presencePayload = {
         isOnline: true,
-        lastChanged: serverTime,
+        lastChanged: rtdbServerTimestamp(),
     };
 
     const onDisconnectPayload = {
         isOnline: false,
-        lastChanged: serverTime,
+        lastChanged: rtdbServerTimestamp(),
     };
 
     onDisconnect(userStatusRef).set(onDisconnectPayload);
