@@ -46,7 +46,7 @@ export function useAuth() {
 const createUserInFirestore = (db: Firestore, user: User) => {
     const userRef = doc(db, 'users', user.uid);
     const displayName = user.displayName || '';
-    const email = user.email?.toLowerCase() || '';
+    const email = user.email?.toLowerCase() || ''; // FIX: Always store email as lowercase
 
     // Create search tokens from display name and email
     const nameParts = displayName.toLowerCase().split(' ').filter(n => n);
@@ -57,7 +57,7 @@ const createUserInFirestore = (db: Firestore, user: User) => {
 
     setDoc(userRef, {
         displayName: displayName,
-        email: email,
+        email: email, // Ensure the main email field is also lowercase
         photoURL: user.photoURL || '',
         lastLogin: serverTimestamp(),
         uid: user.uid,
