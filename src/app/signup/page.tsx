@@ -64,7 +64,7 @@ export default function SignupPage() {
   };
 
   return (
-    <main className="flex h-screen w-full items-center justify-center bg-background p-4">
+    <main className="flex h-screen w-full flex-col items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
@@ -123,6 +123,13 @@ export default function SignupPage() {
           </p>
         </CardContent>
       </Card>
+       <footer className="py-4 text-center text-xs text-muted-foreground">
+        Ao criar a conta, você concorda com nossa{' '}
+        <Link href="/policy" className="underline hover:text-primary">
+          Política de Privacidade e Termos de Uso
+        </Link>
+        .
+      </footer>
     </main>
   );
 }
