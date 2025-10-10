@@ -6,7 +6,6 @@ import { Toaster } from '@/components/ui/toaster';
 import ClientLayout from './client-layout';
 import '@livekit/components-styles';
 import { Providers } from '@/components/providers';
-import { ThemeProvider } from '@/components/theme-provider';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -27,16 +26,10 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
       <body className="font-body antialiased">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          disableTransitionOnChange
-        >
-          <Providers>
-              <ClientLayout>{children}</ClientLayout>
-          </Providers>
+        <Providers>
+          <ClientLayout>{children}</ClientLayout>
           <Toaster />
-        </ThemeProvider>
+        </Providers>
       </body>
     </html>
   );
