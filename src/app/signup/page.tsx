@@ -19,7 +19,7 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   
-  const { signup, login } = useAuth();
+  const { signup } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -36,14 +36,12 @@ export default function SignupPage() {
     setIsLoading(true);
     try {
       await signup(email, password);
-      // Após o signup, faz o login automaticamente para criar a sessão
-      await login(email, password);
       
       toast({ title: 'Conta criada com sucesso!', description: 'A ser redirecionado...' });
       
-      // O onAuthStateChanged no AuthProvider irá agora detetar o novo utilizador
-      // e o ClientLayout irá redirecionar para a página principal.
-      // O router.push('/') garante que somos redirecionados caso o listener demore.
+      // The onAuthStateChanged listener in our AuthProvider will detect the new user,
+      // and the ClientLayout will then handle the redirect to the main page.
+      // This router.push('/') is a fallback to ensure redirection if the listener is slow.
       router.push('/');
     } catch (error: any) {
         let description = 'Ocorreu um erro. Tente novamente.';
