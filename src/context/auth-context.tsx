@@ -50,11 +50,8 @@ const createUserInDb = async (db: Firestore, rtdb: Database, user: User) => {
     const organizationId = "ORG_X"; 
 
     try {
-        // Define um displayName padrão se não existir, usando o email.
         const displayName = user.displayName || user.email?.split('@')[0] || 'Utilizador';
         
-        // Define o payload de dados a ser salvo.
-        // O `merge: true` na chamada setDoc irá fundir estes dados com quaisquer dados existentes.
         const userPayload = {
             displayName: displayName,
             email: user.email?.toLowerCase() || '',
@@ -65,9 +62,6 @@ const createUserInDb = async (db: Firestore, rtdb: Database, user: User) => {
             is_active: true,
         };
 
-        // Usa setDoc com { merge: true } para criar o documento se não existir,
-        // ou para atualizar (fundir) se ele já existir.
-        // Isto elimina a necessidade de um getDoc() inicial, resolvendo o erro de permissão.
         await setDoc(userDocRef, userPayload, { merge: true });
         
         const userRtdbRef = ref(rtdb, `users/${user.uid}`);
@@ -87,17 +81,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         // Assegura que o perfil está sincronizado com a base de dados
-        await createUserInDb(db, rtdb, user);
+        // SEM esperar (await) para não bloquear o UI.
+        createUserInDb(db, rtdb, user);
         
-        // Após a sincronização, busca o perfil atualizado do Firestore para garantir que
-        // o estado da UI (currentUser) tenha os dados mais completos.
-        const userInDb = await getDoc(doc(db, 'users', user.uid));
-        if (userInDb.exists()) {
-             // Funde o objeto do Auth com os dados do Firestore
-             setCurrentUser({ ...user, ...userInDb.data() } as User);
-        } else {
-             setCurrentUser(user);
-        }
+        // Define o utilizador imediatamente com os dados disponíveis do Auth.
+        // Se o nome não existir, cria um temporário a partir do email.
+        const userWithDisplayName = {
+          ...user,
+          displayName: user.displayName || user.email?.split('@')[0] || 'Utilizador',
+        } as User;
+        
+        setCurrentUser(userWithDisplayName);
+
       } else {
         setCurrentUser(null);
       }
@@ -110,9 +105,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
           const userCredential = await authPromise;
-          // Após a autenticação, chama a função para garantir que os dados estão na DB
           if (userCredential.user) {
-              await createUserInDb(db, rtdb, userCredential.user);
+              // A sincronização já é tratada pelo onAuthStateChanged.
+              // Não precisa chamar createUserInDb aqui para evitar duplicação.
           }
           return userCredential;
       } catch (error) {
@@ -124,14 +119,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, updates);
       
-      // Força uma recarga do utilizador para obter os dados mais recentes do perfil
       await auth.currentUser.reload();
       const updatedUser = auth.currentUser;
 
       // Re-aciona a atualização/criação do utilizador na base de dados com os novos dados
       await createUserInDb(db, rtdb, updatedUser);
       
-      // Atualiza o estado local para refletir as mudanças imediatamente na UI
       setCurrentUser(prevUser => prevUser ? { ...prevUser, ...updates } as User : null);
     }
   };
