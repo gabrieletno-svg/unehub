@@ -55,19 +55,25 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
         const processSnapshot = (snapshot) => {
             snapshot.forEach(childSnapshot => {
                 const userId = childSnapshot.key;
+                // Previne crash se o snapshot ou seus dados forem nulos
+                if (!userId || userId === currentUserUid) return;
+
                 const snapData = childSnapshot.val();
 
                 // Robustez: Usa optional chaining e fallbacks para evitar erros com dados nulos ou malformados.
                 const nameNormalized = snapData?.name_normalized || '';
                 const emailNormalized = snapData?.email_normalized || '';
 
-                if (userId !== currentUserUid && (nameNormalized.includes(normalizedSearch) || emailNormalized.includes(normalizedSearch))) {
-                    results[userId] = {
-                        uid: userId,
-                        displayName: snapData.displayName || '',
-                        email: snapData.email || '',
-                        photoURL: snapData.photoURL || ''
-                    };
+                if (nameNormalized.includes(normalizedSearch) || emailNormalized.includes(normalizedSearch)) {
+                    // Garante que não sobrescrevemos um resultado já adicionado
+                    if (!results[userId]) {
+                        results[userId] = {
+                            uid: userId,
+                            displayName: snapData.displayName || '',
+                            email: snapData.email || '',
+                            photoURL: snapData.photoURL || ''
+                        };
+                    }
                 }
             });
         };
@@ -192,3 +198,4 @@ exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *')
             return null;
         }
     });
+
