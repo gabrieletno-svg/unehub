@@ -41,13 +41,22 @@ const getChannelName = (uid1: string, uid2: string) => {
 const searchUsers = async (searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
     if (!searchTerm.trim()) return [];
 
-    // O ID da organização pode ser dinâmico no futuro
-    const organizationId = 'ORG_X'; 
+    const organizationId = 'ORG_X'; // O ID da organização pode ser dinâmico no futuro
+
+    const functionName = 'searchUsersV2';
+    // Use a URL base do ambiente apropriado
+    const baseUrl = process.env.NODE_ENV === 'development'
+        ? process.env.NEXT_PUBLIC_FUNCTIONS_EMULATOR_URL
+        : process.env.NEXT_PUBLIC_FUNCTIONS_BASE_URL;
+
+    if (!baseUrl) {
+      console.error("Function URL is not configured. Please check your environment variables.");
+      return [];
+    }
+    
+    const functionUrl = `${baseUrl}/${functionName}`;
 
     try {
-        // A URL deve ser atualizada para a URL da sua Cloud Function de produção
-        const functionUrl = 'https://us-central1-studio-4756361283-9cf8c.cloudfunctions.net/searchUsersV2';
-        
         const response = await fetch(functionUrl, {
             method: 'POST',
             headers: {
@@ -62,7 +71,7 @@ const searchUsers = async (searchTerm: string, currentUserUid: string): Promise<
 
         if (!response.ok) {
             const errorData = await response.text();
-            console.error("Error from Cloud Function:", errorData);
+            console.error("Error from Cloud Function:", response.status, errorData);
             throw new Error(`A busca falhou: ${response.statusText}`);
         }
 
