@@ -33,7 +33,9 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
     const { organizationId, searchTerm } = data;
     const currentUserUid = context.auth.uid;
 
+    // 2. Validação de parâmetros
     if (!organizationId || !searchTerm) {
+        console.error('Parâmetros em falta na chamada da função.', { organizationId, searchTerm });
         throw new functions.https.HttpsError('invalid-argument', 'organizationId e searchTerm são obrigatórios.');
     }
 
@@ -41,6 +43,8 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
     const searchIndexRef = admin.database().ref(`/search_index/${organizationId}`);
 
     try {
+        console.log(`Busca iniciada. ORG: ${organizationId}, Termo: ${searchTerm}`);
+
         // Consulta por nome normalizado (busca por prefixo)
         const nameQuery = searchIndexRef.orderByChild('name_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
         // Consulta por email normalizado (busca por prefixo)
@@ -73,10 +77,11 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
         processSnapshot(emailSnapshot);
 
         // Retorna um array de resultados
+        console.log(`Busca concluída. Encontrados ${Object.values(results).length} resultados.`);
         return Object.values(results);
 
     } catch (error) {
-        console.error('Erro ao buscar usuários:', error);
+        console.error('Erro ao buscar usuários na função:', error);
         throw new functions.https.HttpsError('internal', 'Erro interno do servidor ao buscar usuários.');
     }
 });

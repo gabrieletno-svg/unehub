@@ -12,7 +12,7 @@ import {
   query as rtdbQuery,
   limitToLast,
 } from 'firebase/database';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 import { collection, query, where, getDocs, doc, type Firestore, setDoc, onSnapshot, orderBy, Timestamp, updateDoc, increment, type User } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
@@ -37,14 +37,13 @@ const getChannelName = (uid1: string, uid2: string) => {
 };
 
 
-// Função para buscar usuários via Cloud Function
-const searchUsers = async (searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
+// Função para buscar usuários via Cloud Function Callable
+const searchUsers = async (functions: Functions, searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
     if (!searchTerm.trim()) return [];
 
     const organizationId = 'ORG_X'; // O ID da organização pode ser dinâmico no futuro
 
     try {
-        const functions = getFunctions();
         const searchUsersFunction = httpsCallable(functions, 'searchUsersV2');
         const result = await searchUsersFunction({
             organizationId,
@@ -54,7 +53,7 @@ const searchUsers = async (searchTerm: string, currentUserUid: string): Promise<
         // O SDK onCall retorna os dados dentro de um objeto 'data'
         const users = result.data as UserProfile[];
         
-        // Filtra o usuário atual dos resultados, caso a função não o faça
+        // A função backend agora já filtra o usuário atual, mas uma checagem extra não faz mal.
         return users.filter(user => user.uid !== currentUserUid);
 
     } catch (error) {
@@ -120,7 +119,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser, currentUser }: { o
     const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const debouncedSearchTerm = useDebounce(searchTerm, 400);
-
+    const functions = getFunctions();
 
     useEffect(() => {
         if (!open) {
@@ -133,7 +132,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser, currentUser }: { o
         const handleSearch = async () => {
             if (debouncedSearchTerm.trim() && currentUser) {
                 setIsSearching(true);
-                const users = await searchUsers(debouncedSearchTerm, currentUser.uid);
+                const users = await searchUsers(functions, debouncedSearchTerm, currentUser.uid);
                 setSearchResults(users);
                 setIsSearching(false);
             } else {
@@ -143,7 +142,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser, currentUser }: { o
         
         handleSearch();
 
-    }, [debouncedSearchTerm, currentUser]);
+    }, [debouncedSearchTerm, currentUser, functions]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
