@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { onValue, off, Query } from 'firebase/database';
 import { useToast } from './use-toast';
+import { useMemoFirebase } from './use-memo-firebase';
 
 export function useRTDBQuery<T>(query: Query | null) {
   const [data, setData] = useState<T | null>(null);
@@ -10,8 +11,10 @@ export function useRTDBQuery<T>(query: Query | null) {
   const [error, setError] = useState<Error | null>(null);
   const { toast } = useToast();
 
+  const memoizedQuery = useMemoFirebase(() => query, [query]);
+
   useEffect(() => {
-    if (!query) {
+    if (!memoizedQuery) {
       setData(null);
       setIsLoading(false);
       return;
@@ -36,12 +39,12 @@ export function useRTDBQuery<T>(query: Query | null) {
       setIsLoading(false);
     };
 
-    onValue(query, handleValue, handleError);
+    onValue(memoizedQuery, handleValue, handleError);
 
     return () => {
-      off(query, 'value', handleValue);
+      off(memoizedQuery, 'value', handleValue);
     };
-  }, [query, toast]);
+  }, [memoizedQuery, toast]);
 
   return { data, isLoading, error };
 }
