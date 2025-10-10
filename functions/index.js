@@ -24,28 +24,17 @@ const normalizeText = (text) => {
  * Cloud Function acionada por HTTPS para buscar usuários.
  * Implementa busca por prefixo no RTDB e filtro de substring em memória.
  */
-exports.searchUsersV2 = functions.https.onRequest(async (req, res) => {
-    // 1. Definição do CORS para permitir pedidos de qualquer origem.
-    res.set('Access-Control-Allow-Origin', '*');
-    res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.set('Access-Control-Allow-Headers', 'Content-Type');
-
-    // 2. Lógica para lidar com pre-flight requests (OPTIONS) do browser.
-    // O browser envia um pedido OPTIONS antes do POST para verificar as permissões de CORS.
-    if (req.method === 'OPTIONS') {
-        res.status(204).send('');
-        return;
+exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
+    // 1. Verificação de autenticação (o SDK onCall faz isso por nós)
+    if (!context.auth) {
+        throw new functions.https.HttpsError('unauthenticated', 'A função deve ser chamada por um utilizador autenticado.');
     }
 
-    // 3. A lógica de busca real continua aqui, para pedidos que não são OPTIONS.
-    if (req.method !== 'POST') {
-        return res.status(405).send('Method Not Allowed');
-    }
-
-    const { organizationId, searchTerm, currentUserUid } = req.body;
+    const { organizationId, searchTerm } = data;
+    const currentUserUid = context.auth.uid;
 
     if (!organizationId || !searchTerm) {
-        return res.status(400).send('organizationId e searchTerm são obrigatórios.');
+        throw new functions.https.HttpsError('invalid-argument', 'organizationId e searchTerm são obrigatórios.');
     }
 
     const normalizedSearch = normalizeText(searchTerm);
@@ -83,10 +72,12 @@ exports.searchUsersV2 = functions.https.onRequest(async (req, res) => {
         processSnapshot(nameSnapshot);
         processSnapshot(emailSnapshot);
 
-        res.status(200).json(Object.values(results));
+        // Retorna um array de resultados
+        return Object.values(results);
+
     } catch (error) {
         console.error('Erro ao buscar usuários:', error);
-        res.status(500).send('Erro interno do servidor ao buscar usuários.');
+        throw new functions.https.HttpsError('internal', 'Erro interno do servidor ao buscar usuários.');
     }
 });
 

@@ -13,6 +13,7 @@ import {
   query as rtdbQuery,
   limitToLast,
 } from 'firebase/database';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, query, where, getDocs, doc, type Firestore, setDoc, onSnapshot, orderBy, Timestamp, updateDoc, increment, type User } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
@@ -43,42 +44,24 @@ const searchUsers = async (searchTerm: string, currentUserUid: string): Promise<
 
     const organizationId = 'ORG_X'; // O ID da organização pode ser dinâmico no futuro
 
-    const functionName = 'searchUsersV2';
-    // Use a URL base do ambiente apropriado
-    const baseUrl = process.env.NODE_ENV === 'development'
-        ? process.env.NEXT_PUBLIC_FUNCTIONS_EMULATOR_URL
-        : process.env.NEXT_PUBLIC_FUNCTIONS_BASE_URL;
-
-    if (!baseUrl) {
-      console.error("Function URL is not configured. Please check your environment variables.");
-      return [];
-    }
-    
-    const functionUrl = `${baseUrl}/${functionName}`;
-
     try {
-        const response = await fetch(functionUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                organizationId,
-                searchTerm,
-                currentUserUid,
-            }),
+        const functions = getFunctions();
+        const searchUsersFunction = httpsCallable(functions, 'searchUsersV2');
+        const result = await searchUsersFunction({
+            organizationId,
+            searchTerm,
         });
 
-        if (!response.ok) {
-            const errorData = await response.text();
-            console.error("Error from Cloud Function:", response.status, errorData);
-            throw new Error(`A busca falhou: ${response.statusText}`);
-        }
+        // O SDK onCall retorna os dados dentro de um objeto 'data'
+        const users = result.data as UserProfile[];
+        
+        // Filtra o usuário atual dos resultados, caso a função não o faça
+        return users.filter(user => user.uid !== currentUserUid);
 
-        const users = await response.json();
-        return users as UserProfile[];
     } catch (error) {
         console.error("Error calling search function:", error);
+        // O SDK onCall pode retornar erros específicos do Firebase
+        // que podem ser tratados aqui de forma mais granular.
         return [];
     }
 };
