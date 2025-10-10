@@ -23,5 +23,3 @@ export function useTaskStore(boardId: string) {
 
   return { tasks: tasks || [], isLoading, error };
 }
-
-    

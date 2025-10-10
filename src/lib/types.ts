@@ -19,9 +19,7 @@ export type Note = {
   uid: string;
   content: string;
   category: Category;
-  createdAt: {
-    toDate: () => Date;
-  };
+  createdAt: Timestamp;
 };
 
 export type Summary = {
@@ -29,9 +27,7 @@ export type Summary = {
   uid: string;
   roomName: string;
   summary: string;
-  createdAt: {
-    toDate: () => Date;
-  };
+  createdAt: Timestamp;
 };
 
 export type AgendaItem = {
@@ -108,6 +104,3 @@ export type Conversation = {
   displayName: string; 
   unreadCount: number;
 };
-
-    
-    

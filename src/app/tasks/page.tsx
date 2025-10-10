@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Calendar, MoreHorizontal, Trash2, Plus, ListTodo, Activity, CheckCircle, UserPlus, File, GripVertical } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/auth-context';
@@ -23,7 +23,7 @@ import type { Task, ColumnId, Column, ChecklistItem, ActivityLog } from '@/lib/t
 import { Progress } from '@/components/ui/progress';
 import { format, isPast } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 
 const initialColumns: Omit<Column, 'tasks'>[] = [
@@ -39,11 +39,12 @@ const tagColors: {[key: string]: string} = {
     'legal': 'bg-green-400/20 text-green-500 border-green-400/30',
     'produção': 'bg-pink-400/20 text-pink-500 border-pink-400/30',
     'vendas': 'bg-indigo-400/20 text-indigo-500 border-indigo-400/30',
+    'geral': 'bg-gray-400/20 text-gray-500 border-gray-400/30',
 }
 
 const TaskCard = ({ task, onOpenDetail }: { task: Task, onOpenDetail: (task: Task) => void }) => {
   const { currentUser } = useAuth();
-  const checklistProgress = useMemo(() => {
+  useMemo(() => {
     if (!task.checklist || task.checklist.length === 0) return 0;
     const completed = task.checklist.filter(item => item.completed).length;
     return (completed / task.checklist.length) * 100;
@@ -353,7 +354,7 @@ export default function TasksPage() {
 
         // Update selected task in dialog
         if (selectedTask && selectedTask.id === taskId) {
-           setSelectedTask(prev => prev ? { ...prev, ...dataToUpdate } : null);
+           setSelectedTask(prev => prev ? { ...prev, ...dataToUpdate, activity: prev.activity ? [...prev.activity, activityLog] : [activityLog] } as Task : null);
         }
 
     } catch (error) {
@@ -427,17 +428,15 @@ export default function TasksPage() {
     }
   }, [currentUser, db, newTaskTitle, toast, columns]);
 
-  const onDragEnd = (result: DropResult) => {
+ const onDragEnd = (result: DropResult) => {
     const { source, destination, draggableId } = result;
 
     if (!destination || !db) return;
 
     const sourceColId = source.droppableId as ColumnId;
     const destColId = destination.droppableId as ColumnId;
-
     const batch = writeBatch(db);
 
-    // Reordering in the same column
     if (sourceColId === destColId) {
         const column = columns[sourceColId];
         const newTasks = Array.from(column.tasks);
@@ -450,36 +449,35 @@ export default function TasksPage() {
                 batch.update(taskRef, { order: index });
             }
         });
-    } else { // Moving to a different column
+
+    } else {
         const sourceColumn = columns[sourceColId];
         const destColumn = columns[destColId];
-        const movedTask = sourceColumn.tasks.find(t => t.id === draggableId);
+        
+        const sourceTasks = [...sourceColumn.tasks];
+        const destTasks = [...destColumn.tasks];
+        const [movedTask] = sourceTasks.splice(source.index, 1);
 
-        if (!movedTask) return;
-
-        // Update moved task
-        const taskRef = doc(db, 'tasks', draggableId);
         const activityLog: ActivityLog = {
             text: `moveu de "${sourceColumn.title}" para "${destColumn.title}"`,
             timestamp: Timestamp.now(),
             user: currentUser?.displayName || 'Desconhecido',
         };
-        batch.update(taskRef, {
-            column: destColId,
+
+        const taskRef = doc(db, 'tasks', movedTask.id);
+        batch.update(taskRef, { 
+            column: destColId, 
             order: destination.index,
             activity: arrayUnion(activityLog)
         });
 
-        // Update order of remaining tasks in source column
-        sourceColumn.tasks.slice(source.index + 1).forEach(task => {
-            const otherTaskRef = doc(db, 'tasks', task.id);
-            batch.update(otherTaskRef, { order: task.order - 1 });
+        sourceTasks.slice(source.index).forEach(task => {
+            batch.update(doc(db, 'tasks', task.id), { order: task.order - 1 });
         });
 
-        // Update order of tasks in destination column
-        destColumn.tasks.slice(destination.index).forEach(task => {
-            const otherTaskRef = doc(db, 'tasks', task.id);
-            batch.update(otherTaskRef, { order: task.order + 1 });
+        destTasks.splice(destination.index, 0, movedTask);
+        destTasks.slice(destination.index + 1).forEach(task => {
+            batch.update(doc(db, 'tasks', task.id), { order: task.order + 1 });
         });
     }
 
@@ -588,5 +586,3 @@ export default function TasksPage() {
     </>
   );
 }
-
-    
