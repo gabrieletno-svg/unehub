@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -156,7 +157,7 @@ const TaskDetailDialog = ({ task, isOpen, onClose, onUpdate, onDelete }: { task:
     const handleAssignToSelf = () => {
         if (!currentUser) return;
         const activityLog = { text: `assumiu a tarefa.`, timestamp: Timestamp.now(), user: currentUser.displayName || 'Desconhecido' };
-        onUpdate(task.id, { assignee: currentUser.displayName }, activityLog);
+        onUpdate(task.id, { assignee: currentUser.displayName, column: 'todo' }, activityLog);
     }
     
     const checklistProgress = useMemo(() => {
@@ -348,10 +349,6 @@ export default function TasksPage() {
             dataToUpdate.activity = arrayUnion(activityLog);
         }
         
-        if (updates.assignee && !updates.column) {
-            dataToUpdate.column = 'todo';
-        }
-
         await updateDoc(taskRef, dataToUpdate);
 
         // Update selected task in dialog
@@ -432,54 +429,61 @@ export default function TasksPage() {
 
   const onDragEnd = (result: DropResult) => {
     const { source, destination, draggableId } = result;
-  
+
     if (!destination || !db) return;
-  
+
     const sourceColId = source.droppableId as ColumnId;
     const destColId = destination.droppableId as ColumnId;
-    
+
     const batch = writeBatch(db);
 
+    // Reordering in the same column
     if (sourceColId === destColId) {
-      const column = columns[sourceColId];
-      const newTasks = Array.from(column.tasks);
-      const [movedTask] = newTasks.splice(source.index, 1);
-      newTasks.splice(destination.index, 0, movedTask);
-  
-      newTasks.forEach((task, index) => {
-        if (task.order !== index) {
-          const taskRef = doc(db, 'tasks', task.id);
-          batch.update(taskRef, { order: index });
-        }
-      });
-    } else {
-      const taskRef = doc(db, 'tasks', draggableId);
-      const activityLog: ActivityLog = {
-          text: `moveu de "${columns[sourceColId].title}" para "${columns[destColId].title}"`,
-          timestamp: Timestamp.now(),
-          user: currentUser?.displayName || 'Desconhecido',
-      };
-      
-      batch.update(taskRef, {
-          column: destColId,
-          order: destination.index,
-          activity: arrayUnion(activityLog)
-      });
-  
-      columns[destColId].tasks.forEach((task, index) => {
-        if (index >= destination.index) {
-           const otherTaskRef = doc(db, 'tasks', task.id);
-           batch.update(otherTaskRef, { order: index + 1 });
-        }
-      });
-      columns[sourceColId].tasks.forEach((task, index) => {
-        if (index > source.index) {
-            const otherTaskRef = doc(db, 'tasks', task.id);
-            batch.update(otherTaskRef, { order: index - 1 });
-        }
-      });
+        const column = columns[sourceColId];
+        const newTasks = Array.from(column.tasks);
+        const [movedTask] = newTasks.splice(source.index, 1);
+        newTasks.splice(destination.index, 0, movedTask);
+
+        newTasks.forEach((task, index) => {
+            if (task.order !== index) {
+                const taskRef = doc(db, 'tasks', task.id);
+                batch.update(taskRef, { order: index });
+            }
+        });
+    } else { // Moving to a different column
+        const sourceColumn = columns[sourceColId];
+        const destColumn = columns[destColId];
+
+        // Update moved task
+        const taskRef = doc(db, 'tasks', draggableId);
+        const activityLog: ActivityLog = {
+            text: `moveu de "${sourceColumn.title}" para "${destColumn.title}"`,
+            timestamp: Timestamp.now(),
+            user: currentUser?.displayName || 'Desconhecido',
+        };
+        batch.update(taskRef, {
+            column: destColId,
+            order: destination.index,
+            activity: arrayUnion(activityLog)
+        });
+
+        // Update order of remaining tasks in source column
+        sourceColumn.tasks.forEach((task, index) => {
+            if (index > source.index) {
+                const otherTaskRef = doc(db, 'tasks', task.id);
+                batch.update(otherTaskRef, { order: index - 1 });
+            }
+        });
+
+        // Update order of tasks in destination column
+        destColumn.tasks.forEach((task, index) => {
+            if (index >= destination.index) {
+                const otherTaskRef = doc(db, 'tasks', task.id);
+                batch.update(otherTaskRef, { order: index + 1 });
+            }
+        });
     }
-  
+
     batch.commit().catch(error => {
       console.error("Error updating tasks in batch: ", error);
       toast({
@@ -487,7 +491,8 @@ export default function TasksPage() {
         title: "Erro ao mover tarefa"
       });
     });
-  };
+};
+
 
   return (
     <>
@@ -543,8 +548,17 @@ export default function TasksPage() {
                                                 value={newTaskTitle}
                                                 onChange={(e) => setNewTaskTitle(e.target.value)}
                                                 autoFocus
-                                                onKeyDown={(e) => e.key === 'Enter' && handleAddNewTask(col.id)}
-                                                onBlur={() => setAddingTaskToColumn(null)}
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter' && !e.shiftKey) {
+                                                    e.preventDefault();
+                                                    handleAddNewTask(col.id);
+                                                  }
+                                                }}
+                                                onBlur={() => {
+                                                  if(newTaskTitle.trim() === '') {
+                                                    setAddingTaskToColumn(null);
+                                                  }
+                                                }}
                                                 className="bg-input"
                                             />
                                             <div className="flex items-center gap-2">
@@ -575,3 +589,5 @@ export default function TasksPage() {
     </>
   );
 }
+
+    
