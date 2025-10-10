@@ -4,14 +4,14 @@
 import React, { useState, useEffect } from 'react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from 'react-beautiful-dnd';
 import { useTaskStore } from '@/hooks/use-task-store';
-import { MoreHorizontal, Plus, UserPlus, Circle, CheckCircle, Target } from 'lucide-react';
+import { MoreHorizontal, Plus, UserPlus, Circle, CheckCircle, Target, BrainCircuit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import type { Task, Column, ColumnId } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -38,8 +38,8 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
           )}
         >
           <div className="flex justify-between items-start">
-            <div className="flex items-center gap-2">
-              {task.assignee && (
+             <div className="flex items-center gap-2 flex-grow pr-2">
+               {task.assignee && (
                 <div
                   className={cn('w-2 h-2 rounded-full flex-shrink-0', {
                     'bg-red-500': task.status === 'todo',
@@ -50,22 +50,22 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
               )}
               <h4 className="font-semibold text-sm text-foreground">{task.title}</h4>
             </div>
-             {task.assignee ? (
-                isAssignedToMe ? (
-                    <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onToggleStatus}>
-                        {task.status === 'done' ? (
-                            <CheckCircle className="h-5 w-5 text-primary"/>
-                        ) : (
-                            <Circle className="h-5 w-5 text-muted-foreground"/>
-                        )}
-                    </Button>
-                ) : (
-                   <div/>
-                )
-            ) : (
-                <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onAssign}>
-                    <UserPlus className="h-5 w-5 text-muted-foreground hover:text-primary"/>
+            {task.assignee ? (
+              isAssignedToMe ? (
+                <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onToggleStatus}>
+                  {task.status === 'done' ? (
+                    <CheckCircle className="h-5 w-5 text-primary" />
+                  ) : (
+                    <Circle className="h-5 w-5 text-muted-foreground" />
+                  )}
                 </Button>
+              ) : (
+                <div/>
+              )
+            ) : (
+              <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onAssign}>
+                <UserPlus className="h-5 w-5 text-muted-foreground hover:text-primary" />
+              </Button>
             )}
           </div>
           
@@ -74,9 +74,9 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
                {/* Futuro local para data e outros ícones */}
             </div>
             {task.assignee && (
-                <Avatar className="h-6 w-6">
-                     <AvatarFallback className="text-xs bg-muted-foreground/20">{task.assignee.charAt(0)}</AvatarFallback>
-                </Avatar>
+              <Avatar className="h-6 w-6">
+                <AvatarFallback className="text-xs bg-muted-foreground/20">{task.assignee.charAt(0)}</AvatarFallback>
+              </Avatar>
             )}
           </div>
         </div>
@@ -184,7 +184,7 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
 // --- Main Page Component ---
 
 export default function TasksPage() {
-  const { board, columns, tasks, isLoading, moveTask, addTask, updateTask, createBoard } = useTaskStore('default');
+  const { board, columns, tasks, isLoading, moveTask, addTask, updateTask, createBoard, updateTaskStatus } = useTaskStore('default');
   const { currentUser } = useAuth();
   const [isClient, setIsClient] = useState(false);
   const [isBoardDialogOpen, setIsBoardDialogOpen] = useState(false);
@@ -213,13 +213,8 @@ export default function TasksPage() {
 
   const onDragEnd = (result: DropResult) => {
     const { destination, source, draggableId } = result;
-
     if (!destination) return;
-
-    if (destination.droppableId === source.droppableId && destination.index === source.index) {
-      return;
-    }
-    
+    if (destination.droppableId === source.droppableId && destination.index === source.index) return;
     moveTask(draggableId, source, destination);
   };
   
@@ -234,9 +229,9 @@ export default function TasksPage() {
   }
 
   const handleToggleTaskStatus = async (taskId: string, currentStatus: Task['status']) => {
-    const newStatus = currentStatus === 'done' ? 'in-progress' : 'done';
-     try {
-        await updateTask(taskId, { status: newStatus });
+    try {
+        await updateTaskStatus(taskId, currentStatus);
+        const newStatus = currentStatus === 'done' ? 'in-progress' : 'done';
         toast({ title: `Tarefa movida para '${newStatus === 'done' ? 'Concluído' : 'Em Progresso'}'`});
     } catch(e) {
         toast({ variant: "destructive", title: "Erro ao atualizar tarefa." });
@@ -244,8 +239,8 @@ export default function TasksPage() {
   }
   
   const orderedColumns = board?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [];
-
-  const myTasks = React.useMemo(() => Object.values(tasks).filter(task => task.assignee === currentUser?.displayName), [tasks, currentUser]);
+  const tasksArray = React.useMemo(() => Object.values(tasks), [tasks]);
+  const myTasks = React.useMemo(() => tasksArray.filter(task => task.assignee === currentUser?.displayName), [tasksArray, currentUser]);
   const myTasksTodo = React.useMemo(() => myTasks.filter(t => t.status === 'todo'), [myTasks]);
   const myTasksInProgress = React.useMemo(() => myTasks.filter(t => t.status === 'in-progress'), [myTasks]);
   const myTasksDone = React.useMemo(() => myTasks.filter(t => t.status === 'done'), [myTasks]);
@@ -254,13 +249,13 @@ export default function TasksPage() {
     <div className="flex flex-col h-full overflow-hidden bg-background">
       <div className="p-4 md:p-6 lg:p-8">
         <header className="mb-6">
-            {isLoading || !board ? (
+            {isLoading && !board ? (
               <Skeleton className="h-10 w-64 rounded-lg"/>
-            ) : (
+            ) : board ? (
               <h1 className="text-3xl font-bold text-foreground">
                   {board?.title}
               </h1>
-            )}
+            ) : null}
         </header>
         
         {isClient && (
@@ -275,7 +270,7 @@ export default function TasksPage() {
                                   <Skeleton className="h-24 w-full mb-3"/>
                               </div>
                           ))
-                      ) : (
+                      ) : orderedColumns.length > 0 ? (
                           orderedColumns.map(col => {
                               const columnTasks = col.taskIds.map(taskId => tasks[taskId]).filter(Boolean);
                               return (
@@ -289,43 +284,78 @@ export default function TasksPage() {
                                 />
                               );
                           })
+                      ) : !isLoading && (
+                        <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full w-full">
+                            <BrainCircuit className="h-12 w-12 mb-4" />
+                            <h3 className="text-lg font-semibold text-foreground">Bem-vindo ao seu espaço de trabalho</h3>
+                            <p className="text-sm max-w-sm mx-auto">Comece por criar o seu primeiro mural para organizar projetos, tarefas e ideias.</p>
+                            <Dialog open={isBoardDialogOpen} onOpenChange={setIsBoardDialogOpen}>
+                                <DialogTrigger asChild>
+                                     <Button className="mt-6">
+                                        <Plus className="h-4 w-4 mr-2"/>
+                                        Criar Novo Mural
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader>
+                                        <DialogTitle>Criar Novo Mural</DialogTitle>
+                                        <DialogDescription>Dê um nome ao seu novo mural de projeto.</DialogDescription>
+                                    </DialogHeader>
+                                    <div className='py-4'>
+                                        <Label htmlFor='board-title' className="sr-only">Título do Mural</Label>
+                                        <Input 
+                                            id="board-title"
+                                            value={newBoardTitle}
+                                            onChange={(e) => setNewBoardTitle(e.target.value)}
+                                            placeholder='Ex: Marketing Q3'
+                                        />
+                                    </div>
+                                    <DialogFooter>
+                                        <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
+                                        <Button onClick={handleCreateBoard}>Criar</Button>
+                                    </DialogFooter>
+                                </DialogContent>
+                            </Dialog>
+                        </div>
                       )}
-                      <div className='flex-shrink-0'>
-                          <Dialog open={isBoardDialogOpen} onOpenChange={setIsBoardDialogOpen}>
-                              <DialogTrigger asChild>
-                                  <Button variant="outline" className="w-80 bg-card/80 hover:bg-accent">
-                                      <Plus className="h-4 w-4 mr-2"/>
-                                      Criar novo mural
-                                  </Button>
-                              </DialogTrigger>
-                              <DialogContent>
-                                  <DialogHeader>
-                                      <DialogTitle>Criar Novo Mural</DialogTitle>
-                                      <DialogDescription>Dê um nome ao seu novo mural de projeto.</DialogDescription>
-                                  </DialogHeader>
-                                  <div className='py-4'>
-                                      <Label htmlFor='board-title'>Título do Mural</Label>
-                                      <Input 
-                                          id="board-title"
-                                          value={newBoardTitle}
-                                          onChange={(e) => setNewBoardTitle(e.target.value)}
-                                          placeholder='Ex: Marketing Q3'
-                                      />
-                                  </div>
-                                  <DialogFooter>
-                                      <Button variant="ghost" onClick={() => setIsBoardDialogOpen(false)}>Cancelar</Button>
-                                      <Button onClick={handleCreateBoard}>Criar</Button>
-                                  </DialogFooter>
-                              </DialogContent>
-                          </Dialog>
-                      </div>
+
+                        {orderedColumns.length > 0 && (
+                          <div className='flex-shrink-0'>
+                              <Dialog open={isBoardDialogOpen} onOpenChange={setIsBoardDialogOpen}>
+                                  <DialogTrigger asChild>
+                                      <Button variant="outline" className="w-80 bg-card/80 hover:bg-accent">
+                                          <Plus className="h-4 w-4 mr-2"/>
+                                          Criar novo mural
+                                      </Button>
+                                  </DialogTrigger>
+                                  <DialogContent>
+                                      <DialogHeader>
+                                          <DialogTitle>Criar Novo Mural</DialogTitle>
+                                          <DialogDescription>Dê um nome ao seu novo mural de projeto.</DialogDescription>
+                                      </DialogHeader>
+                                      <div className='py-4'>
+                                          <Label htmlFor='board-title-dialog' className="sr-only">Título do Mural</Label>
+                                          <Input 
+                                              id="board-title-dialog"
+                                              value={newBoardTitle}
+                                              onChange={(e) => setNewBoardTitle(e.target.value)}
+                                              placeholder='Ex: Marketing Q3'
+                                          />
+                                      </div>
+                                      <DialogFooter>
+                                          <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
+                                          <Button onClick={handleCreateBoard}>Criar</Button>
+                                      </DialogFooter>
+                                  </DialogContent>
+                              </Dialog>
+                          </div>
+                        )}
                   </div>
               </div>
           </DragDropContext>
         )}
       </div>
       
-      {/* Personal Productivity Dashboard */}
        <div className="sticky bottom-0 left-0 right-0 mt-auto border-t border-border bg-background/95 backdrop-blur-sm p-4">
          <div className='max-w-7xl mx-auto'>
             <div className="flex items-center gap-2 mb-4">
@@ -333,7 +363,6 @@ export default function TasksPage() {
                <h2 className="text-xl font-semibold">Meu Quadro de Produtividade</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* A Fazer */}
                 <div className='bg-card/50 rounded-lg p-3'>
                     <h3 className='font-semibold mb-2 px-1'>A Fazer ({myTasksTodo.length})</h3>
                     <div className='space-y-2'>
@@ -345,7 +374,6 @@ export default function TasksPage() {
                         )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
                     </div>
                 </div>
-                 {/* Em Progresso */}
                 <div className='bg-card/50 rounded-lg p-3'>
                     <h3 className='font-semibold mb-2 px-1'>Em Progresso ({myTasksInProgress.length})</h3>
                      <div className='space-y-2'>
@@ -357,7 +385,6 @@ export default function TasksPage() {
                         )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
                     </div>
                 </div>
-                 {/* Concluído */}
                 <div className='bg-card/50 rounded-lg p-3'>
                     <h3 className='font-semibold mb-2 px-1'>Concluído ({myTasksDone.length})</h3>
                      <div className='space-y-2'>
@@ -376,5 +403,3 @@ export default function TasksPage() {
     </div>
   );
 }
-
-    

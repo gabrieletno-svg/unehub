@@ -1,3 +1,4 @@
+
 import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
@@ -66,13 +67,13 @@ export type Task = {
   uid: string; // ID do criador
 };
 
-export type ColumnId = 'todo' | 'in-progress' | 'done' | string; // Permite colunas customizadas
+export type ColumnId = string;
 
 export type Column = {
   id: ColumnId;
   boardId: string;
   title: string;
-  taskIds: string[]; // Apenas IDs para manter a ordem
+  taskIds: string[];
   order: number;
 };
 

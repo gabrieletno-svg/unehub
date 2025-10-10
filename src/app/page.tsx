@@ -107,7 +107,7 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
         if (tasks.length === 0) return [];
         const projectsMap = tasks.reduce((acc, task) => {
             if (task.uid !== currentUser.uid) return acc; // Considera apenas tarefas do gestor
-            const project = task.tag || 'Sem Projeto';
+            const project = task.tags?.[0] || 'Sem Projeto';
             if (!acc[project]) {
                 acc[project] = { total: 0, done: 0 };
             }
@@ -153,23 +153,22 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
 const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
     const { toast } = useToast();
     const { db, currentUser } = useAuth();
+    const { updateTaskStatus } = useTaskStore('default');
 
     const priorities = useMemo(() => {
         if (!currentUser) return [];
-        return tasks.filter(t => (t.column === 'todo' || t.column === 'in-progress') && t.assignee === currentUser.displayName);
+        return tasks.filter(t => (t.status === 'todo' || t.status === 'in-progress') && t.assignee === currentUser.displayName);
     }, [tasks, currentUser]);
 
-    const handleToggle = useCallback(async (id: string, currentStatus: 'done' | 'todo' | 'in-progress') => {
+    const handleToggle = useCallback(async (id: string, currentStatus: Task['status']) => {
         if (!db) return;
         try {
-            const taskRef = doc(db, 'tasks', id);
-            const newStatus = currentStatus === 'done' ? 'todo' : 'done';
-            await updateDoc(taskRef, { column: newStatus });
+            await updateTaskStatus(id, currentStatus);
         } catch (error) {
             console.error("Error updating task status:", error);
             toast({ variant: 'destructive', title: 'Erro ao atualizar tarefa' });
         }
-    }, [toast, db]);
+    }, [toast, db, updateTaskStatus]);
 
     return (
         <Card className="bg-card border-card">
@@ -193,25 +192,25 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
                     priorities.slice(0, 4).map((task) => (
                         <div
                             key={task.id}
-                            onClick={() => handleToggle(task.id, task.column as 'done' | 'todo' | 'in-progress')}
+                            onClick={() => handleToggle(task.id, task.status)}
                             className="flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors bg-accent/50 hover:bg-accent"
                         >
-                            <Target
-                                className={cn(
-                                    'w-6 h-6 flex-shrink-0',
-                                    task.column === 'done' ? 'text-primary' : 'text-muted-foreground'
-                                )}
-                            />
+                             <div
+                              className={cn('w-2 h-2 rounded-full flex-shrink-0', {
+                                'bg-red-500': task.status === 'todo',
+                                'bg-blue-500': task.status === 'in-progress',
+                              })}
+                            ></div>
                             <p
                                 className={cn(
                                     'font-medium text-sm flex-grow',
-                                    task.column === 'done' && 'line-through text-muted-foreground'
+                                    task.status === 'done' && 'line-through text-muted-foreground'
                                 )}
                             >
                                 {task.title}
                             </p>
                             <div className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary/50">
-                                {task.column === 'done' ? (
+                                {task.status === 'done' ? (
                                     <CheckCircle className="w-5 h-5 text-primary" />
                                 ) : (
                                     <Circle className="w-3 h-3 text-transparent" />
@@ -506,9 +505,9 @@ export default function HomePage() {
 
 
   const taskArray = useMemo(() => Object.values(tasks), [tasks]);
-  const completedTasks = useMemo(() => taskArray.filter(t => t.column === 'done').length, [taskArray]);
-  const totalTasks = useMemo(() => taskArray.length, [taskArray]);
-  const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+  const completedTasks = useMemo(() => taskArray.filter(t => t.status === 'done').length, [taskArray]);
+  const totalAssignedTasks = useMemo(() => taskArray.filter(t => t.assignee).length, [taskArray]);
+  const completionPercentage = totalAssignedTasks > 0 ? (completedTasks / totalAssignedTasks) * 100 : 0;
   
   return (
     
@@ -522,7 +521,7 @@ export default function HomePage() {
                 {isLoadingTasks ? (
                     <Skeleton className="h-10 w-24 ml-auto" />
                 ) : (
-                    <p className="text-4xl font-bold text-primary">{completedTasks}/{totalTasks}</p>
+                    <p className="text-4xl font-bold text-primary">{completedTasks}/{totalAssignedTasks}</p>
                 )}
                 <p className="text-muted-foreground">tarefas concluídas</p>
             </div>
@@ -552,9 +551,9 @@ export default function HomePage() {
               </CardHeader>
               <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  <QuickActionButton
-                  icon={ userRole === 'manager' ? <Building className="h-6 w-6 text-primary" /> : <Plus className="h-6 w-6 text-primary" />}
-                  title={userRole === 'manager' ? "Novo Projeto" : "Nova Tarefa"}
-                  description={userRole === 'manager' ? "Crie um novo projeto de equipe" : "Adicionar uma nova tarefa pessoal"}
+                  icon={ <Building className="h-6 w-6 text-primary" />}
+                  title={"Mural de Tarefas"}
+                  description={"Acessar mural de projetos"}
                   href="/tasks"
                 />
                 <QuickActionButton
@@ -592,5 +591,3 @@ export default function HomePage() {
     </main>
   );
 }
-
-    
