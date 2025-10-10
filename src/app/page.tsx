@@ -505,8 +505,9 @@ export default function HomePage() {
   }, [isLoadingAgenda, agendaItems, createDailyAgendaNotification]);
 
 
-  const completedTasks = useMemo(() => tasks.filter(t => t.column === 'done').length, [tasks]);
-  const totalTasks = useMemo(() => tasks.length, [tasks]);
+  const taskArray = useMemo(() => Object.values(tasks), [tasks]);
+  const completedTasks = useMemo(() => taskArray.filter(t => t.column === 'done').length, [taskArray]);
+  const totalTasks = useMemo(() => taskArray.length, [taskArray]);
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
   
   return (
@@ -579,15 +580,17 @@ export default function HomePage() {
 
             <NotificationsCard />
             
-            {userRole === 'manager' && <ManagerDashboard tasks={tasks} isLoading={isLoadingTasks} />}
+            {userRole === 'manager' && <ManagerDashboard tasks={taskArray} isLoading={isLoadingTasks} />}
 
           </div>
 
           <div className="space-y-6">
             <AgendaCard />
-            <PrioritiesCard tasks={tasks} isLoading={isLoadingTasks} />
+            <PrioritiesCard tasks={taskArray} isLoading={isLoadingTasks} />
           </div>
         </div>
     </main>
   );
 }
+
+    

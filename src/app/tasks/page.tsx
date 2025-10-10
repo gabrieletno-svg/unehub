@@ -123,6 +123,10 @@ const AddTaskForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCa
 
 const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus }: { column: Column; tasks: Task[]; onAddTask: (columnId: ColumnId, title: string) => void, onAssignTask: (taskId: string) => void; onToggleTaskStatus: (taskId: string, currentStatus: Task['status']) => void; }) => {
   const [isAdding, setIsAdding] = useState(false);
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
   
   const handleAdd = (title: string) => {
       onAddTask(column.id, title);
@@ -139,7 +143,7 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
       </div>
 
        <div className="px-3 h-full">
-        <Droppable droppableId={column.id} type="TASK">
+        <Droppable droppableId={column.id} type="TASK" isDropDisabled={!isClient}>
             {(provided, snapshot) => (
             <div
                 ref={provided.innerRef}
@@ -241,10 +245,10 @@ export default function TasksPage() {
   
   const orderedColumns = board?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [];
 
-  const myTasks = Object.values(tasks).filter(task => task.assignee === currentUser?.displayName);
-  const myTasksTodo = myTasks.filter(t => t.status === 'todo');
-  const myTasksInProgress = myTasks.filter(t => t.status === 'in-progress');
-  const myTasksDone = myTasks.filter(t => t.status === 'done');
+  const myTasks = React.useMemo(() => Object.values(tasks).filter(task => task.assignee === currentUser?.displayName), [tasks, currentUser]);
+  const myTasksTodo = React.useMemo(() => myTasks.filter(t => t.status === 'todo'), [myTasks]);
+  const myTasksInProgress = React.useMemo(() => myTasks.filter(t => t.status === 'in-progress'), [myTasks]);
+  const myTasksDone = React.useMemo(() => myTasks.filter(t => t.status === 'done'), [myTasks]);
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
@@ -372,3 +376,5 @@ export default function TasksPage() {
     </div>
   );
 }
+
+    
