@@ -14,6 +14,7 @@ import {
   deleteDoc,
   updateDoc,
   getDoc,
+  getDocFromServer,
 } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
 import type { Task, Column, Board, ColumnId } from '@/lib/types';
@@ -38,10 +39,18 @@ type TaskStore = {
 const seedDemoData = async (db: any, userId: string) => {
   const boardId = 'default';
   const boardRef = doc(db, 'boards', boardId);
-  const boardSnap = await getDoc(boardRef);
 
-  if (boardSnap.exists()) {
-    console.log("Demo board already exists.");
+  // Use getDocFromServer for the initial check to be more robust against offline state
+  try {
+    const boardSnap = await getDocFromServer(boardRef);
+    if (boardSnap.exists()) {
+      console.log("Demo board already exists.");
+      return;
+    }
+  } catch (e) {
+    // This can happen if the client is truly offline and there's no cached version.
+    // In this case, we just won't seed, which is fine. The listeners will pick up data if it exists.
+    console.warn("Could not check for demo board, client might be offline.", e);
     return;
   }
   
@@ -53,7 +62,8 @@ const seedDemoData = async (db: any, userId: string) => {
   const boardData = {
     title: "Projeto Alpha (Exemplo)",
     creatorId: userId,
-    createdAt: serverTimestamp()
+    createdAt: serverTimestamp(),
+    columnOrder: ['todo', 'in-progress', 'done'] // Define order here
   };
   batch.set(boardRef, boardData);
 
@@ -80,8 +90,7 @@ const seedDemoData = async (db: any, userId: string) => {
   ];
 
   const userDisplayName = "User";
-
-  tasksData.forEach((task, index) => {
+  const taskPromises = tasksData.map(async (task, index) => {
     const taskRef = doc(collection(db, 'tasks'));
     const taskPayload: Omit<Task, 'id'> = {
       boardId,
@@ -93,20 +102,21 @@ const seedDemoData = async (db: any, userId: string) => {
       assignee: task.assignee === 'User' ? userDisplayName : undefined
     };
     batch.set(taskRef, taskPayload);
+    
     const columnIndex = columnsData.findIndex(c => c.id === task.columnId);
     if (columnIndex !== -1) {
         columnsData[columnIndex].taskIds.push(taskRef.id);
     }
   });
 
-  // 4. Update columns with taskIds and board with columnOrder
-  const columnOrder: string[] = [];
+  await Promise.all(taskPromises);
+
+
+  // 4. Update columns with taskIds
   columnsData.forEach(col => {
-      columnOrder.push(col.id);
       const colRef = doc(db, 'columns', col.id);
       batch.update(colRef, { taskIds: col.taskIds });
   });
-  batch.update(boardRef, { columnOrder });
 
   await batch.commit();
   console.log("Demo data seeded successfully.");
@@ -127,47 +137,49 @@ export function useTaskStore(boardId: string): TaskStore {
       return;
     }
 
-    let unsubscribes: (() => void)[] = [];
+    const unsubscribes: (() => void)[] = [];
 
     const setupListeners = () => {
-        // --- Subscribe to Board ---
-        const boardQuery = doc(db, 'boards', boardId);
-        unsubscribes.push(onSnapshot(boardQuery, 
-          (doc) => setBoard({ id: doc.id, ...doc.data() } as Board),
-          (err) => { console.error(err); setError(err); }
-        ));
+      // --- Subscribe to Board ---
+      const boardQuery = doc(db, 'boards', boardId);
+      unsubscribes.push(onSnapshot(boardQuery, 
+        (doc) => setBoard({ id: doc.id, ...doc.data() } as Board),
+        (err) => { console.error(err); setError(err); }
+      ));
 
-        // --- Subscribe to Columns ---
-        const columnsQuery = query(collection(db, 'columns'), where('boardId', '==', boardId), orderBy('order'));
-        unsubscribes.push(onSnapshot(columnsQuery, (snapshot) => {
-            const cols = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Column));
-            setColumns(cols);
-        }, (err) => { console.error(err); setError(err); }));
+      // --- Subscribe to Columns ---
+      const columnsQuery = query(collection(db, 'columns'), where('boardId', '==', boardId), orderBy('order'));
+      unsubscribes.push(onSnapshot(columnsQuery, (snapshot) => {
+          const cols = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Column));
+          setColumns(cols);
+      }, (err) => { console.error(err); setError(err); }));
 
-        // --- Subscribe to Tasks ---
-        const tasksQuery = query(collection(db, 'tasks'), where('boardId', '==', boardId));
-        unsubscribes.push(onSnapshot(tasksQuery, (snapshot) => {
-            const newTasks = snapshot.docs.reduce((acc, doc) => {
-                acc[doc.id] = { id: doc.id, ...doc.data() } as Task;
-                return acc;
-            }, {} as Record<string, Task>);
-            setTasks(newTasks);
-            setIsLoading(false);
-        }, (err) => { console.error(err); setError(err); setIsLoading(false); }));
-    }
+      // --- Subscribe to Tasks ---
+      const tasksQuery = query(collection(db, 'tasks'), where('boardId', '==', boardId));
+      unsubscribes.push(onSnapshot(tasksQuery, (snapshot) => {
+          const newTasks = snapshot.docs.reduce((acc, doc) => {
+              acc[doc.id] = { id: doc.id, ...doc.data() } as Task;
+              return acc;
+          }, {} as Record<string, Task>);
+          setTasks(newTasks);
+          setIsLoading(false);
+      }, (err) => { console.error(err); setError(err); setIsLoading(false); }));
+    };
 
-    const initialize = async () => {
+    const initializeBoard = async () => {
       try {
         await seedDemoData(db, currentUser.uid);
-        setupListeners();
       } catch (err) {
-        console.error("Failed to seed data, probably offline. Setting up listeners anyway.", err);
-        // Setup listeners even if seeding fails, as onSnapshot is resilient to offline mode.
+        console.error("Failed to seed demo data. This can happen when offline.", err);
+        // Don't throw, just log the error. The listeners will still be set up.
+      } finally {
+        // Set up listeners regardless of seeding success or failure.
+        // onSnapshot is designed to work with offline persistence.
         setupListeners();
       }
     };
     
-    initialize();
+    initializeBoard();
 
     return () => unsubscribes.forEach(unsub => unsub());
   }, [boardId, db, currentUser]);
@@ -278,31 +290,33 @@ export function useTaskStore(boardId: string): TaskStore {
       const newBoardData = {
           title,
           creatorId: currentUser.uid,
-          createdAt: serverTimestamp()
+          createdAt: serverTimestamp(),
+          columnOrder: ['todo-new', 'inprogress-new', 'done-new'], // Use unique IDs for new columns
       };
       batch.set(newBoardRef, newBoardData);
 
       // 2. Create default columns for the new board
       const defaultColumns = [
-          { id: 'todo', title: 'A fazer', order: 0 },
-          { id: 'in-progress', title: 'Em progresso', order: 1 },
-          { id: 'done', title: 'Concluído', order: 2 },
+          { id: `todo-new-${newBoardRef.id}`, title: 'A fazer', order: 0 },
+          { id: `inprogress-new-${newBoardRef.id}`, title: 'Em progresso', order: 1 },
+          { id: `done-new-${newBoardRef.id}`, title: 'Concluído', order: 2 },
       ];
       
       const columnIds: string[] = [];
       defaultColumns.forEach(col => {
-          const newColRef = doc(db, 'columns', col.id);
+          // Use a unique ID for each column document to avoid conflicts
+          const newColRef = doc(collection(db, 'columns'));
+          columnIds.push(newColRef.id);
           const newColData = {
+              ...col,
+              id: newColRef.id, // Ensure the 'id' field in the document matches the document ID
               boardId: newBoardRef.id,
-              title: col.title,
-              order: col.order,
               taskIds: []
           };
           batch.set(newColRef, newColData);
-          columnIds.push(newColRef.id);
       });
 
-      // 3. Update the board with the order of the new columns
+      // 3. Update the board with the order of the new columns using their actual document IDs
       batch.update(newBoardRef, { columnOrder: columnIds });
 
       await batch.commit();
