@@ -47,8 +47,7 @@ export function BottomBar() {
     return null;
   }
 
-  // Hide bottom bar on UneAI page for better chat experience
-  if (pathname === '/uneai') {
+  if (pathname === '/uneai' || pathname === '/chat') {
       return null;
   }
 
@@ -76,5 +75,3 @@ export function BottomBar() {
     </div>
   );
 }
-
-    

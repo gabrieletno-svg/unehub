@@ -11,9 +11,10 @@ import {
   serverTimestamp,
   query as rtdbQuery,
   limitToLast,
+  set as rtdbSet,
 } from 'firebase/database';
 import { getFunctions, httpsCallable, type Functions } from 'firebase/functions';
-import { collection, query, where, getDocs, doc, type Firestore, setDoc, onSnapshot, orderBy, Timestamp, updateDoc, increment, type User } from 'firebase/firestore';
+import { doc, type Firestore, setDoc, Timestamp, updateDoc, increment, type User } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
 import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -38,10 +39,10 @@ const getChannelName = (uid1: string, uid2: string) => {
 
 
 // Função para buscar usuários via Cloud Function Callable
-const searchUsers = async (functions: Functions, searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
+const searchUsers = async (functions: Functions, searchTerm: string): Promise<UserProfile[]> => {
     if (!searchTerm.trim()) return [];
 
-    const organizationId = 'ORG_X'; // O ID da organização pode ser dinâmico no futuro
+    const organizationId = 'ORG_X';
 
     try {
         const searchUsersFunction = httpsCallable(functions, 'searchUsersV2');
@@ -49,17 +50,11 @@ const searchUsers = async (functions: Functions, searchTerm: string, currentUser
             organizationId,
             searchTerm,
         });
-
-        // O SDK onCall retorna os dados dentro de um objeto 'data'
-        const users = result.data as UserProfile[];
         
-        // A função backend agora já filtra o usuário atual, mas uma checagem extra não faz mal.
-        return users.filter(user => user.uid !== currentUserUid);
+        return result.data as UserProfile[];
 
     } catch (error) {
         console.error("Error calling search function:", error);
-        // O SDK onCall pode retornar erros específicos do Firebase
-        // que podem ser tratados aqui de forma mais granular.
         return [];
     }
 };
@@ -79,7 +74,7 @@ const ChatBubble = ({ message, isMine }: { message: MessagePayload; isMine: bool
             ? 'bg-primary text-primary-foreground rounded-br-none'
             : 'bg-card text-card-foreground rounded-bl-none'
         )}>
-          <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
+          <p className="text-sm break-words whitespace-pre-wrap">{message.text || 'Mensagem inválida'}</p>
           <span className={cn('block text-[10px] mt-1.5 text-right', isMine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
             {time}
           </span>
@@ -114,7 +109,7 @@ const ConversationItem = ({ conversation, onClick, isSelected }: { conversation:
     </div>
 );
 
-const SearchUserDialog = ({ open, onOpenChange, onSelectUser, currentUser }: { open: boolean, onOpenChange: (open: boolean) => void, onSelectUser: (user: UserProfile) => void, currentUser: User | null }) => {
+const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean, onOpenChange: (open: boolean) => void, onSelectUser: (user: UserProfile) => void }) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -130,9 +125,9 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser, currentUser }: { o
 
     useEffect(() => {
         const handleSearch = async () => {
-            if (debouncedSearchTerm.trim() && currentUser) {
+            if (debouncedSearchTerm.trim()) {
                 setIsSearching(true);
-                const users = await searchUsers(functions, debouncedSearchTerm, currentUser.uid);
+                const users = await searchUsers(functions, debouncedSearchTerm);
                 setSearchResults(users);
                 setIsSearching(false);
             } else {
@@ -142,7 +137,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser, currentUser }: { o
         
         handleSearch();
 
-    }, [debouncedSearchTerm, currentUser, functions]);
+    }, [debouncedSearchTerm, functions]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -210,22 +205,25 @@ export default function ChatPage() {
     }, [messages]);
 
     const handleSelectUser = useCallback(async (user: UserProfile) => {
-        if (!rtdb || !currentUser || !db) return;
+        if (!currentUser || !db || !rtdb) return;
         
         setSelectedUser(user);
-        setIsSearchOpen(false); // Close dialog on selection
+        setIsSearchOpen(false);
 
         if (messagesListenerRef.current) {
             off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
         }
 
-        // Reset unread count for this conversation
         const conversationRef = doc(db, `users/${currentUser.uid}/conversations/${user.uid}`);
         await setDoc(conversationRef, { unreadCount: 0 }, { merge: true });
 
-
         setMessages([]);
         const channelId = getChannelName(currentUser.uid, user.uid);
+        
+        // Setup channel metadata in RTDB if it doesn't exist
+        const channelMetaRef = ref(rtdb, `chats/${channelId}/members`);
+        await rtdbSet(channelMetaRef, { [currentUser.uid]: true, [user.uid]: true });
+
         const messagesQuery = rtdbQuery(ref(rtdb, `chats/${channelId}/messages`), limitToLast(50));
 
         const callback = onValue(messagesQuery, (snapshot) => {
@@ -238,16 +236,17 @@ export default function ChatPage() {
 
         messagesListenerRef.current = { ref: messagesQuery, callback };
 
-    }, [rtdb, currentUser, db]);
+    }, [currentUser, db, rtdb]);
     
     const handleSelectConversation = useCallback((conversation: Conversation) => {
         if (!currentUser) return;
+        
         const otherUserId = conversation.channelId.replace(currentUser.uid, '').replace('_', '');
         const userProfile: UserProfile = {
             uid: otherUserId,
             displayName: conversation.displayName,
             photoURL: conversation.photoURL || '',
-            email: '', // Not needed for selection, can be fetched if required
+            email: '', 
         };
         handleSelectUser(userProfile);
     }, [currentUser, handleSelectUser]);
@@ -271,31 +270,28 @@ export default function ChatPage() {
             const messageForMeta = newMessage.trim();
             setNewMessage('');
             
-            if (db) {
-              const now = Timestamp.now();
-              const messageData = {
-                  lastMessage: messageForMeta,
-                  lastMessageTimestamp: now,
-              };
+            const now = Timestamp.now();
+            const messageData = {
+                lastMessage: messageForMeta,
+                lastMessageTimestamp: now.toMillis(), // RTDB uses milliseconds
+            };
 
-              // Update conversation for current user
-              setDoc(doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`), {
-                  ...messageData,
-                  channelId: channelId,
-                  displayName: selectedUser.displayName,
-                  photoURL: selectedUser.photoURL,
-              }, { merge: true });
+            const currentUserConvoRef = doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`);
+            setDoc(currentUserConvoRef, {
+                ...messageData,
+                channelId: channelId,
+                displayName: selectedUser.displayName,
+                photoURL: selectedUser.photoURL,
+            }, { merge: true });
 
-               // Update conversation for the other user and increment unread count
-               const recipientConversationRef = doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`);
-               setDoc(recipientConversationRef, {
-                  ...messageData,
-                  channelId: channelId,
-                  displayName: currentUser.displayName,
-                  photoURL: currentUser.photoURL,
-                  unreadCount: increment(1)
-              }, { merge: true });
-            }
+            const recipientConvoRef = doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`);
+            setDoc(recipientConvoRef, {
+                ...messageData,
+                channelId: channelId,
+                displayName: currentUser.displayName,
+                photoURL: currentUser.photoURL,
+                unreadCount: increment(1)
+            }, { merge: true });
 
         } catch (e: any) {
             console.error("Error sending RTDB message:", e);
@@ -322,7 +318,6 @@ export default function ChatPage() {
 
     return (
         <div className="flex h-full font-sans bg-background text-foreground">
-            {/* Conversations Panel */}
             <div className={cn(
                 "w-full md:w-2/5 lg:w-1/3 flex-shrink-0 flex flex-col bg-card border-r border-border",
                 showChat && "hidden md:flex"
@@ -364,7 +359,6 @@ export default function ChatPage() {
                 </div>
             </div>
 
-            {/* Chat Area */}
             <main className={cn(
                 "flex-1 flex-col h-full bg-background",
                 !showChat ? "hidden md:flex" : "flex"
@@ -429,10 +423,7 @@ export default function ChatPage() {
                 open={isSearchOpen}
                 onOpenChange={setIsSearchOpen}
                 onSelectUser={handleSelectUser}
-                currentUser={currentUser}
             />
         </div>
     );
 }
-
-    

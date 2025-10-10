@@ -18,23 +18,21 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const router = useRouter();
 
-  const isLoading = isAuthLoading;
-
   useEffect(() => {
-    if (isLoading) {
+    if (isAuthLoading) {
       return;
     }
 
-    const isAuthPage = pathname === '/login' || pathname === '/signup';
+    const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/policy';
 
     if (!currentUser && !isAuthPage) {
       router.push('/login');
     } else if (currentUser && isAuthPage) {
       router.push('/');
     }
-  }, [currentUser, isLoading, pathname, router]);
+  }, [currentUser, isAuthLoading, pathname, router]);
 
-  if (isLoading) {
+  if (isAuthLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -42,7 +40,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
-  const isAuthPage = pathname === '/login' || pathname === '/signup';
+  const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/policy';
 
   if (!currentUser && isAuthPage) {
     return <>{children}</>;

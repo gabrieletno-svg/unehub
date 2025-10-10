@@ -8,7 +8,7 @@ export type UserProfile = {
   email: string;
   displayName: string;
   photoURL: string;
-  organizationId?: string; // Adicionado para multitenancy
+  organizationId?: string;
 };
 
 
@@ -86,23 +86,23 @@ export type Column = {
   tasks: Task[];
 };
 
-// --- Tipos para o Chat com Firebase RTDB ---
+// --- Tipos para o Chat com Firebase ---
 
 // Representa uma única mensagem dentro de um canal de chat
 export type ChatMessage = {
   id: string; // ID único da mensagem
   text: string;
   senderId: string;
-  senderName: string;
-  timestamp: number;
+  senderName: string; // Fallback name
+  timestamp: number; // Server timestamp
 };
 
-// Representa um canal de chat, que pode ser um chat individual ou um grupo
+// Representa um metadado de uma conversa no Firestore
 export type Conversation = {
   channelId: string; // ID do canal (e.g., uid1_uid2 ou um ID de grupo único)
   lastMessage?: string;
-  lastMessageTimestamp?: number;
+  lastMessageTimestamp?: number; // Milliseconds
   photoURL?: string; 
   displayName: string; 
-  unreadCount: number; // New field
+  unreadCount: number;
 };

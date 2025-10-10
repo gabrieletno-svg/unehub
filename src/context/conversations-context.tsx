@@ -1,8 +1,8 @@
 
 'use client';
 
-import React, { createContext, useContext, useMemo } from 'react';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import React, { createContext, useMemo } from 'react';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { useAuth } from '@/context/auth-context';
 import type { Conversation } from '@/lib/types';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
@@ -17,7 +17,7 @@ interface ConversationsContextType {
 const ConversationsContext = createContext<ConversationsContextType | undefined>(undefined);
 
 export function useConversationsContext() {
-  const context = useContext(ConversationsContext);
+  const context = React.useContext(ConversationsContext);
   if (context === undefined) {
     throw new Error('useConversationsContext must be used within a ConversationsProvider');
   }
@@ -56,5 +56,3 @@ export function ConversationsProvider({ children }: { children: React.ReactNode 
     </ConversationsContext.Provider>
   );
 }
-
-    

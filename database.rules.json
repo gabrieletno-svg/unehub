@@ -9,17 +9,14 @@
     },
     "search_index": {
       "$organizationId": {
-        // Permite leitura para qualquer usuário autenticado. 
-        // A Cloud Function irá fazer a query com privilégios de admin.
         ".read": "auth != null",
-        // A escrita no índice é controlada pela Cloud Function, então as regras podem ser restritivas.
         ".write": false 
       }
     },
     "chats": {
       "$channelId": {
-        ".read": "auth != null && $channelId.contains(auth.uid)",
-        ".write": "auth != null && $channelId.contains(auth.uid)",
+        ".read": "auth != null && data.child('members').hasChild(auth.uid)",
+        ".write": "auth != null && (!data.exists() || data.child('members').hasChild(auth.uid))",
         "messages": {
           ".indexOn": "timestamp"
         }
@@ -27,3 +24,4 @@
     }
   }
 }
+

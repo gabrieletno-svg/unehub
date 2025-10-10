@@ -25,7 +25,7 @@ const normalizeText = (text) => {
  * Implementa busca por prefixo no RTDB e filtro de substring em memória.
  */
 exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
-    // 1. Verificação de autenticação (o SDK onCall faz isso por nós)
+    // 1. Verificação de autenticação
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'A função deve ser chamada por um utilizador autenticado.');
     }
@@ -62,9 +62,8 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
 
                 // Garante que o utilizador atual não apareça nos resultados
                 // e aplica o filtro de substring para maior precisão.
-                // **CORREÇÃO**: Adiciona verificação para campos potencialmente nulos.
-                const nameNormalized = userData.name_normalized || '';
-                const emailNormalized = userData.email_normalized || '';
+                const nameNormalized = userData?.name_normalized || '';
+                const emailNormalized = userData?.email_normalized || '';
 
                 if (userId !== currentUserUid && (nameNormalized.includes(normalizedSearch) || emailNormalized.includes(normalizedSearch))) {
                     results[userId] = {

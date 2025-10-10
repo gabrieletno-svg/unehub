@@ -13,9 +13,9 @@ import {
   updateProfile,
   Auth,
 } from 'firebase/auth';
-import { auth, db, rtdb } from '@/lib/firebase'; // Import singletons
-import { doc, setDoc, serverTimestamp, Firestore, getDoc } from 'firebase/firestore';
-import { Database, ref, set as rtdbSet } from 'firebase/database';
+import { auth, db, rtdb } from '@/lib/firebase';
+import { doc, setDoc, serverTimestamp, Firestore } from 'firebase/firestore';
+import { Database, ref, set as rtdbSet, onDisconnect, serverTime, goOffline, goOnline } from 'firebase/database';
 
 
 const googleProvider = new GoogleAuthProvider();
@@ -43,7 +43,7 @@ export function useAuth() {
   return context;
 }
 
-const createUserInDb = async (db: Firestore, rtdb: Database, user: User) => {
+const createUserInDb = async (db: Firestore, user: User) => {
     if (!user) return;
 
     const userDocRef = doc(db, 'users', user.uid);
@@ -59,17 +59,33 @@ const createUserInDb = async (db: Firestore, rtdb: Database, user: User) => {
             lastLogin: serverTimestamp(),
             uid: user.uid,
             organizationId: organizationId,
-            is_active: true,
         };
 
+        // Use merge:true to create or update without overwriting existing fields
         await setDoc(userDocRef, userPayload, { merge: true });
-        
-        const userRtdbRef = ref(rtdb, `users/${user.uid}`);
-        await rtdbSet(userRtdbRef, userPayload);
 
     } catch (error) {
         console.error("Error creating/updating user in DB:", error);
     }
+}
+
+const managePresence = (rtdb: Database, user: User) => {
+    const userStatusRef = ref(rtdb, `/status/${user.uid}`);
+
+    goOnline(rtdb);
+
+    const presencePayload = {
+        isOnline: true,
+        lastChanged: serverTime,
+    };
+
+    const onDisconnectPayload = {
+        isOnline: false,
+        lastChanged: serverTime,
+    };
+
+    onDisconnect(userStatusRef).set(onDisconnectPayload);
+    rtdbSet(userStatusRef, presencePayload);
 }
 
 
@@ -80,12 +96,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        // Assegura que o perfil está sincronizado com a base de dados
-        // SEM esperar (await) para não bloquear o UI.
-        createUserInDb(db, rtdb, user);
+        // Run DB sync in the background without blocking UI
+        createUserInDb(db, user);
+        managePresence(rtdb, user);
         
-        // Define o utilizador imediatamente com os dados disponíveis do Auth.
-        // Se o nome não existir, cria um temporário a partir do email.
         const userWithDisplayName = {
           ...user,
           displayName: user.displayName || user.email?.split('@')[0] || 'Utilizador',
@@ -94,21 +108,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(userWithDisplayName);
 
       } else {
+        if (currentUser) {
+            goOffline(rtdb);
+        }
         setCurrentUser(null);
       }
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []); 
+  }, [currentUser]); 
 
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
           const userCredential = await authPromise;
-          if (userCredential.user) {
-              // A sincronização já é tratada pelo onAuthStateChanged.
-              // Não precisa chamar createUserInDb aqui para evitar duplicação.
-          }
           return userCredential;
       } catch (error) {
           throw error;
@@ -119,13 +132,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, updates);
       
+      // The onAuthStateChanged listener will handle the DB sync automatically
       await auth.currentUser.reload();
-      const updatedUser = auth.currentUser;
-
-      // Re-aciona a atualização/criação do utilizador na base de dados com os novos dados
-      await createUserInDb(db, rtdb, updatedUser);
       
-      setCurrentUser(prevUser => prevUser ? { ...prevUser, ...updates } as User : null);
+      // Manually update the user in the context to reflect changes immediately
+      setCurrentUser(auth.currentUser);
     }
   };
   
