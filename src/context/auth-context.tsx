@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         // Run DB sync in the background without blocking UI
         createUserInDb(db, user);
@@ -108,16 +108,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(userWithDisplayName);
 
       } else {
-        if (currentUser) {
-            goOffline(rtdb);
-        }
         setCurrentUser(null);
       }
       setLoading(false);
     });
 
-    return () => unsubscribe();
-  }, [currentUser]); 
+    return () => {
+      unsubscribe();
+      if (currentUser) {
+          goOffline(rtdb);
+      }
+    };
+  }, []); 
 
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
