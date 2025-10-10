@@ -3,10 +3,9 @@
 
 import React, { createContext, useMemo } from 'react';
 import { collection, query, orderBy } from 'firebase/firestore';
-import { useAuth } from '@/context/auth-context';
 import type { Conversation } from '@/lib/types';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
-import { useMemoFirebase } from '@/hooks/use-memo-firebase';
+import { useMemoFirebase, useUser, useFirebase } from '@/firebase';
 
 interface ConversationsContextType {
   conversations: Conversation[];
@@ -25,7 +24,8 @@ export function useConversationsContext() {
 }
 
 export function ConversationsProvider({ children }: { children: React.ReactNode }) {
-  const { currentUser, db } = useAuth();
+  const { user: currentUser } = useUser();
+  const { firestore: db } = useFirebase();
 
   const conversationsQuery = useMemoFirebase(() => {
     if (!currentUser?.uid || !db) return null;

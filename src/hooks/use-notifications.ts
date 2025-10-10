@@ -3,13 +3,14 @@
 
 import { useCallback } from 'react';
 import { collection, query, where, onSnapshot, orderBy, addDoc, Timestamp } from 'firebase/firestore';
-import { useAuth } from '@/context/auth-context';
+import { useUser, useFirebase } from '@/firebase';
 import type { Notification, AgendaItem } from '@/lib/types';
 import { useFirestoreQuery } from './use-firestore-query';
 import { useMemoFirebase } from './use-memo-firebase';
 
 export function useNotifications() {
-  const { currentUser, db } = useAuth();
+  const { user: currentUser } = useUser();
+  const { firestore: db } = useFirebase();
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!currentUser?.uid || !db) return null;

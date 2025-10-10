@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { transcribeAndOrganizeNote } from '@/ai/flows/transcribe-and-organize-note-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/context/auth-context';
+import { useUser, useFirebase } from '@/firebase';
 import { collection, addDoc, query, where, onSnapshot, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Note, Category } from '@/lib/types';
@@ -47,7 +47,8 @@ export default function NotesPage() {
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const { currentUser, db } = useAuth();
+  const { user: currentUser } = useUser();
+  const { firestore: db } = useFirebase();
   
   useEffect(() => {
     // Verifica o suporte do navegador para MediaRecorder no lado do cliente

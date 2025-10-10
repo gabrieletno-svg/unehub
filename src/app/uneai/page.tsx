@@ -10,14 +10,14 @@ import { BrainCircuit, Send, Loader2, User, Sparkles } from 'lucide-react';
 import { chat } from '@/ai/flows/chat-flow';
 import type { ChatMessage } from '@/ai/types';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/context/auth-context';
+import { useUser } from '@/firebase';
 
 export default function UneaiPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollViewportRef = useRef<HTMLDivElement>(null);
-  const { currentUser } = useAuth();
+  const { user: currentUser } = useUser();
 
 
   useEffect(() => {

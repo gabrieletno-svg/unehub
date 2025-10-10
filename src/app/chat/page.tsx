@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { useConversations } from '@/hooks/use-conversations';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useFirebase } from '@/firebase';
 
 // --- Helper Functions ---
 
@@ -180,7 +181,8 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 // --- Main Chat Page Component ---
 
 export default function ChatPage() {
-    const { currentUser, db, rtdb, loading: authLoading } = useAuth();
+    const { user: currentUser, isUserLoading: authLoading } = useUser();
+    const { firestore: db, rtdb } = useFirebase();
     const { conversations, isLoading: isLoadingConversations } = useConversations();
     
     const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
@@ -418,5 +420,3 @@ export default function ChatPage() {
         </div>
     );
 }
-
-    

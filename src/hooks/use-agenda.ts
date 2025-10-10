@@ -4,13 +4,14 @@
 import { useMemo } from 'react';
 import { collection, query, where, orderBy, Timestamp } from 'firebase/firestore';
 import { startOfDay, endOfDay } from 'date-fns';
-import { useAuth } from '@/context/auth-context';
+import { useUser, useFirebase } from '@/firebase';
 import type { AgendaItem } from '@/lib/types';
 import { useFirestoreQuery } from './use-firestore-query';
 import { useMemoFirebase } from './use-memo-firebase';
 
 export function useAgenda() {
-  const { currentUser, db } = useAuth();
+  const { user: currentUser } = useUser();
+  const { firestore: db } = useFirebase();
   
   const agendaQuery = useMemoFirebase(() => {
     if (!currentUser?.uid || !db) return null;

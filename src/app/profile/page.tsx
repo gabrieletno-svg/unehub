@@ -3,6 +3,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/context/auth-context';
+import { useUser } from '@/firebase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 export default function ProfilePage() {
-    const { currentUser, updateUserProfile } = useAuth();
+    const { user: currentUser } = useUser();
+    const { updateUserProfile } = useAuth();
     const { toast } = useToast();
 
     const [displayName, setDisplayName] = useState('');

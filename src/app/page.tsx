@@ -29,7 +29,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import type { UserRole } from '@/lib/types';
-import { useAuth } from '@/context/auth-context';
+import { useUser, useFirebase } from '@/firebase';
 import { collection, doc, updateDoc, addDoc, Timestamp, deleteDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
@@ -100,7 +100,7 @@ const ProjectCard = ({ name, progress, status }: { name: string, progress: numbe
 
 
 const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
-    const { currentUser } = useAuth();
+    const { user: currentUser } = useUser();
     if (!currentUser) return null;
 
     const projects = useMemo(() => {
@@ -152,7 +152,8 @@ const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: bool
 
 const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
     const { toast } = useToast();
-    const { db, currentUser } = useAuth();
+    const { firestore: db } = useFirebase();
+    const { user: currentUser } = useUser();
     const { updateTaskStatus } = useTaskStore('default');
 
     const priorities = useMemo(() => {
@@ -226,7 +227,8 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
 
 const AgendaCard = () => {
     const { agendaItems, isLoading } = useAgenda();
-    const { currentUser, db } = useAuth();
+    const { user: currentUser } = useUser();
+    const { firestore: db } = useFirebase();
     const { toast } = useToast();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     
@@ -377,7 +379,7 @@ const AgendaCard = () => {
 
 export const NotificationsCard = () => {
     const { notifications, isLoading } = useNotifications();
-    const { db } = useAuth();
+    const { firestore: db } = useFirebase();
     const router = useRouter();
     const { toast } = useToast();
 

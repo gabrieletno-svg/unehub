@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -22,6 +23,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { useAuth } from '@/context/auth-context';
+import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
@@ -30,7 +32,8 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 
 export function Header() {
-    const { logout, currentUser } = useAuth();
+    const { logout } = useAuth();
+    const { user: currentUser } = useUser();
     const { toast } = useToast();
     const router = useRouter();
     const [isVisible, setIsVisible] = useState(true);

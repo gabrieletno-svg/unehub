@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/context/auth-context';
+import { useUser } from '@/firebase';
 import {
   Select,
   SelectContent,
@@ -29,7 +29,7 @@ import {
 // --- Sub-components ---
 
 const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index: number; onAssign: () => void; onToggleStatus: () => void; }) => {
-  const { currentUser } = useAuth();
+  const { user: currentUser } = useUser();
   if (!task) return null;
 
   const isAssignedToMe = task.assignee === currentUser?.displayName;
@@ -228,7 +228,7 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
 
 export default function TasksPage() {
   const { quadro, columns, tasks, isLoading, moveTask, addTask, updateTask, createQuadro, updateTaskStatus, addColumn } = useTaskStore('default');
-  const { currentUser } = useAuth();
+  const { user: currentUser } = useUser();
   const [isClient, setIsClient] = useState(false);
   const [isQuadroDialogOpen, setIsQuadroDialogOpen] = useState(false);
   const [newQuadroTitle, setNewQuadroTitle] = useState('');

@@ -19,7 +19,7 @@ import {
   runTransaction,
   FieldValue,
 } from 'firebase/firestore';
-import { useAuth } from '@/context/auth-context';
+import { useUser, useFirebase } from '@/firebase';
 import type { Task, Column, Board, ColumnId, BoardVisibility } from '@/lib/types';
 
 type TaskStore = {
@@ -47,7 +47,8 @@ declare module 'firebase/firestore' {
 }
 
 export function useTaskStore(quadroId: string): TaskStore {
-  const { db, currentUser } = useAuth();
+  const { firestore: db } = useFirebase();
+  const { user: currentUser } = useUser();
   const [quadro, setQuadro] = useState<Board | null>(null);
   const [columns, setColumns] = useState<Column[]>([]);
   const [tasks, setTasks] = useState<Record<string, Task>>({});

@@ -3,13 +3,14 @@
 
 import { useMemo } from 'react';
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
-import { useAuth } from '@/context/auth-context';
+import { useUser, useFirebase } from '@/firebase';
 import type { Summary } from '@/lib/types';
 import { useFirestoreQuery } from './use-firestore-query';
 import { useMemoFirebase } from './use-memo-firebase';
 
 export function useSummaries() {
-  const { currentUser, db } = useAuth();
+  const { user: currentUser } = useUser();
+  const { firestore: db } = useFirebase();
 
   const summariesQuery = useMemoFirebase(() => {
     if (!currentUser?.uid || !db) return null;

@@ -14,7 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSummaries } from '@/hooks/use-summaries';
 import { useMeeting } from '@/context/meeting-context';
-import { useAuth } from '@/context/auth-context';
+import { useUser } from '@/firebase';
+import { useFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
 
 
@@ -25,7 +26,8 @@ export default function MeetingsPage() {
   
   const { toast } = useToast();
   const { isLoading, groupedSummaries } = useSummaries();
-  const { currentUser, db } = useAuth();
+  const { user: currentUser } = useUser();
+  const { firestore: db } = useFirebase();
   const router = useRouter();
 
 
