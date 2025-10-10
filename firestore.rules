@@ -1,35 +1,9 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Regra para a coleção 'users'
     match /users/{userId} {
-      // Um utilizador só pode ler e escrever no seu próprio documento.
-      // A criação (create) é permitida se o ID do documento for o mesmo que o UID do utilizador.
-      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null;
-    }
-
-    // Regras para outras coleções da aplicação
-    match /summaries/{summaryId} {
-      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
-    }
-    
-    match /notes/{noteId} {
-      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
-    }
-
-    match /agenda/{agendaId} {
-      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
-    }
-
-    match /notifications/{notificationId} {
-      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
-    }
-
-    match /tasks/{taskId} {
-      allow read, write: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
 }
