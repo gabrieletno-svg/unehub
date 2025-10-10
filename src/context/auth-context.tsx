@@ -108,6 +108,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(userWithDisplayName);
 
       } else {
+        if (currentUser) {
+          // If there was a user and now there isn't (logout), go offline.
+          goOffline(rtdb);
+        }
         setCurrentUser(null);
       }
       setLoading(false);
@@ -115,11 +119,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       unsubscribe();
-      if (currentUser) {
-          goOffline(rtdb);
-      }
     };
-  }, []); 
+  }, [currentUser, rtdb]);
 
   const handleAuthAction = async (authPromise: Promise<any>) => {
       try {
