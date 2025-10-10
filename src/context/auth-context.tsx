@@ -15,7 +15,7 @@ import {
 } from 'firebase/auth';
 import { auth, db, rtdb } from '@/lib/firebase'; // Import singletons
 import { doc, setDoc, serverTimestamp, Firestore, getDoc } from 'firebase/firestore';
-import { Database } from 'firebase/database';
+import { Database, ref, set as rtdbSet } from 'firebase/database';
 
 
 const googleProvider = new GoogleAuthProvider();
@@ -43,27 +43,33 @@ export function useAuth() {
   return context;
 }
 
-const createUserInFirestore = (db: Firestore, user: User) => {
-    const userRef = doc(db, 'users', user.uid);
-    const displayName = user.displayName || '';
-    const email = user.email?.toLowerCase() || ''; // FIX: Always store email as lowercase
+const createUserInDb = (db: Firestore, rtdb: Database, user: User) => {
+    // Hardcoded organizationId for now, can be made dynamic later
+    const organizationId = "ORG_X"; 
 
-    // Create search tokens from display name and email
-    const nameParts = displayName.toLowerCase().split(' ').filter(n => n);
-    const emailPrefix = email.split('@')[0];
-    
-    // The Set ensures that all tokens are unique. The full email is included for exact match searches.
-    const searchTokens = [...new Set([...nameParts, email, emailPrefix])];
-
-    setDoc(userRef, {
-        displayName: displayName,
-        email: email, // Ensure the main email field is also lowercase
+    // Firestore user document
+    const userDocRef = doc(db, 'users', user.uid);
+    setDoc(userDocRef, {
+        displayName: user.displayName || '',
+        email: user.email || '',
         photoURL: user.photoURL || '',
         lastLogin: serverTimestamp(),
         uid: user.uid,
-        searchTokens: searchTokens,
+        organizationId: organizationId,
     }, { merge: true }).catch(error => {
         console.error("Error creating/updating user in Firestore:", error);
+    });
+
+    // Realtime Database user document
+    const userRtdbRef = ref(rtdb, `users/${user.uid}`);
+    rtdbSet(userRtdbRef, {
+        displayName: user.displayName || '',
+        email: user.email || '',
+        photoURL: user.photoURL || '',
+        organizationId: organizationId,
+        is_active: true
+    }).catch(error => {
+        console.error("Error creating/updating user in RTDB:", error);
     });
 }
 
@@ -75,7 +81,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         // This operation is "fire and forget" to not block the UI.
-        createUserInFirestore(db, user);
+        // It writes to both Firestore and RTDB.
+        createUserInDb(db, rtdb, user);
       }
       setCurrentUser(user);
       setLoading(false);
@@ -96,12 +103,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateUserProfile = async (updates: { displayName?: string; photoURL?: string }) => {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, updates);
-      // Re-trigger the Firestore user creation/update to regenerate search tokens
-      createUserInFirestore(db, auth.currentUser);
       
       // Force a reload of the user to get the latest profile data
       await auth.currentUser.reload();
       const updatedUser = auth.currentUser;
+
+      // Re-trigger the database user creation/update
+      createUserInDb(db, rtdb, updatedUser);
       
       setCurrentUser(updatedUser);
     }

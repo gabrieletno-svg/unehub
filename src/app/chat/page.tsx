@@ -28,6 +28,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { useConversations } from '@/hooks/use-conversations';
+import { useDebounce } from '@/hooks/use-debounce';
 
 // --- Helper Functions ---
 
@@ -35,29 +36,40 @@ const getChannelName = (uid1: string, uid2: string) => {
   return [uid1, uid2].sort().join('_');
 };
 
-const searchUsers = async (db: Firestore, searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
-    if (!searchTerm.trim()) return [];
-    // Normalize the search term to match the tokens in Firestore
-    const term = searchTerm.trim().toLowerCase();
 
-    const usersRef = collection(db, 'users');
-    // This single query is efficient because `searchTokens` is an array-field indexed by Firestore.
-    // It finds any document where the normalized term is one of the elements in the searchTokens array.
-    const q = query(usersRef, where('searchTokens', 'array-contains', term));
+// Função para buscar usuários via Cloud Function
+const searchUsers = async (searchTerm: string, currentUserUid: string): Promise<UserProfile[]> => {
+    if (!searchTerm.trim()) return [];
+
+    // O ID da organização pode ser dinâmico no futuro
+    const organizationId = 'ORG_X'; 
 
     try {
-        const querySnapshot = await getDocs(q);
-        const users: UserProfile[] = [];
-        querySnapshot.forEach((doc) => {
-            const userData = { uid: doc.id, ...doc.data() } as UserProfile;
-            // Exclude the current user from the search results
-            if (userData.uid !== currentUserUid) {
-                users.push(userData);
-            }
+        // A URL deve ser atualizada para a URL da sua Cloud Function de produção
+        const functionUrl = 'https://us-central1-studio-4756361283-9cf8c.cloudfunctions.net/searchUsersV2';
+        
+        const response = await fetch(functionUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                organizationId,
+                searchTerm,
+                currentUserUid,
+            }),
         });
-        return users;
+
+        if (!response.ok) {
+            const errorData = await response.text();
+            console.error("Error from Cloud Function:", errorData);
+            throw new Error(`A busca falhou: ${response.statusText}`);
+        }
+
+        const users = await response.json();
+        return users as UserProfile[];
     } catch (error) {
-        console.error("Error searching users:", error);
+        console.error("Error calling search function:", error);
         return [];
     }
 };
@@ -112,10 +124,12 @@ const ConversationItem = ({ conversation, onClick, isSelected }: { conversation:
     </div>
 );
 
-const SearchUserDialog = ({ open, onOpenChange, onSelectUser, db, currentUser }: { open: boolean, onOpenChange: (open: boolean) => void, onSelectUser: (user: UserProfile) => void, db: Firestore | null, currentUser: User | null }) => {
+const SearchUserDialog = ({ open, onOpenChange, onSelectUser, currentUser }: { open: boolean, onOpenChange: (open: boolean) => void, onSelectUser: (user: UserProfile) => void, currentUser: User | null }) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
     const [isSearching, setIsSearching] = useState(false);
+    const debouncedSearchTerm = useDebounce(searchTerm, 400);
+
 
     useEffect(() => {
         if (!open) {
@@ -124,17 +138,21 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser, db, currentUser }:
         }
     }, [open]);
 
-    const handleSearch = async (e?: React.FormEvent) => {
-        e?.preventDefault();
-        if (searchTerm.trim() && currentUser && db) {
-            setIsSearching(true);
-            const users = await searchUsers(db, searchTerm, currentUser.uid);
-            setSearchResults(users);
-            setIsSearching(false);
-        } else {
-            setSearchResults([]);
-        }
-    };
+    useEffect(() => {
+        const handleSearch = async () => {
+            if (debouncedSearchTerm.trim() && currentUser) {
+                setIsSearching(true);
+                const users = await searchUsers(debouncedSearchTerm, currentUser.uid);
+                setSearchResults(users);
+                setIsSearching(false);
+            } else {
+                setSearchResults([]);
+            }
+        };
+        
+        handleSearch();
+
+    }, [debouncedSearchTerm, currentUser]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -145,17 +163,15 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser, db, currentUser }:
                         Procure por um colaborador pelo nome ou e-mail para iniciar uma conversa.
                     </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={handleSearch} className="flex items-center gap-2">
+                <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input
                         placeholder="Procurar por nome ou e-mail..."
-                        className="flex-1 h-11 bg-input"
+                        className="flex-1 h-11 bg-input pl-10"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
-                    <Button type="submit" size="icon" className="w-11 h-11 bg-primary text-primary-foreground rounded-full flex-shrink-0" disabled={!searchTerm.trim() || isSearching}>
-                        {isSearching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
-                    </Button>
-                </form>
+                </div>
                 <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
                     {isSearching ? (
                         <div className="flex justify-center items-center py-4"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
@@ -423,7 +439,6 @@ export default function ChatPage() {
                 open={isSearchOpen}
                 onOpenChange={setIsSearchOpen}
                 onSelectUser={handleSelectUser}
-                db={db}
                 currentUser={currentUser}
             />
         </div>

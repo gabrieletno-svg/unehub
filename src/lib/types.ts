@@ -8,7 +8,7 @@ export type UserProfile = {
   email: string;
   displayName: string;
   photoURL: string;
-  searchTokens?: string[];
+  organizationId?: string; // Adicionado para multitenancy
 };
 
 

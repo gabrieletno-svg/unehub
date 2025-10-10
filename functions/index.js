@@ -4,6 +4,8 @@
 
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const cors = require('cors')({origin: true});
+
 
 // Inicializa o Admin SDK para interagir com o RTDB de forma segura.
 if (!admin.apps.length) {
@@ -11,11 +13,115 @@ if (!admin.apps.length) {
 }
 
 /**
+ * Normaliza uma string para busca, convertendo para minúsculas e removendo acentos.
+ * @param {string} text O texto a ser normalizado.
+ * @returns {string} O texto normalizado.
+ */
+const normalizeText = (text) => {
+    if (!text) return '';
+    return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+};
+
+/**
+ * Cloud Function acionada por HTTPS para buscar usuários.
+ * Implementa busca por prefixo no RTDB e filtro de substring em memória.
+ */
+exports.searchUsersV2 = functions.https.onRequest((req, res) => {
+    cors(req, res, async () => {
+        if (req.method !== 'POST') {
+            return res.status(405).send('Method Not Allowed');
+        }
+
+        const { organizationId, searchTerm, currentUserUid } = req.body;
+
+        if (!organizationId || !searchTerm) {
+            return res.status(400).send('organizationId e searchTerm são obrigatórios.');
+        }
+
+        const normalizedSearch = normalizeText(searchTerm);
+        const searchIndexRef = admin.database().ref(`/search_index/${organizationId}`);
+
+        try {
+            // Consulta por nome normalizado
+            const nameQuery = searchIndexRef.orderByChild('name_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
+            // Consulta por email normalizado
+            const emailQuery = searchIndexRef.orderByChild('email_normalized').startAt(normalizedSearch).endAt(normalizedSearch + '\uf8ff').once('value');
+
+            const [nameSnapshot, emailSnapshot] = await Promise.all([nameQuery, emailQuery]);
+
+            const results = {};
+
+            const processSnapshot = (snapshot) => {
+                snapshot.forEach(childSnapshot => {
+                    const userId = childSnapshot.key;
+                    const userData = childSnapshot.val();
+
+                    // Aplica filtro de substring e exclui o usuário atual
+                    if (userId !== currentUserUid && (userData.name_normalized.includes(normalizedSearch) || userData.email_normalized.includes(normalizedSearch))) {
+                        results[userId] = {
+                            uid: userId,
+                            displayName: userData.displayName, // Retorna o nome de exibição original
+                            email: userData.email, // Retorna o e-mail original
+                            photoURL: userData.photoURL || ''
+                        };
+                    }
+                });
+            };
+
+            processSnapshot(nameSnapshot);
+            processSnapshot(emailSnapshot);
+
+            res.status(200).json(Object.values(results));
+        } catch (error) {
+            console.error('Erro ao buscar usuários:', error);
+            res.status(500).send('Erro interno do servidor ao buscar usuários.');
+        }
+    });
+});
+
+
+/**
+ * Cloud Function acionada por gatilhos do RTDB para sincronizar o índice de busca.
+ * Mantém o nó /search_index atualizado quando um usuário é criado ou modificado.
+ */
+exports.syncUserIndex = functions.database.ref('/users/{userId}')
+    .onWrite(async (change, context) => {
+        const { userId } = context.params;
+        const afterData = change.after.val();
+
+        // Se o usuário foi excluído, remove do índice
+        if (!afterData) {
+            console.log(`Usuário ${userId} excluído. Removendo do índice.`);
+            // Precisamos do organizationId, que pode não estar disponível na exclusão.
+            // Para uma implementação robusta, seria necessário buscar o ID da org antes da deleção.
+            // Por simplicidade aqui, focamos na criação/atualização.
+            return null;
+        }
+
+        const { displayName, email, organizationId, photoURL } = afterData;
+        if (!organizationId) {
+            console.log(`Usuário ${userId} não possui organizationId. Índice não será criado.`);
+            return null;
+        }
+        
+        const searchIndexRef = admin.database().ref(`/search_index/${organizationId}/${userId}`);
+
+        const indexData = {
+            name_normalized: normalizeText(displayName),
+            email_normalized: normalizeText(email),
+            displayName: displayName, // Armazena o nome original para exibição
+            email: email, // Armazena o email original
+            photoURL: photoURL || ''
+        };
+
+        console.log(`Sincronizando índice para usuário ${userId} na organização ${organizationId}`);
+        return searchIndexRef.set(indexData);
+    });
+
+
+
+/**
  * Função agendada para limpar mensagens no RTDB com mais de 7 dias de idade.
- * * Estratégia de Economia:
- * 1. Conserva o limite de 1 GB do plano Spark.
- * 2. Mantém os nós de chat 'leves', otimizando a velocidade de leitura e sincronização.
- * 3. Reduz a indexação necessária pelo servidor para consultas 'limitToLast'.
  */
 exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *') // Executa diariamente à 1:00 AM
     .timeZone('America/Sao_Paulo') // Define o fuso horário para consistência
@@ -23,14 +129,12 @@ exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *') // Executa d
         
         console.log('--- Iniciando rotina de limpeza de mensagens (7 dias) ---');
 
-        // Tempo limite: 7 dias em milissegundos
         const sevenDaysAgo = Date.now() - (7 * 24 * 60 * 60 * 1000);
         
         const db = admin.database();
         const chatsRef = db.ref('chats');
 
         try {
-            // 1. Buscando o snapshot de todos os canais de chat
             const channelsSnapshot = await chatsRef.once('value');
             if (!channelsSnapshot.exists()) {
                 console.log('Nenhum canal de chat encontrado. Finalizando limpeza.');
@@ -40,13 +144,10 @@ exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *') // Executa d
             const channels = channelsSnapshot.val();
             const cleanupPromises = [];
             
-            // 2. Iterando sobre cada canal (channelId: 'uid1_uid2')
             for (const channelId in channels) {
                 if (channels.hasOwnProperty(channelId)) {
                     const messagesRef = db.ref(`chats/${channelId}/messages`);
                     
-                    // 3. Consulta OTIMIZADA: Encontra mensagens com timestamp <= 7 dias atrás
-                    // O campo 'timestamp' é onde o serverTimestamp() é armazenado.
                     const oldMessagesQuery = messagesRef
                         .orderByChild('timestamp')
                         .endAt(sevenDaysAgo);
@@ -55,12 +156,10 @@ exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *') // Executa d
 
                     if (oldMessagesSnapshot.exists()) {
                         const updates = {};
-                        // 4. Preparando a deleção em massa (configurando o valor para null)
                         oldMessagesSnapshot.forEach(childSnapshot => {
                             updates[childSnapshot.key] = null; 
                         });
 
-                        // 5. Executando a deleção
                         cleanupPromises.push(messagesRef.update(updates)
                             .then(() => {
                                 console.log(`[SUCESSO] Deletadas ${oldMessagesSnapshot.numChildren()} mensagens antigas no canal: ${channelId}`);
@@ -73,7 +172,6 @@ exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *') // Executa d
                 }
             }
 
-            // 6. Aguardando a conclusão de todas as operações de limpeza
             await Promise.all(cleanupPromises);
             
             console.log('--- Limpeza de mensagens concluída com sucesso. ---');
