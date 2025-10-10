@@ -12,6 +12,7 @@ import {
   signInWithPopup,
   updateProfile,
   Auth,
+  UserCredential
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp as firestoreServerTimestamp, Firestore, getDoc } from 'firebase/firestore';
 import { Database, ref, set as rtdbSet, onDisconnect, serverTimestamp as rtdbServerTimestamp } from 'firebase/database';
@@ -40,13 +41,14 @@ export function useAuth() {
   return context;
 }
 
-const createUserInDb = (db: Firestore, user: User) => {
+const createUserInDb = async (db: Firestore, user: User) => {
     if (!user) return;
 
     const userDocRef = doc(db, 'users', user.uid);
     const organizationId = "ORG_X"; 
 
     try {
+        // Use a displayName from the user object, or generate one from the email
         const displayName = user.displayName || user.email?.split('@')[0] || 'Utilizador';
         
         const userPayload = {
@@ -58,11 +60,14 @@ const createUserInDb = (db: Firestore, user: User) => {
             organizationId: organizationId,
         };
 
-        // Use merge:true to create or update without overwriting existing fields
-        setDoc(userDocRef, userPayload, { merge: true });
+        // Use merge:true so we can safely call this function for both new and existing users.
+        // It will create the doc if it doesn't exist, and update it if it does, without overwriting existing fields.
+        await setDoc(userDocRef, userPayload, { merge: true });
 
     } catch (error) {
         console.error("Error creating/updating user in DB:", error);
+        // Re-throw the error to be caught by the calling function if needed
+        throw error;
     }
 }
 
@@ -89,19 +94,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { auth, firestore: db, rtdb, user: currentUser, isUserLoading: loading } = useFirebase();
 
   useEffect(() => {
-    if (currentUser && db) {
-        createUserInDb(db, currentUser);
-    }
     if (currentUser && rtdb) {
         managePresence(rtdb, currentUser);
     }
-  }, [currentUser, db, rtdb]);
+  }, [currentUser, rtdb]);
 
-  const handleAuthAction = async (authPromise: Promise<any>) => {
+  const handleAuthAction = async (authPromise: Promise<UserCredential>) => {
       try {
           const userCredential = await authPromise;
+          if (userCredential.user && db) {
+            // Check if this is a new user by checking for creation time
+            const metadata = userCredential.user.metadata;
+            if (metadata.creationTime === metadata.lastSignInTime) {
+                // This is a new user registration.
+                await createUserInDb(db, userCredential.user);
+            }
+          }
           return userCredential;
       } catch (error) {
+          // Re-throw the error to be handled by the component calling the auth function
           throw error;
       }
   };
@@ -109,6 +120,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateUserProfile = async (updates: { displayName?: string; photoURL?: string }) => {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, updates);
+      if (db) {
+         await setDoc(doc(db, 'users', auth.currentUser.uid), updates, { merge: true });
+      }
       await auth.currentUser.reload();
       // The user state will be updated by the onAuthStateChanged in FirebaseProvider
     }
@@ -122,7 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout: () => signOut(auth),
     loginWithGoogle: () => handleAuthAction(signInWithPopup(auth, googleProvider)),
     updateUserProfile,
-  }), [currentUser, loading, auth]);
+  }), [currentUser, loading, auth, db]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

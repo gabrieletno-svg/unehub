@@ -39,16 +39,18 @@ export default function SignupPage() {
       
       toast({ title: 'Conta criada com sucesso!', description: 'A ser redirecionado...' });
       
-      // The onAuthStateChanged listener in our AuthProvider will detect the new user,
+      // The onAuthStateChanged listener in AuthProvider will detect the new user,
       // and the ClientLayout will then handle the redirect to the main page.
-      // This router.push('/') is a fallback to ensure redirection if the listener is slow.
       router.push('/');
+
     } catch (error: any) {
         let description = 'Ocorreu um erro. Tente novamente.';
         if (error.code === 'auth/email-already-in-use') {
-            description = 'Este endereço de e-mail já está em uso.';
+            description = 'Este endereço de e-mail já está em uso por outra conta.';
         } else if (error.code === 'auth/weak-password') {
-            description = 'A senha deve ter pelo menos 6 caracteres.';
+            description = 'A sua senha é muito fraca. Por favor, use pelo menos 6 caracteres.';
+        } else if (error.code === 'auth/invalid-email') {
+            description = 'O endereço de e-mail fornecido não é válido.'
         }
 
       toast({
