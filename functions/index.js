@@ -2,6 +2,7 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 
+// Garante que a inicialização do Firebase Admin SDK ocorra apenas uma vez.
 if (!admin.apps.length) {
     admin.initializeApp();
 }
@@ -12,6 +13,7 @@ const normalizeText = (text) => {
 };
 
 exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
+    // 1. Validação de Autenticação
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'A função deve ser chamada por um utilizador autenticado.');
     }
@@ -19,12 +21,17 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
     const { searchTerm } = data;
     const currentUserUid = context.auth.uid;
 
+    // 2. Validação Rígida de Parâmetros de Entrada
     if (!searchTerm) {
         throw new functions.https.HttpsError('invalid-argument', 'O parâmetro searchTerm é obrigatório.');
     }
 
+    // 3. Bloco try...catch para toda a lógica de acesso ao banco de dados
     try {
         const userRecord = await admin.firestore().collection('users').doc(currentUserUid).get();
+        if (!userRecord.exists) {
+             throw new functions.https.HttpsError('failed-precondition', 'O registo do utilizador não foi encontrado no Firestore.');
+        }
         const userData = userRecord.data();
         const organizationId = userData?.organizationId;
 
@@ -49,6 +56,7 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
                 const userId = childSnapshot.key;
                 const snapData = childSnapshot.val();
 
+                // Robustez: Usa optional chaining para evitar erros com dados nulos
                 const nameNormalized = snapData?.name_normalized || '';
                 const emailNormalized = snapData?.email_normalized || '';
 
@@ -70,11 +78,15 @@ exports.searchUsersV2 = functions.https.onCall(async (data, context) => {
         return Object.values(results);
 
     } catch (error) {
-        console.error('Erro ao buscar usuários na função:', error);
+        console.error('Erro fatal na Cloud Function searchUsersV2:', error);
+        
+        // Se o erro já for um HttpsError, propaga-o.
         if (error instanceof functions.https.HttpsError) {
             throw error;
         }
-        throw new functions.https.HttpsError('internal', 'Erro interno do servidor ao buscar usuários.');
+
+        // Para qualquer outro erro inesperado, lança um erro 'internal'.
+        throw new functions.https.HttpsError('internal', 'Ocorreu um erro interno inesperado ao buscar utilizadores. Por favor, verifique os logs da função para mais detalhes.');
     }
 });
 
