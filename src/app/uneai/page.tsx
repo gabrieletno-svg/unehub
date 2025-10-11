@@ -11,7 +11,7 @@ import { chat } from '@/ai/flows/chat-flow';
 import type { ChatMessage } from '@/ai/types';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/firebase';
-import { UneaiChatContext, UneaiChatProvider } from '@/context/uneai-chat-context';
+import { UneaiChatContext } from '@/context/uneai-chat-context';
 
 
 const suggestionPrompts = [
@@ -22,13 +22,22 @@ const suggestionPrompts = [
 ];
 
 function UneaiChatPage() {
-  const { messages, setMessages, clearChat } = useContext(UneaiChatContext);
+  const uneaiChatContext = useContext(UneaiChatContext);
+  
+  if (!uneaiChatContext) {
+    return (
+        <div className="flex h-full w-full items-center justify-center bg-background">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+    );
+  }
+
+  const { messages, setMessages } = uneaiChatContext;
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const { user: currentUser } = useUser();
 
-  // Scroll to bottom whenever messages change
   useEffect(() => {
     if (scrollViewportRef.current) {
       scrollViewportRef.current.scrollTop = scrollViewportRef.current.scrollHeight;
@@ -49,7 +58,7 @@ function UneaiChatPage() {
     try {
       const response = await chat(newMessages);
       setMessages(prev => [...prev, response]);
-    } catch (error) => {
+    } catch (error) {
       console.error('Error fetching AI response:', error);
       const errorMessage: ChatMessage = {
         role: 'model',
@@ -63,7 +72,6 @@ function UneaiChatPage() {
   
   const handleSuggestionClick = useCallback((prompt: string) => {
     setInput(prompt);
-    // Foco imediato na área de texto para edição
     document.querySelector('textarea')?.focus();
   }, []);
 
@@ -171,11 +179,8 @@ function UneaiChatPage() {
   );
 }
 
-
 export default function UneaiPage() {
     return (
-        <UneaiChatProvider>
-            <UneaiChatPage />
-        </UneaiChatProvider>
+        <UneaiChatPage />
     )
 }
