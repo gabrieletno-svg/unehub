@@ -9,13 +9,14 @@ import {
   onSnapshot,
   doc,
   writeBatch,
-  serverTimestamp,
   addDoc,
   deleteDoc,
   updateDoc,
   runTransaction,
-  FieldValue,
   setDoc,
+  getDocs,
+  limit,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import type { Task, Column, Board, ColumnId, BoardVisibility } from '@/lib/types';
@@ -39,11 +40,6 @@ type TaskStore = {
   addColumn: (title: string) => Promise<void>;
 };
 
-// Declaração explícita do tipo para serverTimestamp, se necessário.
-declare module 'firebase/firestore' {
-    function serverTimestamp(): FieldValue;
-}
-
 export function useTaskStore(boardId: string | null): TaskStore {
   const { firestore: db, user: currentUser, isAuthReady } = useFirebase();
   const [quadro, setQuadro] = useState<Board | null>(null);
@@ -53,7 +49,6 @@ export function useTaskStore(boardId: string | null): TaskStore {
   const [error, setError] = useState<Error | null>(null);
 
    useEffect(() => {
-    // Se não houver um ID de quadro para ouvir, limpe o estado e pare de carregar.
     if (!isAuthReady || !db || !currentUser || !boardId) {
       setQuadro(null);
       setColumns([]);
@@ -76,7 +71,7 @@ export function useTaskStore(boardId: string | null): TaskStore {
             setColumns([]);
             setTasks({});
         }
-        setIsLoading(false); // Para de carregar após obter o quadro
+        setIsLoading(false);
     }, err => { 
         console.error("Board listener error:", err); 
         setError(err); 
@@ -140,12 +135,12 @@ export function useTaskStore(boardId: string | null): TaskStore {
 
     await runTransaction(db, async (transaction) => {
         const newTaskRef = doc(collection(db, 'tasks'));
-        const newTask: Omit<Task, 'id'> = {
+        const newTask: Omit<Task, 'id' | 'createdAt'> & { createdAt: any } = {
             boardId: quadro.id,
             columnId: column!.id,
             title,
             order: column!.taskIds.length,
-            createdAt: serverTimestamp() as any,
+            createdAt: serverTimestamp(),
             uid: currentUser.uid,
             status: 'todo',
             assignee: null,
@@ -234,16 +229,15 @@ export function useTaskStore(boardId: string | null): TaskStore {
     if (!db || !currentUser) return null;
     
     const newQuadroRef = doc(collection(db, 'boards'));
-    const newQuadroData: Omit<Board, 'id'> = {
+    const newQuadroData: Omit<Board, 'id' | 'createdAt'> & { createdAt: any } = {
         title,
         creatorId: currentUser.uid,
-        createdAt: serverTimestamp() as any,
+        createdAt: serverTimestamp(),
         columnOrder: [],
         visibility,
     };
     await setDoc(newQuadroRef, newQuadroData);
     
-    // Retorna o ID para que o componente possa atualizar o seu estado
     return newQuadroRef.id;
   }
 
