@@ -14,8 +14,8 @@
     "genkit:watch": "genkit start --watch src/ai/dev.ts"
   },
   "dependencies": {
-    "@genkit-ai/google-genai": "latest",
-    "@genkit-ai/next": "latest",
+    "@genkit-ai/google-genai": "1.19.3",
+    "@genkit-ai/next": "1.19.3",
     "@hookform/resolvers": "latest",
     "@livekit/components-react": "latest",
     "@livekit/components-styles": "latest",
@@ -45,8 +45,8 @@
     "clsx": "latest",
     "date-fns": "latest",
     "embla-carousel-react": "latest",
-    "firebase": "latest",
-    "genkit": "latest",
+    "firebase": "10.12.2",
+    "genkit": "1.19.3",
     "livekit-client": "latest",
     "livekit-server-sdk": "latest",
     "lucide-react": "latest",
@@ -64,7 +64,7 @@
     "react-beautiful-dnd": "latest"
   },
   "devDependencies": {
-    "genkit-cli": "latest",
+    "genkit-cli": "1.19.3",
     "postcss": "latest",
     "tailwindcss": "latest",
     "typescript": "latest",

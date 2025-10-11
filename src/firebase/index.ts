@@ -34,16 +34,6 @@ export function getSdks(firebaseApp: FirebaseApp) {
   const rtdb = getDatabase(firebaseApp);
   const functions = getFunctions(firebaseApp, 'us-central1');
 
-  if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
-    // This is a local development environment. Connect to the emulators.
-    // Note: The logic inside of this if statement will be tree-shaken in production builds.
-    const emulatorHost = '127.0.0.1';
-    connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
-    connectFirestoreEmulator(firestore, emulatorHost, 8080);
-    connectDatabaseEmulator(rtdb, emulatorHost, 9000);
-    connectFunctionsEmulator(functions, emulatorHost, 5001);
-  }
-
   return {
     firebaseApp,
     auth,
