@@ -322,12 +322,12 @@ export default function TasksPage() {
             </header>
 
             {/* Board Content */}
-            <main className="flex-1 overflow-x-auto overflow-y-hidden p-4">
+             <main className="flex-1 overflow-x-auto overflow-y-hidden p-4">
                {isLoading ? (
                      <div className="flex items-center justify-center h-full">
                        <Loader2 className="w-8 h-8 animate-spin text-primary" />
                     </div>
-                ) : !activeMuralId && murais && Object.keys(murais).length === 0 ? (
+               ) : !activeMuralId && murais && Object.keys(murais).length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
                         <LayoutDashboard className="w-16 h-16 mb-4" />
                         <h3 className="text-xl font-semibold">Crie o seu primeiro mural de tarefas!</h3>
@@ -339,7 +339,7 @@ export default function TasksPage() {
                     </div>
                ) : (
                     <DragDropContext onDragEnd={onDragEnd}>
-                        <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} isCombineEnabled={false}>
+                        <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} isCombineEnabled={false} ignoreContainerClipping={false}>
                             {(provided) => (
                                 <div
                                     {...provided.droppableProps}
