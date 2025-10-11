@@ -122,8 +122,13 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
         }
     }, [functions, isAuthReady]);
 
+    useEffect(() => {
+        // Automatic search on debounce
+        handleSearch(debouncedSearchTerm);
+    }, [debouncedSearchTerm, handleSearch]);
+
     const handleButtonClick = useCallback(() => {
-        // Trigger search immediately on button click, bypassing debounce
+        // Manual search on button click
         handleSearch(searchTerm);
     }, [searchTerm, handleSearch]);
 
@@ -133,10 +138,6 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
             setSearchResults([]);
         }
     }, [open]);
-
-    useEffect(() => {
-        handleSearch(debouncedSearchTerm);
-    }, [debouncedSearchTerm, handleSearch]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
