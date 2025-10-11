@@ -2,7 +2,6 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useAuth } from '@/context/auth-context';
 import {
   ref,
   push,
@@ -30,7 +29,7 @@ import {
 } from '@/components/ui/dialog';
 import { useConversations } from '@/hooks/use-conversations';
 import { useDebounce } from '@/hooks/use-debounce';
-import { useFirebase } from '@/firebase';
+import { useFirebase, useUser } from '@/firebase';
 
 // --- Helper Functions ---
 
