@@ -2,8 +2,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useAuth } from '@/context/auth-context';
-import { useUser } from '@/firebase';
+import { useUser, useFirebase } from '@/firebase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -14,8 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 export default function ProfilePage() {
-    const { user: currentUser } = useUser();
-    const { updateUserProfile } = useAuth();
+    const { user: currentUser, updateUserProfile } = useFirebase();
     const { toast } = useToast();
 
     const [displayName, setDisplayName] = useState('');
@@ -155,5 +153,3 @@ export default function ProfilePage() {
         </main>
     );
 }
-
-    
