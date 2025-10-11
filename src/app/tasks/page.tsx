@@ -357,7 +357,7 @@ export default function TasksPage() {
                     </div>
                ) : (
                     <DragDropContext onDragEnd={onDragEnd}>
-                        <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} isCombineEnabled={false}>
+                        <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} isCombineEnabled={false} ignoreContainerClipping={false}>
                             {(provided) => (
                                 <div
                                     {...provided.droppableProps}
@@ -529,3 +529,5 @@ const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose
         </Dialog>
     );
 }
+
+    
