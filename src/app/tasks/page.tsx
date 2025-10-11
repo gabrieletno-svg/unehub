@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
@@ -75,7 +76,7 @@ const TaskCard = ({ task, index, onEdit }: { task: Task, index: number, onEdit: 
                                 </span>
                             )}
                         </div>
-                        {isAssignedToMe && (
+                        {isAssignedToMe && currentUser && (
                              <TooltipProvider>
                                 <Tooltip>
                                     <TooltipTrigger>
@@ -98,17 +99,9 @@ const TaskCard = ({ task, index, onEdit }: { task: Task, index: number, onEdit: 
 };
 
 // --- Componente: Coluna/Quadro ---
-const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask }: { column: Column, tasks: Task[], onAddTask: (columnId: string, title: string) => void, onEditTask: (task: Task) => void }) => {
+const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask, onUpdateColumnName, onDeleteColumn }: { column: Column, tasks: Task[], onAddTask: (columnId: string) => void, onEditTask: (task: Task) => void, onUpdateColumnName: (columnId: string, newName: string) => void, onDeleteColumn: (columnId: string) => void }) => {
     const [newCardTitle, setNewCardTitle] = useState('');
     const [isAddingCard, setIsAddingCard] = useState(false);
-
-    const handleAddCard = () => {
-        if (newCardTitle.trim()) {
-            onAddTask(column.id, newCardTitle);
-            setNewCardTitle('');
-            setIsAddingCard(false);
-        }
-    };
     
     const getColumnIndicatorColor = (columnName: string) => {
         const name = columnName.toLowerCase();
@@ -155,14 +148,19 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask }: { colum
                         <Textarea
                             value={newCardTitle}
                             onChange={(e) => setNewCardTitle(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleAddCard())}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    onAddTask(column.id);
+                                }
+                            }}
                             placeholder="O que precisa ser feito?"
                             className="w-full p-2 border-input bg-background rounded-md text-sm"
                             rows={3}
                             autoFocus
                         />
                         <div className="flex gap-2">
-                            <Button onClick={handleAddCard} className="flex-1" size="sm">Adicionar Tarefa</Button>
+                            <Button onClick={() => onAddTask(column.id)} className="flex-1" size="sm">Adicionar Tarefa</Button>
                             <Button onClick={() => setIsAddingCard(false)} variant="ghost" size="icon"><X className="w-4 h-4" /></Button>
                         </div>
                     </div>
@@ -320,9 +318,9 @@ export default function TasksPage() {
             if (newId) {
                 setActiveMuralId(newId);
                 toast({ title: "Mural criado com sucesso!" });
-                 setNewMuralName('');
-                 setIsMuralModalOpen(false);
             }
+            setIsMuralModalOpen(false);
+            setNewMuralName('');
         } catch (error: any) {
             console.error("Failed to create mural:", error);
             toast({ variant: 'destructive', title: 'Falha ao criar mural', description: error.message });
@@ -346,20 +344,20 @@ export default function TasksPage() {
                 grouped[task.boardId].push(task);
             }
         });
-        // Ordena as tarefas dentro de cada coluna
         for (const colId in grouped) {
             grouped[colId].sort((a, b) => a.orderIndex - b.orderIndex);
         }
         return grouped;
     }, [columns, tasks]);
 
-    const handleAddTask = async (columnId: string, taskTitle: string) => {
+    const handleAddTask = async (columnId: string) => {
         try {
-            await addTask(columnId, taskTitle);
+            await addTask(columnId, "Nova Tarefa");
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Erro ao adicionar tarefa', description: error.message });
         }
     };
+    
 
     const handleUpdateTask = async (taskId: string, updates: Partial<Task>) => {
         try {
@@ -384,7 +382,7 @@ export default function TasksPage() {
     };
     
     return (
-        <div className="flex h-full font-sans bg-background text-foreground">
+        <div className="flex h-full flex-col font-sans bg-background text-foreground">
             {/* Modal de Criação de Mural */}
             <Dialog open={isMuralModalOpen} onOpenChange={setIsMuralModalOpen}>
                 <DialogContent>
@@ -420,90 +418,111 @@ export default function TasksPage() {
               onDelete={handleDeleteTask}
             />
 
-            {/* Menu Lateral de Murais */}
-            <aside className="w-64 bg-card border-r border-border flex-col p-4 shadow-xl flex-shrink-0 hidden md:flex">
-                 <h1 className="text-2xl font-bold text-primary mb-6 flex items-center"><LayoutDashboard className="w-6 h-6 mr-3" /> Murais</h1>
-                 <div className="flex-1 overflow-y-auto space-y-1.5 pr-2 -mr-2">
-                    {isLoadingMurais ? (
-                        <div className="space-y-2">
-                            <div className="h-10 w-full bg-accent rounded-lg animate-pulse"></div>
-                            <div className="h-10 w-full bg-accent rounded-lg animate-pulse"></div>
+            {isLoadingMurais ? (
+                <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
+                    <Loader className="w-12 h-12 mb-4 animate-spin text-primary" />
+                    <p className="text-lg font-semibold">A carregar os seus murais...</p>
+               </div>
+            ) : murais.length === 0 ? (
+                <div className="flex flex-col flex-1">
+                    <header className="flex-shrink-0 bg-background p-4 flex justify-between items-center border-b border-border">
+                        <h1 className="text-xl font-bold">Mural de Tarefas</h1>
+                        <Button onClick={() => setIsMuralModalOpen(true)}>
+                            <Plus className="w-4 h-4 mr-2"/>
+                            Criar Mural
+                        </Button>
+                    </header>
+                    <main className="flex flex-1 items-center justify-center text-center">
+                        <div className="flex flex-col items-center gap-4">
+                             <LayoutDashboard className="w-16 h-16 text-muted-foreground" />
+                             <h2 className="text-2xl font-bold">Crie o seu primeiro mural de tarefas!</h2>
+                             <p className="max-w-sm text-muted-foreground">Os murais ajudam a organizar os seus projetos. Comece por criar um para agrupar as suas listas e tarefas.</p>
+                             <Button size="lg" onClick={() => setIsMuralModalOpen(true)}>
+                                <Plus className="w-4 h-4 mr-2"/>
+                                Criar Primeiro Mural
+                             </Button>
                         </div>
-                    ) : murais.map(mural => (
-                         <button
-                            key={mural.id}
-                            onClick={() => setActiveMuralId(mural.id)}
-                            className={cn('w-full text-left p-3 rounded-lg transition duration-150 flex items-center truncate text-base', 
-                                activeMuralId === mural.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-accent text-foreground'
+                    </main>
+                </div>
+            ) : (
+                <div className="flex h-full w-full">
+                    {/* Menu Lateral de Murais */}
+                    <aside className="w-64 bg-card border-r border-border flex-col p-4 shadow-xl flex-shrink-0 hidden md:flex">
+                         <h1 className="text-2xl font-bold text-primary mb-6 flex items-center"><LayoutDashboard className="w-6 h-6 mr-3" /> Murais</h1>
+                         <div className="flex-1 overflow-y-auto space-y-1.5 pr-2 -mr-2">
+                            {murais.map(mural => (
+                                 <button
+                                    key={mural.id}
+                                    onClick={() => setActiveMuralId(mural.id)}
+                                    className={cn('w-full text-left p-3 rounded-lg transition duration-150 flex items-center truncate text-base', 
+                                        activeMuralId === mural.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-accent text-foreground'
+                                    )}
+                                >
+                                    {mural.name}
+                                </button>
+                            ))}
+                         </div>
+                         <Button onClick={() => setIsMuralModalOpen(true)} className="mt-4 w-full">
+                            <Plus className="w-4 h-4 mr-2" /> Criar Mural
+                         </Button>
+                    </aside>
+
+                    {/* Área Principal do Kanban */}
+                    <div className="flex-1 flex flex-col min-w-0">
+                        <header className="bg-card p-4 border-b border-border shadow-sm flex justify-between items-center flex-shrink-0">
+                             <h2 className="text-2xl font-bold text-foreground truncate">
+                                {activeMuralId && murais.find(m => m.id === activeMuralId) ? murais.find(m => m.id === activeMuralId).name : 'Selecione um Mural'}
+                            </h2>
+                            <Button onClick={() => createQuadro("Nova Coluna")} variant="outline" disabled={!activeMuralId}>
+                                <Plus className="w-4 h-4 mr-2" /> Adicionar Coluna
+                            </Button>
+                        </header>
+
+                        <main className="flex-1 overflow-x-auto p-6 flex bg-background">
+                            {isLoadingMuralContent ? (
+                                <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
+                                     <Loader className="w-12 h-12 mb-4 animate-spin text-primary" />
+                                     <p className="text-lg font-semibold">A carregar as tarefas...</p>
+                                </div>
+                            ) : (
+                                <DragDropContext onDragEnd={onDragEnd}>
+                                    <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} ignoreContainerClipping={false} isCombineEnabled={false}>
+                                        {(provided) => (
+                                            <div
+                                                {...provided.droppableProps}
+                                                ref={provided.innerRef}
+                                                className="flex flex-row items-start h-full min-h-full"
+                                            >
+                                                {orderedColumns.map((col, index) => (
+                                                    <Draggable key={col.id} draggableId={col.id} index={index}>
+                                                        {(provided) => (
+                                                            <div
+                                                                ref={provided.innerRef}
+                                                                {...provided.draggableProps}
+                                                                {...provided.dragHandleProps}
+                                                            >
+                                                                <TaskColumn
+                                                                    column={col}
+                                                                    tasks={tasksByColumn[col.id] || []}
+                                                                    onAddTask={() => handleAddTask(col.id)}
+                                                                    onEditTask={handleOpenTaskModal}
+                                                                    onUpdateColumnName={() => {}}
+                                                                    onDeleteColumn={() => {}}
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </Draggable>
+                                                ))}
+                                                {provided.placeholder}
+                                            </div>
+                                        )}
+                                    </Droppable>
+                                </DragDropContext>
                             )}
-                        >
-                            {mural.name}
-                        </button>
-                    ))}
-                 </div>
-                 <Button onClick={() => setIsMuralModalOpen(true)} className="mt-4 w-full">
-                    <Plus className="w-4 h-4 mr-2" /> Criar Mural
-                 </Button>
-            </aside>
-
-            {/* Área Principal do Kanban */}
-            <div className="flex-1 flex flex-col min-w-0">
-                <header className="bg-card p-4 border-b border-border shadow-sm flex justify-between items-center flex-shrink-0">
-                     <h2 className="text-2xl font-bold text-foreground truncate">
-                        {activeMuralId && murais.find(m => m.id === activeMuralId) ? murais.find(m => m.id === activeMuralId).name : 'Nenhum Mural Selecionado'}
-                    </h2>
-                    <Button onClick={() => createQuadro("Nova Coluna")} variant="outline" disabled={!activeMuralId}>
-                        <Plus className="w-4 h-4 mr-2" /> Adicionar Coluna
-                    </Button>
-                </header>
-
-                <main className="flex-1 overflow-x-auto p-6 flex bg-background">
-                    {isLoadingMurais || (activeMuralId && isLoadingMuralContent) ? (
-                         <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
-                             <Loader className="w-12 h-12 mb-4 animate-spin text-primary" />
-                             <p className="text-lg font-semibold">A carregar o seu mural...</p>
-                        </div>
-                    ) : !activeMuralId && murais.length === 0 ? (
-                         <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
-                             <LayoutDashboard className="w-16 h-16 mb-4" />
-                             <p className="text-xl font-semibold">Crie o seu primeiro mural de tarefas!</p>
-                             <p className="text-sm mt-2">Clique em "Criar Mural" no menu lateral para começar.</p>
-                        </div>
-                    ) : (
-                        <DragDropContext onDragEnd={onDragEnd}>
-                            <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId}>
-                                {(provided) => (
-                                    <div
-                                        {...provided.droppableProps}
-                                        ref={provided.innerRef}
-                                        className="flex flex-row items-start h-full min-h-full"
-                                    >
-                                        {orderedColumns.map((col, index) => (
-                                            <Draggable key={col.id} draggableId={col.id} index={index}>
-                                                {(provided) => (
-                                                    <div
-                                                        ref={provided.innerRef}
-                                                        {...provided.draggableProps}
-                                                        {...provided.dragHandleProps}
-                                                    >
-                                                        <TaskColumn
-                                                            column={col}
-                                                            tasks={tasksByColumn[col.id] || []}
-                                                            onAddTask={handleAddTask}
-                                                            onEditTask={handleOpenTaskModal}
-                                                        />
-                                                    </div>
-                                                )}
-                                            </Draggable>
-                                        ))}
-                                        {provided.placeholder}
-                                    </div>
-                                )}
-                            </Droppable>
-                        </DragDropContext>
-                    )}
-                </main>
-            </div>
+                        </main>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
