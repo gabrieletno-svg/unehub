@@ -286,7 +286,7 @@ export default function TasksPage() {
 
          {activeMuralId ? (
             <DragDropContext onDragEnd={onDragEnd}>
-                <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN">
+                <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={false}>
                   {(provided) => (
                     <div 
                         className="flex-1 overflow-x-auto overflow-y-hidden pb-4 -mx-4 px-4 bg-accent/20 rounded-lg"
