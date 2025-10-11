@@ -47,9 +47,10 @@ const TaskCard = ({ task, index, onEdit }: { task: Task, index: number, onEdit: 
                     {...provided.dragHandleProps}
                     onClick={() => onEdit(task)}
                     className={cn(
-                        "bg-card p-4 rounded-lg mb-3 cursor-pointer transition-all duration-200 ease-in-out shadow-sm hover:shadow-lg hover:-translate-y-1 border-2 border-transparent",
-                        `hover:${getStatusColor(task.status)}`,
-                        snapshot.isDragging ? 'shadow-xl ring-2 ring-primary -rotate-3' : '',
+                        "bg-card p-4 rounded-lg mb-3 cursor-pointer transition-all duration-200 ease-in-out shadow-sm hover:shadow-lg hover:-translate-y-1 border-l-4",
+                        snapshot.isDragging 
+                            ? 'shadow-xl ring-2 ring-primary -rotate-3 border-primary' 
+                            : `border-transparent hover:${getStatusColor(task.status)}`
                     )}
                 >
                     <div className="flex justify-between items-start">
@@ -77,7 +78,7 @@ const TaskCard = ({ task, index, onEdit }: { task: Task, index: number, onEdit: 
                                 </span>
                             )}
                         </div>
-                        {isAssignedToMe && currentUser && (
+                         {isAssignedToMe && currentUser && (
                              <TooltipProvider>
                                 <Tooltip>
                                     <TooltipTrigger>
@@ -195,6 +196,8 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
+    const [isSaving, setIsSaving] = useState(false);
+    const { toast } = useToast();
 
     useEffect(() => {
         if (task) {
@@ -206,15 +209,30 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
 
     if (!isOpen || !task) return null;
 
-    const handleUpdate = () => {
-        onUpdate(task.id, { title, description, dueDate });
-        onClose();
+    const handleUpdate = async () => {
+        if (!title.trim()) {
+            toast({ variant: 'destructive', title: 'O título não pode estar vazio.' });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            await onUpdate(task.id, { title, description, dueDate });
+            onClose();
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Erro ao salvar', description: error.message });
+        } finally {
+            setIsSaving(false);
+        }
     };
     
-    const handleDelete = () => {
-        if (window.confirm('Tem a certeza que deseja excluir esta tarefa?')) {
-            onDelete(task.id);
-            onClose();
+    const handleDelete = async () => {
+        if (window.confirm('Tem a certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.')) {
+            try {
+                await onDelete(task.id);
+                onClose();
+            } catch (error: any) {
+                toast({ variant: 'destructive', title: 'Erro ao excluir', description: error.message });
+            }
         }
     }
 
@@ -287,8 +305,11 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
                 <DialogFooter className="pt-4 border-t mt-auto">
                     <Button variant="destructive" onClick={handleDelete}><Trash2 className="w-4 h-4 mr-2"/> Excluir Tarefa</Button>
                     <div className="flex-grow"></div>
-                    <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-                    <Button onClick={handleUpdate}>Salvar Alterações</Button>
+                    <Button variant="ghost" onClick={onClose} disabled={isSaving}>Cancelar</Button>
+                    <Button onClick={handleUpdate} disabled={isSaving}>
+                        {isSaving && <Loader className="w-4 h-4 mr-2 animate-spin"/>}
+                        {isSaving ? 'A Salvar...' : 'Salvar Alterações'}
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -389,6 +410,7 @@ export default function TasksPage() {
         if (!name.trim()) return;
         try {
             await createQuadro(name);
+            toast({ title: `Lista "${name}" criada.`});
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Erro ao criar lista', description: error.message });
         }
@@ -418,6 +440,7 @@ export default function TasksPage() {
     const handleAddTask = async (columnId: string, taskTitle: string) => {
         try {
             await addTask(columnId, taskTitle);
+            toast({ title: 'Tarefa adicionada!' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Erro ao adicionar tarefa', description: error.message });
         }
@@ -511,76 +534,72 @@ export default function TasksPage() {
                 </div>
             ) : (
                 <div className="flex flex-col h-full w-full">
-                    {/* Área Principal do Kanban */}
-                    <div className="flex-1 flex flex-col min-w-0">
-                        <header className="bg-background p-4 border-b border-border flex justify-between items-center flex-shrink-0">
-                             <div className="flex items-center gap-2">
-                                <LayoutDashboard className="w-6 h-6 text-primary" />
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" className="text-2xl font-bold text-foreground p-1 h-auto">
-                                             {activeMuralId && murais.find(m => m.id === activeMuralId) ? murais.find(m => m.id === activeMuralId)!.name : 'Selecione um Mural'}
-                                             <ChevronDown className="w-5 h-5 ml-2" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="start">
-                                        {murais.map(mural => (
-                                            <DropdownMenuItem key={mural.id} onClick={() => setActiveMuralId(mural.id)} disabled={activeMuralId === mural.id}>
-                                                {mural.name}
-                                            </DropdownMenuItem>
-                                        ))}
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem onClick={() => setIsMuralModalOpen(true)}>
-                                            <Plus className="w-4 h-4 mr-2"/>
-                                            Criar Novo Mural
+                    <header className="bg-background p-4 border-b border-border flex justify-between items-center flex-shrink-0">
+                         <div className="flex items-center gap-2">
+                            <LayoutDashboard className="w-6 h-6 text-primary" />
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" className="text-2xl font-bold text-foreground p-1 h-auto">
+                                         {activeMuralId && murais.find(m => m.id === activeMuralId) ? murais.find(m => m.id === activeMuralId)!.name : 'Selecione um Mural'}
+                                         <ChevronDown className="w-5 h-5 ml-2" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start">
+                                    {murais.map(mural => (
+                                        <DropdownMenuItem key={mural.id} onClick={() => setActiveMuralId(mural.id)} disabled={activeMuralId === mural.id}>
+                                            {mural.name}
                                         </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                             </div>
-                        </header>
-
-                        <main className="flex-1 overflow-x-auto p-6 flex bg-background">
-                            {isLoadingMuralContent ? (
-                                <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
-                                     <Loader className="w-12 h-12 mb-4 animate-spin text-primary" />
-                                     <p className="text-lg font-semibold">A carregar as tarefas...</p>
-                                </div>
-                            ) : (
-                                <DragDropContext onDragEnd={onDragEnd}>
-                                    <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN">
-                                        {(provided) => (
-                                            <div
-                                                {...provided.droppableProps}
-                                                ref={provided.innerRef}
-                                                className="flex flex-row items-start h-full min-h-full"
-                                            >
-                                                {orderedColumns.map((col, index) => (
-                                                    <Draggable key={col.id} draggableId={col.id} index={index}>
-                                                        {(provided) => (
-                                                            <div
-                                                                ref={provided.innerRef}
-                                                                {...provided.draggableProps}
-                                                                {...provided.dragHandleProps}
-                                                            >
-                                                                <TaskColumn
-                                                                    column={col}
-                                                                    tasks={tasksByColumn[col.id] || []}
-                                                                    onAddTask={handleAddTask}
-                                                                    onEditTask={handleOpenTaskModal}
-                                                                />
-                                                            </div>
-                                                        )}
-                                                    </Draggable>
-                                                ))}
-                                                {provided.placeholder}
-                                                <AddColumn onAddColumn={handleCreateQuadro} />
-                                            </div>
-                                        )}
-                                    </Droppable>
-                                </DragDropContext>
-                            )}
-                        </main>
-                    </div>
+                                    ))}
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={() => setIsMuralModalOpen(true)}>
+                                        <Plus className="w-4 h-4 mr-2"/>
+                                        Criar Novo Mural
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                         </div>
+                    </header>
+                    <main className="flex-1 overflow-x-auto p-6 flex bg-background">
+                        {isLoadingMuralContent ? (
+                            <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
+                                 <Loader className="w-12 h-12 mb-4 animate-spin text-primary" />
+                                 <p className="text-lg font-semibold">A carregar as tarefas...</p>
+                            </div>
+                        ) : (
+                            <DragDropContext onDragEnd={onDragEnd}>
+                                <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN">
+                                    {(provided) => (
+                                        <div
+                                            {...provided.droppableProps}
+                                            ref={provided.innerRef}
+                                            className="flex flex-row items-start h-full min-h-full"
+                                        >
+                                            {orderedColumns.map((col, index) => (
+                                                <Draggable key={col.id} draggableId={col.id} index={index}>
+                                                    {(provided) => (
+                                                        <div
+                                                            ref={provided.innerRef}
+                                                            {...provided.draggableProps}
+                                                            {...provided.dragHandleProps}
+                                                        >
+                                                            <TaskColumn
+                                                                column={col}
+                                                                tasks={tasksByColumn[col.id] || []}
+                                                                onAddTask={handleAddTask}
+                                                                onEditTask={handleOpenTaskModal}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </Draggable>
+                                            ))}
+                                            {provided.placeholder}
+                                            <AddColumn onAddColumn={handleCreateQuadro} />
+                                        </div>
+                                    )}
+                                </Droppable>
+                            </DragDropContext>
+                        )}
+                    </main>
                 </div>
             )}
         </div>

@@ -145,7 +145,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     return newMuralDocRef.id;
   }, [db, currentUser]);
   
-  const createQuadro = async (name: string) => {
+  const createQuadro = useCallback(async (name: string) => {
     if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não está ativo");
     
     const quadrosCollectionRef = collection(db, `users/${currentUser.uid}/murais/${activeMuralId}/quadros`);
@@ -157,14 +157,15 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         muralId: activeMuralId,
         orderIndex: newOrderIndex
     });
-  };
+  }, [db, currentUser, activeMuralId]);
 
-  const addTask = async (columnId: string, taskTitle: string) => {
+  const addTask = useCallback(async (columnId: string, taskTitle: string) => {
     if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não está ativo");
     if(!taskTitle) throw new Error("Título da tarefa não pode ser vazio.");
 
-    const tasksInColumn = Object.values(tasks).filter(t => t.boardId === columnId);
-    const newOrderIndex = tasksInColumn.length;
+    const tasksInColumnQuery = query(collection(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas`), where('boardId', '==', columnId));
+    const tasksInColumnSnapshot = await getDocs(tasksInColumnQuery);
+    const newOrderIndex = tasksInColumnSnapshot.size;
     
     await addDoc(collection(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas`), {
         title: taskTitle,
@@ -177,9 +178,9 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         dueDate: null,
         createdAt: serverTimestamp(),
     });
-  };
+  }, [db, currentUser, activeMuralId]);
 
-  const updateTask = async (taskId: string, updates: Partial<Task>) => {
+  const updateTask = useCallback(async (taskId: string, updates: Partial<Task>) => {
       if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não está ativo");
       const taskRef = doc(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas/${taskId}`);
       
@@ -191,7 +192,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
       }
       
       await updateDoc(taskRef, finalUpdates);
-  };
+  }, [db, currentUser, activeMuralId]);
 
   const deleteTask = useCallback(async (taskId: string) => {
     if (!db || !currentUser || !activeMuralId) throw new Error("Ação não permitida.");
@@ -201,7 +202,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
 
   }, [db, currentUser, activeMuralId]);
   
-   const updateTaskStatus = async (taskId: string, currentStatus: Task['status']) => {
+   const updateTaskStatus = useCallback(async (taskId: string, currentStatus: Task['status']) => {
         if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não ativo.");
         
         const nextStatus: Record<Task['status'], Task['status']> = {
@@ -213,7 +214,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         const newStatus = nextStatus[currentStatus];
         const taskRef = doc(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas`, taskId);
         await updateDoc(taskRef, { status: newStatus });
-    };
+    }, [db, currentUser, activeMuralId]);
 
   const onDragEnd: OnDragEndResponder = useCallback(async (result: any) => {
     const { destination, source, type, draggableId } = result;
@@ -287,7 +288,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
                 // Find the task that was moved
                 const movedTask = allTasks.find(t => t.id === draggableId);
                 if (movedTask) {
-                    destColumnTasks.splice(destination.index, 0, movedTask);
+                    destColumnTasks.splice(destination.index, 0, { ...movedTask, boardId: destColId });
                 }
 
                 destColumnTasks.forEach((task, index) => {
