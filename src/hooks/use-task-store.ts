@@ -99,6 +99,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         return acc;
       }, {} as ColumnMap);
       setColumns(newColumns);
+      // Only set loading to false after columns are loaded, as they are primary
       setIsLoadingMuralContent(false); 
     }, (error) => {
         console.error(`Error listening to columns for mural ${activeMuralId}:`, error);
@@ -127,24 +128,19 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     }
     
     const muralCollectionRef = collection(db, `users/${currentUser.uid}/murais`);
+    
+    // Check if a mural with the same name already exists to prevent duplicates
+    const existingMuralQuery = query(muralCollectionRef, where("name", "==", name.trim()));
+    const existingMuralSnapshot = await getDocs(existingMuralQuery);
+    if (!existingMuralSnapshot.empty) {
+        throw new Error(`Um mural com o nome "${name}" já existe.`);
+    }
+
     const newMuralDocRef = await addDoc(muralCollectionRef, {
         name,
         ownerId: currentUser.uid,
         createdAt: serverTimestamp()
     });
-
-    // Atomically create default columns
-    const batch = writeBatch(db);
-    const defaultColumns = ["A Fazer", "Em Andamento", "Concluído"];
-    defaultColumns.forEach((colName, index) => {
-        const colRef = doc(collection(db, `users/${currentUser.uid}/murais/${newMuralDocRef.id}/quadros`));
-        batch.set(colRef, {
-            name: colName,
-            muralId: newMuralDocRef.id,
-            orderIndex: index
-        });
-    });
-    await batch.commit();
 
     return newMuralDocRef.id;
   }, [db, currentUser]);

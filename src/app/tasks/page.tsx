@@ -100,7 +100,7 @@ const TaskCard = ({ task, index, onEdit }: { task: Task, index: number, onEdit: 
 };
 
 // --- Componente: Coluna/Quadro ---
-const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask, onUpdateColumnName, onDeleteColumn }: { column: Column, tasks: Task[], onAddTask: (columnId: string, title: string) => void, onEditTask: (task: Task) => void, onUpdateColumnName: (columnId: string, newName: string) => void, onDeleteColumn: (columnId: string) => void }) => {
+const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask }: { column: Column, tasks: Task[], onAddTask: (columnId: string, title: string) => void, onEditTask: (task: Task) => void }) => {
     const [newCardTitle, setNewCardTitle] = useState('');
     const [isAddingCard, setIsAddingCard] = useState(false);
     
@@ -295,6 +295,52 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
     );
 };
 
+const AddColumn = ({ onAddColumn }: { onAddColumn: (name: string) => void }) => {
+    const [isAdding, setIsAdding] = useState(false);
+    const [name, setName] = useState('');
+
+    const handleAdd = () => {
+        if (name.trim()) {
+            onAddColumn(name.trim());
+            setName('');
+            setIsAdding(false);
+        }
+    };
+
+    if (isAdding) {
+        return (
+            <div className="w-[320px] flex-shrink-0 mx-2.5 p-3 rounded-xl bg-card/60 shadow-sm space-y-2">
+                <Input
+                    placeholder="Inserir o nome da lista..."
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+                    autoFocus
+                    className="bg-background"
+                />
+                <div className="flex items-center gap-2">
+                    <Button onClick={handleAdd} className="flex-1">Criar Lista</Button>
+                    <Button variant="ghost" size="icon" onClick={() => setIsAdding(false)}>
+                        <X className="w-5 h-5" />
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="w-[320px] flex-shrink-0 mx-2.5">
+            <Button
+                variant="outline"
+                className="w-full justify-start p-3 h-auto bg-primary/5 hover:bg-primary/10 border-dashed"
+                onClick={() => setIsAdding(true)}
+            >
+                <Plus className="w-4 h-4 mr-2" /> Adicionar outra lista
+            </Button>
+        </div>
+    );
+};
+
 
 // --- Componente Principal da Página ---
 export default function TasksPage() {
@@ -329,15 +375,24 @@ export default function TasksPage() {
                 setActiveMuralId(newId);
                 toast({ title: "Mural criado com sucesso!" });
             }
+            setIsMuralModalOpen(false);
+            setNewMuralName('');
         } catch (error: any) {
             console.error("Failed to create mural:", error);
             toast({ variant: 'destructive', title: 'Falha ao criar mural', description: error.message });
         } finally {
             setIsCreatingMural(false);
-            setIsMuralModalOpen(false);
-            setNewMuralName('');
         }
     }, [newMuralName, createMural, toast]);
+
+    const handleCreateQuadro = useCallback(async (name: string) => {
+        if (!name.trim()) return;
+        try {
+            await createQuadro(name);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Erro ao criar lista', description: error.message });
+        }
+    }, [createQuadro, toast]);
 
 
     const orderedColumns = useMemo(() => {
@@ -361,10 +416,6 @@ export default function TasksPage() {
     }, [columns, tasks]);
 
     const handleAddTask = async (columnId: string, taskTitle: string) => {
-        if (!taskTitle.trim()) {
-            toast({ variant: 'destructive', title: 'O título da tarefa não pode estar vazio.' });
-            return;
-        }
         try {
             await addTask(columnId, taskTitle);
         } catch (error: any) {
@@ -486,9 +537,6 @@ export default function TasksPage() {
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                              </div>
-                            <Button onClick={() => createQuadro("Nova Coluna")} variant="outline" disabled={!activeMuralId}>
-                                <Plus className="w-4 h-4 mr-2" /> Adicionar Coluna
-                            </Button>
                         </header>
 
                         <main className="flex-1 overflow-x-auto p-6 flex bg-background">
@@ -499,7 +547,7 @@ export default function TasksPage() {
                                 </div>
                             ) : (
                                 <DragDropContext onDragEnd={onDragEnd}>
-                                    <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" ignoreContainerClipping={false} isCombineEnabled={false}>
+                                    <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN">
                                         {(provided) => (
                                             <div
                                                 {...provided.droppableProps}
@@ -519,14 +567,13 @@ export default function TasksPage() {
                                                                     tasks={tasksByColumn[col.id] || []}
                                                                     onAddTask={handleAddTask}
                                                                     onEditTask={handleOpenTaskModal}
-                                                                    onUpdateColumnName={() => {}}
-                                                                    onDeleteColumn={() => {}}
                                                                 />
                                                             </div>
                                                         )}
                                                     </Draggable>
                                                 ))}
                                                 {provided.placeholder}
+                                                <AddColumn onAddColumn={handleCreateQuadro} />
                                             </div>
                                         )}
                                     </Droppable>
