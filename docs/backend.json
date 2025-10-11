@@ -16,48 +16,57 @@
       },
       "required": ["uid", "displayName", "email"]
     },
-    "Board": {
-      "title": "Board",
+    "Mural": {
+      "title": "Mural",
       "type": "object",
-      "description": "Represents a Kanban board for organizing tasks.",
+      "description": "Represents the top-level container for Kanban boards, owned by a user.",
       "properties": {
-        "title": { "type": "string", "description": "The title of the board." },
-        "creatorId": { "type": "string", "description": "The UID of the user who created the board." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the board was created." },
-        "columnOrder": { "type": "array", "items": { "type": "string" }, "description": "An ordered list of column IDs." },
-        "visibility": { "type": "string", "enum": ["private", "workspace"], "description": "Visibility of the board." }
+        "name": { "type": "string", "description": "The name of the mural." },
+        "ownerId": { "type": "string", "description": "The UID of the user who owns the mural." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the mural was created." }
       },
-      "required": ["title", "creatorId", "createdAt", "columnOrder", "visibility"]
+      "required": ["name", "ownerId", "createdAt"]
     },
-    "Column": {
-      "title": "Column",
+    "Quadro": {
+      "title": "Quadro",
       "type": "object",
-      "description": "Represents a column within a Kanban board.",
+      "description": "Represents a list or column within a Kanban mural.",
       "properties": {
-        "boardId": { "type": "string", "description": "The ID of the board this column belongs to." },
-        "title": { "type": "string", "description": "The title of the column." },
-        "taskIds": { "type": "array", "items": { "type": "string" }, "description": "An ordered list of task IDs within this column." },
-        "order": { "type": "number", "description": "The display order of the column within the board." }
+        "name": { "type": "string", "description": "The name of the board (list/column)." },
+        "muralId": { "type": "string", "description": "The ID of the mural this board belongs to." },
+        "orderIndex": { "type": "number", "description": "The numerical index for horizontal ordering of boards." }
       },
-      "required": ["boardId", "title", "taskIds", "order"]
+      "required": ["name", "muralId", "orderIndex"]
     },
-    "Task": {
-      "title": "Task",
+    "Tarefa": {
+      "title": "Tarefa",
       "type": "object",
-      "description": "Represents a single task card within a column.",
+      "description": "Represents a single task card within a board.",
       "properties": {
-        "boardId": { "type": "string", "description": "The ID of the board this task belongs to." },
-        "columnId": { "type": "string", "description": "The ID of the column this task is in." },
-        "uid": { "type": "string", "description": "The UID of the user who created the task." },
         "title": { "type": "string", "description": "The title of the task." },
         "description": { "type": "string", "description": "A detailed description of the task." },
-        "order": { "type": "number", "description": "The display order of the task within the column." },
-        "assignee": { "type": ["string", "null"], "description": "The display name of the user assigned to the task." },
-        "status": { "type": "string", "enum": ["todo", "in-progress", "done"], "description": "The current status of the task." },
+        "boardId": { "type": "string", "description": "The ID of the board (list/column) this task is in." },
+        "muralId": { "type": "string", "description": "The ID of the mural this task belongs to." },
+        "orderIndex": { "type": "number", "description": "The numerical index for vertical ordering within a board." },
+        "assignedTo": { "type": ["string", "null"], "description": "The UID of the user assigned to the task." },
+        "status": { "type": "string", "description": "Current status of the task (e.g., 'todo', 'in-progress', 'done')." },
+        "dueDate": { "type": ["string", "null"], "format": "date-time", "description": "The due date for the task." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of task creation." },
-        "lastModified": { "type": "string", "format": "date-time", "description": "Timestamp of the last modification." }
+        "checklist": {
+          "type": "array",
+          "description": "An array of checklist items for the task.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "text": { "type": "string" },
+              "completed": { "type": "boolean" }
+            },
+            "required": ["id", "text", "completed"]
+          }
+        }
       },
-      "required": ["boardId", "columnId", "uid", "title", "order", "status", "createdAt"]
+      "required": ["title", "boardId", "muralId", "orderIndex", "status", "createdAt"]
     }
   },
   "auth": {
@@ -77,30 +86,30 @@
         }
       },
       {
-        "path": "/boards/{boardId}",
+        "path": "/users/{userId}/murais/{muralId}",
         "definition": {
-          "entityName": "Board",
-          "schema": { "$ref": "#/entities/Board" },
-          "description": "Stores Kanban board metadata."
+          "entityName": "Mural",
+          "schema": { "$ref": "#/entities/Mural" },
+          "description": "Stores user-specific Kanban murals."
         }
       },
       {
-        "path": "/columns/{columnId}",
+        "path": "/users/{userId}/murais/{muralId}/quadros/{quadroId}",
         "definition": {
-          "entityName": "Column",
-          "schema": { "$ref": "#/entities/Column" },
-          "description": "Stores board column metadata."
+          "entityName": "Quadro",
+          "schema": { "$ref": "#/entities/Quadro" },
+          "description": "Stores the lists/columns for a specific mural."
         }
       },
       {
-        "path": "/tasks/{taskId}",
+        "path": "/users/{userId}/murais/{muralId}/tarefas/{tarefaId}",
         "definition": {
-          "entityName": "Task",
-          "schema": { "$ref": "#/entities/Task" },
-          "description": "Stores individual task data."
+          "entityName": "Tarefa",
+          "schema": { "$ref": "#/entities/Tarefa" },
+          "description": "Stores the tasks for a specific mural."
         }
       }
     ],
-    "reasoning": "This structure supports a multi-board Kanban system. Separating boards, columns, and tasks into their own root collections is a standard NoSQL practice that avoids deep nesting, improves query performance, and simplifies security rules. Each document contains a 'boardId' to maintain relationships, allowing for efficient fetching of all data related to a specific board."
+    "reasoning": "This nested collection structure is optimized for the Kanban board feature. It ensures that data is partitioned by user and then by mural, leading to highly efficient queries. All data for a single mural (its boards and tasks) is co-located, which is ideal for the real-time subscriptions needed for the Kanban UI. This avoids expensive collection group queries and simplifies security rules."
   }
 }

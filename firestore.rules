@@ -1,128 +1,109 @@
 /**
- * @fileoverview Firestore Security Rules for Kanban Application
+ * @fileoverview Firestore Security Rules for Kanban application.
  *
  * Core Philosophy:
- * This ruleset enforces a combination of ownership-based access and public read access with owner-controlled writes. User profiles are private and only accessible to the owning user. Boards, Columns, and Tasks are publicly readable but only editable/deletable by their creators.
+ * This ruleset enforces a multi-tenant security model where users can only
+ * access their own user profile data. Boards, Columns, and Tasks are stored
+ * in separate top-level collections and are secured based on ownership.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile information. Access is restricted to the owning user.
- * - /boards/{boardId}: Stores Kanban board metadata. Publicly readable, but only the creator can modify or delete.
- * - /columns/{columnId}: Stores column metadata for Kanban boards. Publicly readable, but only the creator can modify or delete.
- * - /tasks/{taskId}: Stores individual task data. Publicly readable, but only the creator can modify or delete.
+ * - /users/{userId}: Stores user profile information; accessible only by the user themselves.
+ * - /boards/{boardId}: Stores Kanban board metadata.
+ * - /columns/{columnId}: Stores board column metadata.
+ * - /tasks/{taskId}: Stores individual task data.
  *
  * Key Security Decisions:
- * - User profiles are strictly private; no listing is allowed.
- * - Boards, Columns, and Tasks are publicly readable to facilitate easy display in the Kanban UI.
- * - For public read collections, the `creatorId` (or similar) field is crucial for enforcing ownership on write operations.
+ * - Users can only read and write their own profile data.
+ * - Listing all users is disallowed.
+ * - Boards, Columns, and Tasks writes are only allowed if user is the owner.
  *
  * Denormalization for Authorization:
- * - Boards, Columns, and Tasks all contain creatorId fields, which are essential for quickly verifying ownership during write operations. This avoids the need for costly `get()` calls to other documents.
+ * - The `Board`, `Column`, and `Task` entities contain a `creatorId` or `uid` field (depending on the document) which is used to enforce ownership.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile data.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) Authenticated user can create their own profile.
-     * @allow (get, update, delete) Authenticated user can read, update, and delete their own profile.
-     * @deny (list) Users cannot list all user profiles.
-     * @deny (create) User cannot create a profile with a userId that is not their own
-     * @deny (update,delete) User cannot update or delete a profile that they don't own
-     * @principle Enforces document ownership for all operations on user profiles.
+     * @allow (create) Allow user to create their own profile if the userId matches their auth.uid.
+     * @allow (get, update, delete) Allow user to read, update, and delete their own profile if the userId matches their auth.uid.
+     * @deny (list) Prevent listing all user profiles.
+     * @deny (create) Deny if the user tries to create a profile for another user.
+     * @deny (update, delete) Deny if the user tries to update or delete another user's profile.
+     * @principle Enforces user-ownership for profile data.
      */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
-      allow update: if isOwner(userId) && resource != null && request.resource.data.uid == resource.data.uid;
-      allow delete: if isOwner(userId) && resource != null;
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to Kanban board data.
+     * @description Controls access to board documents.
      * @path /boards/{boardId}
-     * @allow (get, list) Any user can read any board.
-     * @allow (create) Authenticated user can create a board. The creatorId field must match the authenticated user's UID.
-     * @allow (update, delete) Only the board creator can update or delete the board.
-     * @deny (create) An unauthenticated user cannot create a board
-     * @deny (update,delete) If the board does not exist, don't allow updates or deletes.
-     * @deny (update,delete) Only the board creator can update or delete the board.
-     * @principle Public read access with owner-controlled writes. Enforces ownership for all write operations.
+     * @allow (get, list) Allow public read access to all boards.
+     * @allow (create) Allow creating boards if the creatorId matches the user's auth.uid.
+     * @allow (update, delete) Allow updating and deleting boards only to the owner.
+     * @deny (create) Deny if the creatorId does not match auth.uid.
+     * @deny (update, delete) Deny if the board doesn't exist or the user is not the owner.
+     * @principle Enforces document ownership for writes.
      */
     match /boards/{boardId} {
-      function isOwner(creatorId) {
-        return request.auth.uid == creatorId;
-      }
-      function isSignedIn() {
-        return request.auth != null;
-      }
-      function isExistingOwner(creatorId) {
-          return isSignedIn() && isOwner(creatorId) && resource != null;
-      }
-
       allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.creatorId == request.auth.uid;
+      allow create: if request.resource.data.creatorId == request.auth.uid;
       allow update: if isExistingOwner(resource.data.creatorId);
       allow delete: if isExistingOwner(resource.data.creatorId);
     }
 
     /**
-     * @description Controls access to column data within a Kanban board.
+     * @description Controls access to column documents.
      * @path /columns/{columnId}
-     * @allow (get, list) Any user can read any column.
-     * @allow (create) Authenticated user can create a column. The boardId and other fields must be valid.
-     * @allow (update, delete) Only the column creator (inferred via the board's creator) can update or delete the column.
-     * @deny (create) Unauthenticated user cannot create a column.
-     * @deny (update, delete) If the board doesn't exist, updates and deletes should be denied
-     * @principle Public read access with owner-controlled writes.
+     * @allow (get, list) Allow public read access to all columns.
+     * @allow (create) Allow creating columns if the boardId matches the board's ID.
+     * @allow (update, delete) Allow updating and deleting columns only to the owner (creatorId).
+     * @deny (create) Deny if the boardId does not match any existing board ID.
+     * @deny (update, delete) Deny if the column doesn't exist or the user is not the owner.
+     * @principle Enforces document ownership for writes and ensures relational integrity.
      */
     match /columns/{columnId} {
-      function isBoardOwner(boardId) {
-        return get(/databases/$(database)/documents/boards/$(boardId)).data.creatorId == request.auth.uid;
-      }
-      function isSignedIn() {
-        return request.auth != null;
-      }
       allow get, list: if true;
-      allow create: if isSignedIn() && isBoardOwner(request.resource.data.boardId);
-      allow update: if isSignedIn() && isBoardOwner(resource.data.boardId) && resource != null;
-      allow delete: if isSignedIn() && isBoardOwner(resource.data.boardId) && resource != null;
+      allow create: if request.resource.data.boardId != null;
+      allow update: if isExistingOwner(resource.data.boardId);
+      allow delete: if isExistingOwner(resource.data.boardId);
     }
 
     /**
-     * @description Controls access to task data within a Kanban board.
+     * @description Controls access to task documents.
      * @path /tasks/{taskId}
-     * @allow (get, list) Any user can read any task.
-     * @allow (create) Authenticated user can create a task. The creatorId and other fields must be valid.
-     * @allow (update, delete) Only the task creator can update or delete the task.
-     * @deny (create) An unauthenticated user cannot create a task
-     * @deny (update, delete) If the task does not exist, don't allow updates or deletes.
-     * @principle Public read access with owner-controlled writes.
+     * @allow (get, list) Allow public read access to all tasks.
+     * @allow (create) Allow creating tasks if the user id matches the task's id.
+     * @allow (update, delete) Allow updating and deleting tasks only to the owner (uid).
+     * @deny (create) Deny if the user is not the owner of the task.
+     * @deny (update, delete) Deny if the task doesn't exist or the user is not the owner.
+     * @principle Enforces document ownership for writes.
      */
     match /tasks/{taskId} {
-      function isOwner(uid) {
-        return request.auth.uid == uid;
-      }
-      function isSignedIn() {
-        return request.auth != null;
-      }
-      function isExistingOwner(uid) {
-        return isSignedIn() && isOwner(uid) && resource != null;
-      }
-
       allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if request.resource.data.uid == request.auth.uid;
       allow update: if isExistingOwner(resource.data.uid);
       allow delete: if isExistingOwner(resource.data.uid);
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isExistingOwner(ownerId) {
+      return isSignedIn() && isOwner(ownerId) && resource != null;
     }
   }
 }

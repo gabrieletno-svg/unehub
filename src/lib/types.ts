@@ -1,5 +1,3 @@
-
-
 import { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'manager' | 'employee';
@@ -50,44 +48,36 @@ export type Notification = {
     createdAt: Timestamp;
 };
 
-// --- Tipos para o Quadro de Tarefas (Kanban) ---
+// --- KANBAN BOARD TYPES (New Structure) ---
 
-export type BoardVisibility = 'workspace' | 'private';
-
-export type Task = {
+export type Mural = {
   id: string;
-  boardId: string;
-  columnId: ColumnId;
+  name: string;
+  ownerId: string;
+  createdAt: Timestamp;
+};
+
+export type Quadro = {
+  id: string;
+  muralId: string;
+  name: string;
+  orderIndex: number;
+};
+
+export type Tarefa = {
+  id: string;
+  muralId: string;
+  boardId: string; // This is the ID of the Quadro (column)
   title: string;
   description?: string;
-  order: number;
-  assignee: string | null;
+  orderIndex: number;
+  assignedTo?: string | null; // User UID
   status: 'todo' | 'in-progress' | 'done';
-  tags?: string[];
-  dueDate?: Timestamp;
+  dueDate?: Timestamp | null;
   createdAt: Timestamp;
-  lastModified?: Timestamp;
-  uid: string; // ID do criador
+  checklist?: { id: string; text: string; completed: boolean }[];
 };
 
-export type ColumnId = string;
-
-export type Column = {
-  id: ColumnId;
-  boardId: string;
-  title: string;
-  taskIds: string[];
-  order: number;
-};
-
-export type Board = {
-    id: string;
-    title: string;
-    creatorId: string;
-    createdAt: Timestamp;
-    columnOrder: ColumnId[];
-    visibility: BoardVisibility;
-}
 
 // --- Tipos para o Chat com Firebase ---
 
@@ -96,7 +86,7 @@ export type ChatMessage = {
   id: string; // ID único da mensagem
   text: string;
   senderId: string;
-  senderName: string; // Fallback name
+  senderName:string; // Fallback name
   timestamp: number; // Server timestamp
 };
 
