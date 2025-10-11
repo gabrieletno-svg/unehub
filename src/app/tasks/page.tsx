@@ -16,7 +16,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { Tarefa as Task, Quadro as Column } from '@/lib/types';
-import { useUser, useFirebase } from '@/firebase';
+import { useUser } from '@/firebase';
 
 
 // --- Componente: Cartão de Tarefa ---
@@ -280,8 +280,8 @@ export default function TasksPage() {
             console.error("Failed to create mural:", error);
             toast({ variant: 'destructive', title: 'Falha ao criar mural', description: error.message });
         } finally {
-             // Garante que o estado de carregamento é sempre redefinido
-            setIsCreatingMural(false);
+            // Garante que o estado de carregamento é sempre redefinido.
+            setIsCreatingMural(false); 
         }
     }, [newMuralName, createMural, toast]);
 
@@ -310,7 +310,7 @@ export default function TasksPage() {
     const handleAddTask = async (columnId: string, taskTitle: string) => {
         try {
             await addTask(columnId, taskTitle);
-        } catch (error: any) {
+        } catch (error: any) => {
             toast({ variant: 'destructive', title: 'Erro ao adicionar tarefa', description: error.message });
         }
     };
@@ -413,7 +413,7 @@ export default function TasksPage() {
                              <Loader className="w-12 h-12 mb-4 animate-spin text-primary" />
                              <p className="text-lg font-semibold">A carregar o seu mural...</p>
                         </div>
-                    ) : !activeMuralId && murais.length === 0 ? (
+                    ) : !activeMuralId && Object.keys(murais).length === 0 ? (
                          <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
                              <LayoutDashboard className="w-16 h-16 mb-4" />
                              <p className="text-xl font-semibold">Crie o seu primeiro mural de tarefas!</p>
