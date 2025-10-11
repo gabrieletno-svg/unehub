@@ -16,17 +16,18 @@ interface ConversationsContextType {
 export const ConversationsContext = createContext<ConversationsContextType | undefined>(undefined);
 
 export function ConversationsProvider({ children }: { children: React.ReactNode }) {
-  const { user: currentUser } = useUser();
+  const { user: currentUser, isAuthReady } = useUser();
   const { firestore: db } = useFirebase();
 
   const conversationsQuery = useMemoFirebase(() => {
-    if (!currentUser?.uid || !db) return null;
+    // Bloqueia a execução se o Firebase não estiver pronto ou não houver utilizador
+    if (!isAuthReady || !currentUser?.uid || !db) return null;
 
     return query(
       collection(db, `users/${currentUser.uid}/conversations`),
       orderBy('lastMessageTimestamp', 'desc')
     );
-  }, [currentUser?.uid, db]);
+  }, [isAuthReady, currentUser?.uid, db]);
 
   const { data, isLoading } = useFirestoreQuery<Conversation>(conversationsQuery);
 

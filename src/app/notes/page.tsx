@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { transcribeAndOrganizeNote } from '@/ai/flows/transcribe-and-organize-note-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
-import { useUser, useFirebase } from '@/firebase';
+import { useFirebase } from '@/firebase';
 import { collection, addDoc, query, where, onSnapshot, deleteDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Note, Category } from '@/lib/types';
@@ -48,8 +48,7 @@ export default function NotesPage() {
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const { user: currentUser } = useUser();
-  const { firestore: db } = useFirebase();
+  const { user: currentUser, firestore: db, isAuthReady } = useFirebase();
   
   useEffect(() => {
     if (typeof window !== 'undefined' && window.MediaRecorder) {
@@ -58,7 +57,7 @@ export default function NotesPage() {
   }, []);
 
   useEffect(() => {
-    if (!currentUser || !db) {
+    if (!isAuthReady || !currentUser || !db) {
         setIsLoadingNotes(false);
         setNotes([]);
         return;
@@ -85,7 +84,7 @@ export default function NotesPage() {
     });
 
     return () => unsubscribe();
-  }, [currentUser, db, toast]);
+  }, [isAuthReady, currentUser, db, toast]);
 
   const handleSaveNote = useCallback(async () => {
     if (!currentUser || !db) {
@@ -233,7 +232,15 @@ export default function NotesPage() {
     }
   }, [isRecording, toast]);
 
-  if (!currentUser && !isLoadingNotes) {
+  if (!isAuthReady) {
+     return (
+        <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8 space-y-8 h-full items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      );
+  }
+
+  if (!currentUser) {
       return (
         <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8 space-y-8 h-full items-center justify-center">
             <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
@@ -259,7 +266,7 @@ export default function NotesPage() {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
                 <Textarea
-                    placeholder={currentUser ? "Comece a digitar sua nota aqui..." : "Faça login para criar uma nota."}
+                    placeholder={"Comece a digitar sua nota aqui..."}
                     value={currentNote}
                     onChange={(e) => setCurrentNote(e.target.value)}
                     rows={10}
@@ -353,5 +360,3 @@ export default function NotesPage() {
     </div>
   );
 }
-
-    

@@ -8,17 +8,18 @@ import type { Summary } from '@/lib/types';
 import { useFirestoreQuery } from './use-firestore-query';
 
 export function useSummaries() {
-  const { user: currentUser } = useUser();
+  const { user: currentUser, isAuthReady } = useUser();
   const { firestore: db } = useFirebase();
 
   const summariesQuery = useMemoFirebase(() => {
-    if (!currentUser?.uid || !db) return null;
+    // Bloqueia a execução se o Firebase não estiver pronto ou não houver utilizador
+    if (!isAuthReady || !currentUser?.uid || !db) return null;
     return query(
       collection(db, 'summaries'),
       where('uid', '==', currentUser.uid),
       orderBy('createdAt', 'desc')
     );
-  }, [currentUser?.uid, db]);
+  }, [isAuthReady, currentUser?.uid, db]);
   
   const { data: summaries, isLoading } = useFirestoreQuery<Summary>(summariesQuery);
 
@@ -36,5 +37,3 @@ export function useSummaries() {
 
   return { summaries: summaries || [], isLoading, groupedSummaries };
 }
-
-    

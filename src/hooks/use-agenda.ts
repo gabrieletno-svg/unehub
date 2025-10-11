@@ -9,11 +9,12 @@ import type { AgendaItem } from '@/lib/types';
 import { useFirestoreQuery } from './use-firestore-query';
 
 export function useAgenda() {
-  const { user: currentUser } = useUser();
+  const { user: currentUser, isAuthReady } = useUser();
   const { firestore: db } = useFirebase();
   
   const agendaQuery = useMemoFirebase(() => {
-    if (!currentUser?.uid || !db) return null;
+    // Bloqueia a execução se o Firebase não estiver pronto ou não houver utilizador
+    if (!isAuthReady || !currentUser?.uid || !db) return null;
 
     const todayStart = startOfDay(new Date());
     const todayEnd = endOfDay(new Date());
@@ -25,11 +26,9 @@ export function useAgenda() {
       where('date', '<=', todayEnd),
       orderBy('date', 'asc')
     );
-  }, [currentUser?.uid, db]);
+  }, [isAuthReady, currentUser?.uid, db]);
 
   const { data: agendaItems, isLoading } = useFirestoreQuery<AgendaItem>(agendaQuery);
 
   return { agendaItems: agendaItems || [], isLoading };
 }
-
-    

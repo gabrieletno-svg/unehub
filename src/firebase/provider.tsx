@@ -31,6 +31,7 @@ interface UserAuthState {
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
+  isAuthReady: boolean; // Novo estado de prontidão
 }
 
 interface AuthFunctions {
@@ -106,18 +107,19 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     user: null,
     isUserLoading: true,
     userError: null,
+    isAuthReady: false, // Inicializado como false
   });
 
   // --- Auth State Listener ---
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-        setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
+        setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null, isAuthReady: true }); // Define como pronto
         if (firebaseUser) {
             managePresence(rtdb, firebaseUser);
         }
       },(error) => {
         console.error("FirebaseProvider: onAuthStateChanged error:", error);
-        setUserAuthState({ user: null, isUserLoading: false, userError: error });
+        setUserAuthState({ user: null, isUserLoading: false, userError: error, isAuthReady: true }); // Define como pronto mesmo em erro
       }
     );
     return () => unsubscribe();
@@ -173,7 +175,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     // Auth functions
     login,
     signup,
-    logout,
+logout,
     loginWithGoogle,
     updateUserProfile,
   }), [
@@ -201,5 +203,13 @@ export const useFirebase = (): FirebaseServicesAndUser => {
 // --- Utility Hooks ---
 export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T {
   const memoized = useMemo(factory, deps);
+  
+  // Se o valor memoizado for nulo ou indefinido, retorne-o diretamente.
+  if (memoized === null || memoized === undefined) {
+    return memoized;
+  }
+  
+  // Adiciona uma propriedade para ajudar na depuração, se necessário
+  (memoized as any).__memo = true;
   return memoized;
 }

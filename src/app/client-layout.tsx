@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useUser } from '@/firebase';
+import { useFirebase } from '@/firebase';
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/sidebar';
@@ -12,7 +12,7 @@ import { useMeeting } from '@/context/meeting-context';
 import LiveKitVideoContainer from '@/components/livekit-video';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
-  const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
+  const { user: currentUser, isUserLoading: isAuthLoading, isAuthReady } = useFirebase();
   const { isInMeeting, meetingDetails, leaveMeeting } = useMeeting();
   const pathname = usePathname();
   const router = useRouter();
@@ -23,8 +23,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }, []);
 
   useEffect(() => {
-    if (isAuthLoading) {
-      return; // Aguarda a definição do estado de autenticação
+    // Aguarda até que o estado de autenticação esteja pronto e verificado
+    if (!isAuthReady) {
+      return; 
     }
 
     const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/policy';
@@ -34,17 +35,17 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     } else if (currentUser && isAuthPage) {
       router.push('/');
     }
-  }, [currentUser, isAuthLoading, pathname, router]);
+  }, [currentUser, isAuthReady, pathname, router]);
 
-  // Enquanto a autenticação está a ser verificada ou o cliente não foi montado, mostra o loader
-  if (isAuthLoading || !isClient) {
+  // Enquanto a autenticação está a ser verificada (primeira vez), mostra o loader principal
+  if (!isAuthReady || !isClient) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
-
+  
   const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/policy';
 
   // Se o utilizador não está logado e está numa página de autenticação, mostra a página
@@ -87,5 +88,3 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     </div>
   );
 };
-
-    

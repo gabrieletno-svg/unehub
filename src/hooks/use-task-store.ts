@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -19,7 +18,7 @@ import {
   runTransaction,
   FieldValue,
 } from 'firebase/firestore';
-import { useUser, useFirebase } from '@/firebase';
+import { useFirebase } from '@/firebase';
 import type { Task, Column, Board, ColumnId, BoardVisibility } from '@/lib/types';
 
 type TaskStore = {
@@ -47,8 +46,7 @@ declare module 'firebase/firestore' {
 }
 
 export function useTaskStore(quadroId: string): TaskStore {
-  const { firestore: db } = useFirebase();
-  const { user: currentUser } = useUser();
+  const { firestore: db, user: currentUser, isAuthReady } = useFirebase();
   const [quadro, setQuadro] = useState<Board | null>(null);
   const [columns, setColumns] = useState<Column[]>([]);
   const [tasks, setTasks] = useState<Record<string, Task>>({});
@@ -56,7 +54,8 @@ export function useTaskStore(quadroId: string): TaskStore {
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
-    if (!db || !currentUser || !quadroId) {
+    // Bloqueia a execução se o Firebase não estiver pronto ou não houver utilizador
+    if (!isAuthReady || !db || !currentUser || !quadroId) {
       setIsLoading(false);
       return;
     }
@@ -107,7 +106,7 @@ export function useTaskStore(quadroId: string): TaskStore {
     initializeBoard();
 
     return () => unsubscribes.forEach(unsub => unsub());
-  }, [quadroId, db, currentUser]);
+  }, [quadroId, db, currentUser, isAuthReady]);
 
   const addColumn = async (title: string) => {
     if (!db || !quadro) return;
