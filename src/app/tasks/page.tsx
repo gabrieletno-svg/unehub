@@ -25,7 +25,7 @@ const TaskCard = ({ task, index, onEdit }: { task: Tarefa, index: number, onEdit
     const handleStatusToggle = useCallback(async () => {
         try {
             const newStatus = task.status === 'done' ? 'todo' : 'done';
-            await updateTask(task.muralId, task.id, { status: newStatus });
+            await updateTask(task.id, { status: newStatus });
         } catch (error) {
             console.error("Failed to toggle task status", error);
         }
@@ -189,6 +189,7 @@ export default function TasksPage() {
         setIsClient(true);
     }, []);
 
+    // Effect to select the first mural if none is selected
     useEffect(() => {
         if (!isLoadingMurais && !activeMuralId && murais && Object.keys(murais).length > 0) {
             const sortedMurais = Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
@@ -205,7 +206,7 @@ export default function TasksPage() {
         try {
             const newMuralId = await createMural(newMuralName);
             if (newMuralId) {
-                setActiveMuralId(newMuralId);
+                setActiveMuralId(newMuralId); // Select the new mural immediately
             }
             toast({ title: 'Mural criado com sucesso!' });
             setNewMuralName('');
@@ -224,6 +225,7 @@ export default function TasksPage() {
             await createQuadro(newListTitle);
             setNewListTitle('');
             setIsAddingList(false);
+            toast({ title: 'Lista adicionada!' });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Erro ao adicionar lista.' });
         } finally {
@@ -236,6 +238,7 @@ export default function TasksPage() {
         setIsSubmittingTask(true);
         try {
             await addTask(columnId, title);
+            toast({ title: 'Tarefa adicionada!' });
         } catch (error) {
             console.error("Error in handleAddTask:", error);
             toast({ variant: "destructive", title: "Erro ao adicionar tarefa" });
@@ -252,6 +255,7 @@ export default function TasksPage() {
 
     const handleSaveTask = async (updates: Partial<Tarefa>) => {
         if (!editingTask || !activeMuralId) return;
+        setIsSubmittingTask(true);
         try {
             await updateTask(editingTask.id, updates);
             toast({ title: "Tarefa atualizada!" });
@@ -259,6 +263,8 @@ export default function TasksPage() {
             setEditingTask(null);
         } catch (error) {
             toast({ variant: 'destructive', title: "Erro ao atualizar tarefa." });
+        } finally {
+            setIsSubmittingTask(false);
         }
     };
     
@@ -268,15 +274,27 @@ export default function TasksPage() {
     }, [columns]);
 
     const tasksByColumn = useMemo(() => {
-        if (!tasks) return {};
-        return Object.values(tasks).reduce((acc, task) => {
-            if (!acc[task.boardId]) {
-                acc[task.boardId] = [];
+        const acc: Record<string, Tarefa[]> = {};
+        if (!tasks || !columns) return acc;
+        
+        // Initialize an array for each column to maintain order
+        orderedColumns.forEach(col => {
+            acc[col.id] = [];
+        });
+
+        Object.values(tasks).forEach(task => {
+            if (acc[task.boardId]) {
+                acc[task.boardId].push(task);
             }
-            acc[task.boardId].push(task);
-            return acc;
-        }, {} as Record<string, Tarefa[]>);
-    }, [tasks]);
+        });
+        
+        // Sort tasks within each column by their orderIndex
+        for (const boardId in acc) {
+            acc[boardId].sort((a, b) => a.orderIndex - b.orderIndex);
+        }
+
+        return acc;
+    }, [tasks, columns, orderedColumns]);
 
     if (!isClient) {
         return (
@@ -347,7 +365,7 @@ export default function TasksPage() {
                                     className="flex items-start gap-4 h-full"
                                 >
                                     {orderedColumns.map((col, index) => {
-                                        const colTasks = (tasksByColumn[col.id] || []).sort((a,b) => a.orderIndex - b.orderIndex);
+                                        const colTasks = tasksByColumn[col.id] || [];
                                         return <TaskColumn key={col.id} column={col} tasks={colTasks} index={index} onAddTask={handleAddTask} onEditTask={handleEditTask} isSubmitting={isSubmittingTask} />;
                                     })}
                                     {provided.placeholder}
@@ -511,5 +529,3 @@ const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose
         </Dialog>
     );
 }
-
-    

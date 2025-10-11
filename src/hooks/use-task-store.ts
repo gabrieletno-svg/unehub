@@ -32,9 +32,9 @@ type TaskStoreState = {
   isLoadingMurais: boolean;
   isLoadingMuralContent: boolean;
   createMural: (name: string) => Promise<string | null>;
-  createQuadro: (muralId: string, name: string) => Promise<void>;
-  addTask: (muralId: string, columnId: string, taskTitle: string) => Promise<void>;
-  updateTask: (muralId: string, taskId: string, updates: Partial<Task>) => Promise<void>;
+  createQuadro: (name: string) => Promise<void>;
+  addTask: (columnId: string, taskTitle: string) => Promise<void>;
+  updateTask: (taskId: string, updates: Partial<Task>) => Promise<void>;
   updateTaskStatus: (taskId: string, currentStatus: Task['status']) => Promise<void>;
   onDragEnd: OnDragEndResponder;
 };
@@ -48,7 +48,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
   const [isLoadingMurais, setIsLoadingMurais] = useState(true);
   const [isLoadingMuralContent, setIsLoadingMuralContent] = useState(false);
 
-  // Efeito para carregar os murais do utilizador
+  // Effect to load user's murals
   useEffect(() => {
     if (!isAuthReady || !db || !currentUser) {
       setIsLoadingMurais(true);
@@ -75,9 +75,8 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     return () => unsubscribe();
   }, [isAuthReady, currentUser, db]);
 
-  // Efeito para carregar o conteúdo (quadros e tarefas) do mural ativo
+  // Effect to load the active mural's content (columns and tasks)
   useEffect(() => {
-    // Só executa se houver um mural ativo e o Firebase estiver pronto
     if (!activeMuralId || !db || !currentUser) {
       setColumns({});
       setTasks({});
@@ -101,8 +100,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         return acc;
       }, {} as ColumnMap);
       setColumns(newColumns);
-      // Considera o carregamento concluído quando ambos os listeners retornam
-      if(isLoadingMuralContent) setIsLoadingMuralContent(false);
+      setIsLoadingMuralContent(false); // Assume loading is finished after columns load
     }, (error) => {
         console.error(`Error listening to columns for mural ${activeMuralId}:`, error);
         setIsLoadingMuralContent(false);
@@ -114,10 +112,8 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         return acc;
       }, {} as TaskMap);
       setTasks(newTasks);
-      if(isLoadingMuralContent) setIsLoadingMuralContent(false);
     }, (error) => {
         console.error(`Error listening to tasks for mural ${activeMuralId}:`, error);
-        setIsLoadingMuralContent(false);
     });
 
     return () => {
@@ -129,13 +125,14 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
   const createMural = useCallback(async (name: string): Promise<string | null> => {
     if (!db || !currentUser) throw new Error("Utilizador não autenticado");
     
-    const muralCollection = collection(db, `users/${currentUser.uid}/murais`);
-    const newMuralDocRef = await addDoc(muralCollection, {
+    const muralCollectionRef = collection(db, `users/${currentUser.uid}/murais`);
+    const newMuralDocRef = await addDoc(muralCollectionRef, {
         name,
         ownerId: currentUser.uid,
         createdAt: serverTimestamp()
     });
 
+    // Atomically create default columns
     const batch = writeBatch(db);
     const defaultColumns = ["A Fazer", "Em Andamento", "Concluído"];
     defaultColumns.forEach((colName, index) => {
@@ -147,34 +144,35 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         });
     });
     await batch.commit();
+
     return newMuralDocRef.id;
   }, [db, currentUser]);
   
-  const createQuadro = async (muralId: string, name: string) => {
-    if (!db || !currentUser) throw new Error("Utilizador não autenticado");
+  const createQuadro = async (name: string) => {
+    if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não está ativo");
     
-    const quadrosCollection = collection(db, `users/${currentUser.uid}/murais/${muralId}/quadros`);
-    const existingQuadrosSnapshot = await getDocs(quadrosCollection);
+    const quadrosCollectionRef = collection(db, `users/${currentUser.uid}/murais/${activeMuralId}/quadros`);
+    const existingQuadrosSnapshot = await getDocs(quadrosCollectionRef);
     const newOrderIndex = existingQuadrosSnapshot.size;
 
-    await addDoc(quadrosCollection, {
+    await addDoc(quadrosCollectionRef, {
         name,
-        muralId,
+        muralId: activeMuralId,
         orderIndex: newOrderIndex
     });
   };
 
-  const addTask = async (muralId: string, columnId: string, taskTitle: string) => {
-    if (!db || !currentUser) throw new Error("Utilizador não autenticado");
+  const addTask = async (columnId: string, taskTitle: string) => {
+    if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não está ativo");
 
     const tasksInColumn = Object.values(tasks).filter(t => t.boardId === columnId);
     const newOrderIndex = tasksInColumn.length;
     
-    await addDoc(collection(db, `users/${currentUser.uid}/murais/${muralId}/tarefas`), {
+    await addDoc(collection(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas`), {
         title: taskTitle,
         description: '',
         boardId: columnId,
-        muralId: muralId,
+        muralId: activeMuralId,
         orderIndex: newOrderIndex,
         assignedTo: currentUser.displayName,
         status: 'todo',
@@ -183,21 +181,20 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     });
   };
 
-  const updateTask = async (muralId: string, taskId: string, updates: Partial<Task>) => {
-      if (!db || !currentUser) throw new Error("Utilizador não autenticado");
-      const taskRef = doc(db, `users/${currentUser.uid}/murais/${muralId}/tarefas/${taskId}`);
+  const updateTask = async (taskId: string, updates: Partial<Task>) => {
+      if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não está ativo");
+      const taskRef = doc(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas/${taskId}`);
       
-      // Converte Date para Timestamp do Firestore se necessário
-      const finalUpdates = { ...updates };
-      if (updates.dueDate) {
-          finalUpdates.dueDate = Timestamp.fromDate(updates.dueDate as unknown as Date);
+      const finalUpdates: Partial<Task> = { ...updates };
+      if (updates.dueDate && updates.dueDate instanceof Date) {
+          finalUpdates.dueDate = Timestamp.fromDate(updates.dueDate);
       }
       
       await updateDoc(taskRef, finalUpdates);
   };
   
    const updateTaskStatus = async (taskId: string, currentStatus: Task['status']) => {
-        if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador não autenticado ou mural não ativo.");
+        if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não ativo.");
         
         const nextStatus: Record<Task['status'], Task['status']> = {
             'todo': 'in-progress',
@@ -236,56 +233,63 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         }
 
         await runTransaction(db, async (transaction) => {
-            const allTasks = Object.values(tasks);
+            const tasksRef = collection(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas`);
+            
+            // Re-fetch tasks inside transaction to avoid stale data
+            const tasksSnapshot = await getDocs(query(tasksRef, where('muralId', '==', activeMuralId)));
+            const allTasks = tasksSnapshot.docs.map(d => ({id: d.id, ...d.data()} as Task));
+            
             const sourceColId = source.droppableId;
             const destColId = destination.droppableId;
-            const movedTaskId = draggableId;
-            const newIndex = destination.index;
-            const tasksRef = collection(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas`);
 
             if (sourceColId === destColId) {
+                // Reordering within the same column
                 const columnTasks = allTasks
                     .filter(t => t.boardId === sourceColId)
                     .sort((a, b) => a.orderIndex - b.orderIndex);
 
                 const [movedTask] = columnTasks.splice(source.index, 1);
-                columnTasks.splice(newIndex, 0, movedTask);
+                columnTasks.splice(destination.index, 0, movedTask);
 
                 columnTasks.forEach((task, index) => {
-                    if (task.orderIndex !== index) {
-                        const taskRef = doc(tasksRef, task.id);
-                        transaction.update(taskRef, { orderIndex: index });
-                    }
+                    const taskRef = doc(tasksRef, task.id);
+                    transaction.update(taskRef, { orderIndex: index });
                 });
             } else {
-                const sourceColTasks = allTasks
-                    .filter(t => t.boardId === sourceColId)
-                    .sort((a, b) => a.orderIndex - b.orderIndex);
-                const destColTasks = allTasks
-                    .filter(t => t.boardId === destColId)
-                    .sort((a, b) => a.orderIndex - b.orderIndex);
-
-                const [movedTask] = sourceColTasks.splice(source.index, 1);
-                destColTasks.splice(newIndex, 0, movedTask);
-
-                const movedTaskRef = doc(tasksRef, movedTaskId);
+                // Moving between columns
+                // 1. Update the moved task's boardId
+                const movedTaskRef = doc(tasksRef, draggableId);
                 transaction.update(movedTaskRef, { boardId: destColId });
                 
-                sourceColTasks.forEach((task, index) => {
-                    if (task.orderIndex !== index) {
-                        const taskRef = doc(tasksRef, task.id);
-                        transaction.update(taskRef, { orderIndex: index });
-                    }
-                });
+                // 2. Reorder source column
+                const sourceColumnTasks = allTasks
+                    .filter(t => t.boardId === sourceColId && t.id !== draggableId)
+                    .sort((a, b) => a.orderIndex - b.orderIndex);
 
-                destColTasks.forEach((task, index) => {
+                sourceColumnTasks.forEach((task, index) => {
+                    const taskRef = doc(tasksRef, task.id);
+                    transaction.update(taskRef, { orderIndex: index });
+                });
+                
+                // 3. Reorder destination column
+                const destColumnTasks = allTasks
+                    .filter(t => t.boardId === destColId)
+                    .sort((a, b) => a.orderIndex - b.orderIndex);
+                
+                // Find the task that was moved
+                const movedTask = allTasks.find(t => t.id === draggableId);
+                if (movedTask) {
+                    destColumnTasks.splice(destination.index, 0, movedTask);
+                }
+
+                destColumnTasks.forEach((task, index) => {
                     const taskRef = doc(tasksRef, task.id);
                     transaction.update(taskRef, { orderIndex: index });
                 });
             }
         });
     }
-  }, [activeMuralId, db, currentUser, columns, tasks]);
+  }, [activeMuralId, db, currentUser, columns]);
 
   return {
     murais,
