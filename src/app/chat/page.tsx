@@ -15,7 +15,7 @@ import {
 import { getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 import { doc, type Firestore, setDoc, Timestamp, increment } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
-import { Loader2, MessageSquare, Send, Search, ArrowLeft, Plus } from 'lucide-react';
+import { Loader2, MessageSquare, Send, Search, ArrowLeft, Plus, AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -108,7 +108,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
     const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const debouncedSearchTerm = useDebounce(searchTerm, 400);
-    const { functions } = useFirebase();
+    const { functions, isAuthReady } = useFirebase();
 
     useEffect(() => {
         if (!open) {
@@ -119,7 +119,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 
     useEffect(() => {
         const handleSearch = async () => {
-            if (!functions) return;
+            if (!isAuthReady || !functions) return;
             if (debouncedSearchTerm.trim()) {
                 setIsSearching(true);
                 const users = await searchUsers(functions, debouncedSearchTerm);
@@ -130,7 +130,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
             }
         };
         handleSearch();
-    }, [debouncedSearchTerm, functions]);
+    }, [debouncedSearchTerm, functions, isAuthReady]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -182,7 +182,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 // --- Main Chat Page Component ---
 
 export default function ChatPage() {
-    const { user: currentUser, isAuthReady, firestore: db, rtdb } = useFirebase();
+    const { user: currentUser, isAuthReady, firestore: db, rtdb, userError } = useFirebase();
     const { conversations, isLoading: isLoadingConversations } = useConversations();
     const { toast } = useToast();
     
@@ -193,13 +193,13 @@ export default function ChatPage() {
     const [isSearchOpen, setIsSearchOpen] = useState(false);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const messagesListenerUnsubscribeRef = useRef<() => void>(null);
+    const messagesListenerUnsubscribeRef = useRef<() => void | null>(null);
     
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
     
-    // Cleanup listener on unmount
+    // CRÍTICO: Limpeza de listener ao desmontar
     useEffect(() => {
         return () => {
             if (messagesListenerUnsubscribeRef.current) {
@@ -209,11 +209,13 @@ export default function ChatPage() {
     }, []);
 
     const handleSelectUser = useCallback(async (user: UserProfile) => {
+        // CRÍTICO: Barreira de execução
         if (!isAuthReady || !currentUser || !db || !rtdb) return;
         
         setSelectedUser(user);
         setIsSearchOpen(false);
 
+        // CRÍTICO: Limpa listener anterior
         if (messagesListenerUnsubscribeRef.current) {
             messagesListenerUnsubscribeRef.current();
         }
@@ -238,17 +240,18 @@ export default function ChatPage() {
                 setMessages(loadedMessages);
             }, (error) => {
                 console.error("Error fetching messages:", error);
-                toast({ variant: 'destructive', title: 'Erro ao carregar mensagens.' });
+                toast({ variant: 'destructive', title: 'Erro ao carregar mensagens.', description: error.message });
             });
 
             messagesListenerUnsubscribeRef.current = () => off(messagesQuery, 'value', listenerCallback);
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error setting up chat channel:", error);
-            toast({ variant: 'destructive', title: 'Erro ao iniciar conversa.' });
+            toast({ variant: 'destructive', title: 'Erro ao iniciar conversa.', description: error.message });
         }
     }, [isAuthReady, currentUser, db, rtdb, toast]);
     
     const handleSelectConversation = useCallback((conversation: Conversation) => {
+        // CRÍTICO: Barreira de execução
         if (!isAuthReady || !currentUser || !conversation.channelId) return;
         
         const otherUserId = conversation.channelId.replace(currentUser.uid, '').replace('_', '');
@@ -265,10 +268,11 @@ export default function ChatPage() {
     const sendMessage = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
         const textToSend = newMessage.trim();
+        // CRÍTICO: Barreira de execução
         if (!isAuthReady || !rtdb || !selectedUser || !textToSend || !currentUser || !db || isSending) return;
         
         setIsSending(true);
-        setNewMessage('');
+        setNewMessage(''); // Limpeza imediata do input
 
         try {
             const channelId = getChannelName(currentUser.uid, selectedUser.uid);
@@ -299,25 +303,40 @@ export default function ChatPage() {
             await setDoc(recipientConvoRef, {
                 ...messageData,
                 channelId: channelId,
-                displayName: currentUser.displayName,
-                photoURL: currentUser.photoURL,
+                displayName: currentUser.displayName || '',
+                photoURL: currentUser.photoURL || '',
                 unreadCount: increment(1)
             }, { merge: true });
 
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error sending message:", error);
-            toast({ variant: 'destructive', title: 'Erro ao enviar mensagem.' });
-            setNewMessage(textToSend); // Restore message on error
+            toast({ variant: 'destructive', title: 'Erro ao enviar mensagem.', description: error.message });
+            setNewMessage(textToSend); // Restaura a mensagem em caso de erro
         } finally {
             setIsSending(false);
         }
     }, [isAuthReady, rtdb, selectedUser, newMessage, currentUser, db, isSending, toast]);
     
+    // CRÍTICO: Tela de carregamento enquanto o Firebase não está pronto
     if (!isAuthReady) {
         return (
             <div className="flex h-full w-full items-center justify-center bg-background">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 <p className="ml-4 text-muted-foreground">A inicializar serviços de chat...</p>
+            </div>
+        );
+    }
+
+    // CRÍTICO: Tela de erro explícita
+    if (userError) {
+        return (
+            <div className="flex h-full w-full items-center justify-center bg-background p-4">
+                <div className="flex flex-col items-center text-center text-destructive">
+                    <AlertTriangle className="h-10 w-10 mb-4" />
+                    <h2 className="text-xl font-bold">Erro de Autenticação</h2>
+                    <p className="mt-2 text-sm text-muted-foreground max-w-md">Não foi possível conectar aos serviços do Firebase. Verifique as suas permissões e a consola para mais detalhes.</p>
+                    <pre className="mt-4 text-xs bg-muted p-2 rounded-md">{userError.message}</pre>
+                </div>
             </div>
         );
     }
@@ -435,3 +454,5 @@ export default function ChatPage() {
         </div>
     );
 }
+
+    
