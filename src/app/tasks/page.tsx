@@ -513,7 +513,7 @@ export default function TasksPage() {
                 <div className="flex flex-col h-full w-full">
                     {/* Área Principal do Kanban */}
                     <div className="flex-1 flex flex-col min-w-0">
-                        <header className="bg-card p-4 border-b border-border shadow-sm flex justify-between items-center flex-shrink-0">
+                        <header className="bg-background p-4 border-b border-border flex justify-between items-center flex-shrink-0">
                              <div className="flex items-center gap-2">
                                 <LayoutDashboard className="w-6 h-6 text-primary" />
                                 <DropdownMenu>
@@ -586,5 +586,3 @@ export default function TasksPage() {
         </div>
     );
 }
-
-    
