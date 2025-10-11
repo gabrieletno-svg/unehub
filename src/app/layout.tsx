@@ -31,7 +31,7 @@ export default function RootLayout({
         <FirebaseClientProvider>
           <Providers>
             <ConversationsProvider>
-              <ClientLayout>{children}</ClientLayout>
+                  <ClientLayout>{children}</ClientLayout>
             </ConversationsProvider>
             <Toaster />
           </Providers>
@@ -40,5 +40,3 @@ export default function RootLayout({
     </html>
   );
 }
-
-    

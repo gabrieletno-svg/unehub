@@ -1,16 +1,18 @@
 
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useContext } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { BrainCircuit, Send, Loader2, User, Sparkles, PlusSquare } from 'lucide-react';
+import { BrainCircuit, Send, Loader2, User, Sparkles } from 'lucide-react';
 import { chat } from '@/ai/flows/chat-flow';
 import type { ChatMessage } from '@/ai/types';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/firebase';
+import { UneaiChatContext, UneaiChatProvider } from '@/context/uneai-chat-context';
+
 
 const suggestionPrompts = [
     'Crie um roteiro para um vídeo do YouTube sobre as últimas tendências de IA.',
@@ -19,8 +21,8 @@ const suggestionPrompts = [
     'Faça um brainstorm de 5 nomes de produtos para uma nova marca de café.',
 ];
 
-export default function UneaiPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+function UneaiChatPage() {
+  const { messages, setMessages, clearChat } = useContext(UneaiChatContext);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollViewportRef = useRef<HTMLDivElement>(null);
@@ -47,7 +49,7 @@ export default function UneaiPage() {
     try {
       const response = await chat(newMessages);
       setMessages(prev => [...prev, response]);
-    } catch (error) {
+    } catch (error) => {
       console.error('Error fetching AI response:', error);
       const errorMessage: ChatMessage = {
         role: 'model',
@@ -57,7 +59,7 @@ export default function UneaiPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [input, isLoading, messages]);
+  }, [input, isLoading, messages, setMessages]);
   
   const handleSuggestionClick = useCallback((prompt: string) => {
     setInput(prompt);
@@ -65,22 +67,8 @@ export default function UneaiPage() {
     document.querySelector('textarea')?.focus();
   }, []);
 
-  const handleNewChat = useCallback(() => {
-    setMessages([]);
-  }, []);
-
   return (
     <div className="relative flex flex-col h-full">
-      <header className="flex items-center justify-between p-4 border-b border-border">
-          <h1 className="text-xl font-semibold flex items-center gap-2">
-              <BrainCircuit className="w-6 h-6 text-primary" />
-              <span>Assistente UneAI</span>
-          </h1>
-          <Button variant="outline" onClick={handleNewChat}>
-              <PlusSquare className="w-4 h-4 mr-2" />
-              Nova Conversa
-          </Button>
-      </header>
       <ScrollArea className="flex-1" viewportRef={scrollViewportRef}>
         <div className="p-4 md:p-6 space-y-6 max-w-4xl mx-auto">
           {messages.length === 0 && !isLoading ? (
@@ -181,4 +169,13 @@ export default function UneaiPage() {
       </div>
     </div>
   );
+}
+
+
+export default function UneaiPage() {
+    return (
+        <UneaiChatProvider>
+            <UneaiChatPage />
+        </UneaiChatProvider>
+    )
 }
