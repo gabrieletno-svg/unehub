@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/dialog';
 import { useConversations } from '@/hooks/use-conversations';
 import { useDebounce } from '@/hooks/use-debounce';
-import { useFirebase, useUser } from '@/firebase';
+import { useFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 
 // --- Helper Functions ---
@@ -46,7 +46,6 @@ const searchUsers = async (functions: Functions, searchTerm: string): Promise<Us
         return result.data as UserProfile[];
     } catch (error) {
         console.error("Error calling search function:", error);
-        // Em vez de retornar um array vazio, poderia mostrar um toast para o usuário
         return [];
     }
 };
@@ -54,7 +53,9 @@ const searchUsers = async (functions: Functions, searchTerm: string): Promise<Us
 // --- UI Components ---
 
 const ChatBubble = React.memo(({ message, isMine }: { message: MessagePayload; isMine: boolean; }) => {
-  const time = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const time = (message.timestamp && typeof message.timestamp === 'number')
+    ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    : '...';
 
   return (
     <div className={cn('flex w-full my-1.5', isMine ? 'justify-end' : 'justify-start')}>
@@ -107,7 +108,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
     const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const debouncedSearchTerm = useDebounce(searchTerm, 400);
-    const functions = getFunctions();
+    const { functions } = useFirebase();
 
     useEffect(() => {
         if (!open) {
@@ -118,6 +119,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 
     useEffect(() => {
         const handleSearch = async () => {
+            if (!functions) return;
             if (debouncedSearchTerm.trim()) {
                 setIsSearching(true);
                 const users = await searchUsers(functions, debouncedSearchTerm);
@@ -180,8 +182,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 // --- Main Chat Page Component ---
 
 export default function ChatPage() {
-    const { user: currentUser, isUserLoading: authLoading } = useUser();
-    const { firestore: db, rtdb } = useFirebase();
+    const { user: currentUser, isAuthReady, firestore: db, rtdb } = useFirebase();
     const { conversations, isLoading: isLoadingConversations } = useConversations();
     const { toast } = useToast();
     
@@ -192,7 +193,7 @@ export default function ChatPage() {
     const [isSearchOpen, setIsSearchOpen] = useState(false);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const messagesListenerRef = useRef<{ ref: any; callback: any } | null>(null);
+    const messagesListenerUnsubscribeRef = useRef<() => void>(null);
     
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -201,21 +202,20 @@ export default function ChatPage() {
     // Cleanup listener on unmount
     useEffect(() => {
         return () => {
-            if (messagesListenerRef.current) {
-                off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
+            if (messagesListenerUnsubscribeRef.current) {
+                messagesListenerUnsubscribeRef.current();
             }
         };
     }, []);
 
     const handleSelectUser = useCallback(async (user: UserProfile) => {
-        if (!currentUser || !db || !rtdb) return;
+        if (!isAuthReady || !currentUser || !db || !rtdb) return;
         
         setSelectedUser(user);
         setIsSearchOpen(false);
 
-        // Cleanup previous listener before attaching a new one
-        if (messagesListenerRef.current) {
-            off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
+        if (messagesListenerUnsubscribeRef.current) {
+            messagesListenerUnsubscribeRef.current();
         }
 
         try {
@@ -229,8 +229,8 @@ export default function ChatPage() {
             await rtdbSet(channelMetaRef, { [currentUser.uid]: true, [user.uid]: true });
 
             const messagesQuery = rtdbQuery(ref(rtdb, `chats/${channelId}/messages`), limitToLast(50));
-
-            const callback = onValue(messagesQuery, (snapshot) => {
+            
+            const listenerCallback = onValue(messagesQuery, (snapshot) => {
                 const data = snapshot.val();
                 const loadedMessages: MessagePayload[] = data
                     ? Object.keys(data).map(key => ({ id: key, ...data[key] })).sort((a, b) => a.timestamp - b.timestamp)
@@ -241,33 +241,33 @@ export default function ChatPage() {
                 toast({ variant: 'destructive', title: 'Erro ao carregar mensagens.' });
             });
 
-            messagesListenerRef.current = { ref: messagesQuery, callback };
+            messagesListenerUnsubscribeRef.current = () => off(messagesQuery, 'value', listenerCallback);
         } catch (error) {
             console.error("Error setting up chat channel:", error);
             toast({ variant: 'destructive', title: 'Erro ao iniciar conversa.' });
         }
-    }, [currentUser, db, rtdb, toast]);
+    }, [isAuthReady, currentUser, db, rtdb, toast]);
     
     const handleSelectConversation = useCallback((conversation: Conversation) => {
-        if (!currentUser || !conversation.channelId) return;
+        if (!isAuthReady || !currentUser || !conversation.channelId) return;
         
         const otherUserId = conversation.channelId.replace(currentUser.uid, '').replace('_', '');
         const userProfile: UserProfile = {
             uid: otherUserId,
             displayName: conversation.displayName,
             photoURL: conversation.photoURL || '',
-            email: '', // Email não é essencial aqui, pode ser buscado se necessário
+            email: '', 
         };
         handleSelectUser(userProfile);
-    }, [currentUser, handleSelectUser]);
+    }, [isAuthReady, currentUser, handleSelectUser]);
 
 
     const sendMessage = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!rtdb || !selectedUser || !newMessage.trim() || !currentUser || !db || isSending) return;
+        const textToSend = newMessage.trim();
+        if (!isAuthReady || !rtdb || !selectedUser || !textToSend || !currentUser || !db || isSending) return;
         
         setIsSending(true);
-        const textToSend = newMessage.trim();
         setNewMessage('');
 
         try {
@@ -277,7 +277,7 @@ export default function ChatPage() {
             await push(messagesRef, {
                 text: textToSend,
                 senderId: currentUser.uid,
-                senderName: currentUser.displayName || 'Utilizador',
+                senderName: currentUser.displayName || `Utilizador ${currentUser.uid.substring(0,4)}`,
                 timestamp: serverTimestamp(),
             });
             
@@ -311,12 +311,13 @@ export default function ChatPage() {
         } finally {
             setIsSending(false);
         }
-    }, [rtdb, selectedUser, newMessage, currentUser, db, isSending, toast]);
+    }, [isAuthReady, rtdb, selectedUser, newMessage, currentUser, db, isSending, toast]);
     
-    if (authLoading) {
+    if (!isAuthReady) {
         return (
             <div className="flex h-full w-full items-center justify-center bg-background">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="ml-4 text-muted-foreground">A inicializar serviços de chat...</p>
             </div>
         );
     }
@@ -383,7 +384,6 @@ export default function ChatPage() {
                                 </Avatar>
                                 <div>
                                     <h2 className="text-lg font-bold">{selectedUser.displayName}</h2>
-                                    {/* A funcionalidade de "Online" requer uma lógica mais complexa com RTDB que não está implementada. Removido para evitar confusão. */}
                                 </div>
                             </div>
                         </header>
@@ -435,5 +435,3 @@ export default function ChatPage() {
         </div>
     );
 }
-
-    
