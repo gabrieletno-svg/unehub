@@ -101,7 +101,8 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         return acc;
       }, {} as ColumnMap);
       setColumns(newColumns);
-      setIsLoadingMuralContent(false); // Assume loading is finished after columns load
+      // We set loading to false after columns are loaded, as tasks can be loaded after
+      setIsLoadingMuralContent(false); 
     }, (error) => {
         console.error(`Error listening to columns for mural ${activeMuralId}:`, error);
         setIsLoadingMuralContent(false);
@@ -123,7 +124,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     };
   }, [db, currentUser, activeMuralId]);
 
-  const createMural = useCallback(async (name: string): Promise<string | null> => {
+ const createMural = useCallback(async (name: string): Promise<string | null> => {
     if (!db || !currentUser || !name.trim()) {
         throw new Error("Utilizador não autenticado ou nome do mural inválido.");
     }
@@ -167,6 +168,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
 
   const addTask = async (columnId: string, taskTitle: string) => {
     if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não está ativo");
+    if(!taskTitle) throw new Error("Título da tarefa não pode ser vazio.");
 
     const tasksInColumn = Object.values(tasks).filter(t => t.boardId === columnId);
     const newOrderIndex = tasksInColumn.length;

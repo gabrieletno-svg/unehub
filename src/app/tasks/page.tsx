@@ -159,6 +159,7 @@ export default function TasksPage() {
     const [isClient, setIsClient] = useState(false);
     const [activeMuralId, setActiveMuralId] = useState<string | null>(null);
     
+    // O hook agora só precisa do ID do mural ativo
     const { 
         murais, 
         columns, 
@@ -172,13 +173,13 @@ export default function TasksPage() {
         onDragEnd 
     } = useTaskStore(activeMuralId);
 
+    // Estados locais para controlar a UI (modais, formulários)
     const [isMuralModalOpen, setIsMuralModalOpen] = useState(false);
     const [newMuralName, setNewMuralName] = useState('');
     const [isCreatingMural, setIsCreatingMural] = useState(false);
     const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
     const [editingTask, setEditingTask] = useState<Tarefa | null>(null);
     const [isSubmittingTask, setIsSubmittingTask] = useState(false);
-
     const [isAddingList, setIsAddingList] = useState(false);
     const [newListTitle, setNewListTitle] = useState('');
     const [isSubmittingList, setIsSubmittingList] = useState(false);
@@ -189,10 +190,10 @@ export default function TasksPage() {
         setIsClient(true);
     }, []);
 
-    // Effect to select the first mural if none is selected
+    // Efeito para selecionar o primeiro mural assim que eles forem carregados
     useEffect(() => {
         if (!isLoadingMurais && !activeMuralId && murais && Object.keys(murais).length > 0) {
-            const sortedMurais = Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+            const sortedMurais = Object.values(murais).sort((a,b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
             setActiveMuralId(sortedMurais[0].id);
         }
     }, [murais, isLoadingMurais, activeMuralId]);
@@ -202,21 +203,20 @@ export default function TasksPage() {
             toast({ variant: 'destructive', title: 'O nome do mural não pode estar vazio.' });
             return;
         }
-        setIsCreatingMural(true);
+        
+        setIsCreatingMural(true); // Controla o estado de loading localmente
         try {
             const newMuralId = await createMural(newMuralName);
             if (newMuralId) {
-                setActiveMuralId(newMuralId);
+                setActiveMuralId(newMuralId); // Ativa o novo mural
                 toast({ title: 'Mural criado com sucesso!' });
                 setNewMuralName('');
                 setIsMuralModalOpen(false);
-            } else {
-                 throw new Error("Não foi possível obter o ID do novo mural.");
             }
         } catch (error) {
             toast({ variant: 'destructive', title: 'Erro ao criar mural.', description: (error as Error).message });
         } finally {
-            setIsCreatingMural(false);
+            setIsCreatingMural(false); // Garante que o estado de loading é sempre resetado
         }
     };
     
@@ -279,7 +279,6 @@ export default function TasksPage() {
         const acc: Record<string, Tarefa[]> = {};
         if (!tasks || !columns) return acc;
         
-        // Initialize an array for each column to maintain order
         orderedColumns.forEach(col => {
             acc[col.id] = [];
         });
@@ -290,7 +289,6 @@ export default function TasksPage() {
             }
         });
         
-        // Sort tasks within each column by their orderIndex
         for (const boardId in acc) {
             acc[boardId].sort((a, b) => a.orderIndex - b.orderIndex);
         }
@@ -320,7 +318,7 @@ export default function TasksPage() {
         <div className="h-full flex flex-col">
             <header className="p-4 flex justify-between items-center border-b border-border flex-shrink-0">
                 <div className="flex items-center gap-4">
-                     {murais && Object.keys(murais).length > 0 ? (
+                     {isLoadingMurais ? <Skeleton className="h-8 w-48" /> : Object.keys(murais).length > 0 ? (
                         <>
                            <h1 className="text-xl font-bold">{activeMuralId ? muralName : "Selecione um Mural"}</h1>
                            <select
@@ -328,7 +326,7 @@ export default function TasksPage() {
                                 onChange={(e) => setActiveMuralId(e.target.value)}
                                 className="bg-card border border-input rounded-md px-3 py-1.5 text-sm focus:ring-primary focus:border-primary"
                            >
-                            {Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)).map(m => (
+                            {Object.values(murais).sort((a,b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0)).map(m => (
                                 <option key={m.id} value={m.id}>{m.name}</option>
                             ))}
                             </select>
