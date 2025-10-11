@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import type { Tarefa as Task, Quadro as Column, Mural } from '@/lib/types';
+import type { Tarefa as Task, Quadro as Column } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -91,17 +91,15 @@ const AddCardForm = ({ onAdd, onCancel, isAdding }: { onAdd: (title: string) => 
     )
 }
 
-const TaskColumn = React.memo(({ column, tasks, onAddTask }: { column: Column; tasks: Task[]; onAddTask: (columnId: string, title: string) => Promise<void> }) => {
+const TaskColumn = React.memo(({ column, tasks, onAddTask, isSubmitting }: { column: Column; tasks: Task[]; onAddTask: (columnId: string, title: string) => Promise<void>, isSubmitting: boolean }) => {
   const [isAdding, setIsAdding] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   
   const handleAddCard = useCallback(async (title: string) => {
-      setIsSubmitting(true);
       try {
         await onAddTask(column.id, title);
         setIsAdding(false);
-      } finally {
-        setIsSubmitting(false);
+      } catch (error) {
+        // Error is handled in the parent component
       }
   }, [column.id, onAddTask]);
 
@@ -112,7 +110,7 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask }: { column: Column; t
       </div>
 
        <div className="px-3 h-full">
-        <Droppable droppableId={column.id} type="TASK" isDropDisabled={Boolean(isSubmitting)}>
+        <Droppable droppableId={column.id} type="TASK" isDropDisabled={isSubmitting}>
             {(provided, snapshot) => (
             <div
                 ref={provided.innerRef}
@@ -122,7 +120,7 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask }: { column: Column; t
                 snapshot.isDraggingOver && 'bg-primary/10'
                 )}
             >
-                {tasks.map((task, index) => <TaskCard key={task.id} task={task} index={index} isDragDisabled={Boolean(isSubmitting)} />)}
+                {tasks.map((task, index) => <TaskCard key={task.id} task={task} index={index} isDragDisabled={isSubmitting} />)}
                 {provided.placeholder}
             </div>
             )}
@@ -206,22 +204,25 @@ export default function TasksPage() {
   const [newMuralTitle, setNewMuralTitle] = useState('');
 
   const [isAddingList, setIsAddingList] = useState(false);
-  const [isSubmittingList, setIsSubmittingList] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
-    // Find initial mural
-    if (Object.keys(murais).length > 0 && !activeMuralId) {
+    // Find initial mural, ensuring murais object exists
+    if (murais && Object.keys(murais).length > 0 && !activeMuralId) {
         // Select the most recently created mural
         const sortedMurais = Object.values(murais).sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-        setActiveMuralId(sortedMurais[0].id);
+        if (sortedMurais.length > 0) {
+            setActiveMuralId(sortedMurais[0].id);
+        }
     }
   }, [murais, activeMuralId]);
 
-  const activeMural = useMemo(() => activeMuralId ? murais[activeMuralId] : null, [murais, activeMuralId]);
+  const activeMural = useMemo(() => (activeMuralId && murais) ? murais[activeMuralId] : null, [murais, activeMuralId]);
+  
   const orderedColumns = useMemo(() => {
-      // The hook already returns columns ordered by `orderIndex`
-      return Object.values(columns);
+      if (!columns) return [];
+      return Object.values(columns).sort((a, b) => a.orderIndex - b.orderIndex);
   }, [columns]);
 
 
@@ -247,18 +248,21 @@ export default function TasksPage() {
   
   const handleAddTask = useCallback(async (columnId: string, title: string) => {
     if (!activeMuralId) return;
+    setIsSubmitting(true);
     try {
         await addTask(activeMuralId, columnId, title);
         toast({ title: "Tarefa adicionada!" });
     } catch (e) {
         console.error("Error adding task:", e);
         toast({ variant: 'destructive', title: 'Erro ao adicionar tarefa' });
+    } finally {
+        setIsSubmitting(false);
     }
   }, [activeMuralId, addTask, toast]);
   
   const handleAddColumn = useCallback(async (title: string) => {
     if (!activeMuralId) return;
-    setIsSubmittingList(true);
+    setIsSubmitting(true);
     try {
         await createQuadro(activeMuralId, title);
         toast({ title: `Lista "${title}" adicionada!`});
@@ -267,7 +271,7 @@ export default function TasksPage() {
         console.error("Error adding column:", e);
         toast({ variant: 'destructive', title: 'Erro ao adicionar lista.' });
     } finally {
-        setIsSubmittingList(false);
+        setIsSubmitting(false);
     }
   }, [activeMuralId, createQuadro, toast]);
 
@@ -284,7 +288,7 @@ export default function TasksPage() {
         handleColumnDragDrop(activeMuralId, newColumnOrder);
     }
 
-    if (type === 'TASK') {
+    if (type === 'TASK' && columns) {
         const start = columns[source.droppableId];
         const finish = columns[destination.droppableId];
 
@@ -308,6 +312,77 @@ export default function TasksPage() {
                 ))}
             </div>
         </div>
+    )
+  }
+
+  const renderContent = () => {
+    if (isLoadingMuralData) {
+        return (
+             <div className="flex items-center justify-center h-full">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+             </div>
+        )
+    }
+
+    if (!activeMuralId) {
+        return (
+            <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg p-8 h-full">
+                <LayoutDashboard className="h-12 w-12 mb-4" />
+                <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu Mural</h3>
+                <p className="text-sm max-w-sm mx-auto">Nenhum mural encontrado. Comece por criar o seu primeiro mural para organizar projetos, tarefas e ideias.</p>
+            </div>
+        )
+    }
+
+    return (
+        <DragDropContext onDragEnd={onDragEnd}>
+            <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={isSubmitting}>
+              {(provided) => (
+                <div
+                  className="flex gap-4 items-start h-full py-4"
+                  {...provided.droppableProps}
+                  ref={provided.innerRef}
+                >
+                  {orderedColumns.map((col, index) => {
+                    const columnTasks = (tasks && Object.values(tasks).filter(
+                      (t) => t.boardId === col.id
+                    )) || [];
+                    return (
+                      <Draggable key={col.id} draggableId={col.id} index={index} isDragDisabled={isSubmitting}>
+                        {(provided) => (
+                          <div
+                            ref={provided.innerRef}
+                            {...provided.draggableProps}
+                            {...provided.dragHandleProps}
+                          >
+                            <TaskColumn
+                              column={col}
+                              tasks={columnTasks}
+                              onAddTask={handleAddTask}
+                              isSubmitting={isSubmitting}
+                            />
+                          </div>
+                        )}
+                      </Draggable>
+                    );
+                  })}
+                  {provided.placeholder}
+                   {isAddingList ? (
+                      <AddColumnForm onAdd={handleAddColumn} onCancel={() => setIsAddingList(false)} isAdding={isSubmitting} />
+                  ) : (
+                      <Button
+                          variant="outline"
+                          className="w-80 flex-shrink-0 justify-start h-12 bg-primary/5 hover:bg-primary/10 border-dashed"
+                          onClick={() => setIsAddingList(true)}
+                      >
+                          <Plus className="h-4 w-4 mr-2" />
+                          Adicionar uma lista
+                      </Button>
+                  )}
+                </div>
+              )}
+            </Droppable>
+          </DragDropContext>
     )
   }
 
@@ -342,7 +417,7 @@ export default function TasksPage() {
                     </div>
                     <DialogFooter>
                         <DialogClose asChild><Button variant="ghost" disabled={isSubmittingMural}>Cancelar</Button></DialogClose>
-                        <Button onClick={handleCreateMural} disabled={isSubmittingMural}>
+                        <Button onClick={handleCreateMural} disabled={isSubmittingMural || !newMuralTitle.trim()}>
                             {isSubmittingMural && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
                             {isSubmittingMural ? 'A Criar...' : 'Criar Mural'}
                         </Button>
@@ -352,65 +427,7 @@ export default function TasksPage() {
         </header>
         
         <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 -mx-4 px-4 bg-accent/20 rounded-lg">
-          {isLoadingMuralData ? (
-             <div className="flex items-center justify-center h-full">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-             </div>
-          ) : activeMuralId ? (
-            <DragDropContext onDragEnd={onDragEnd}>
-              <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN">
-                {(provided) => (
-                  <div
-                    className="flex gap-4 items-start h-full py-4"
-                    {...provided.droppableProps}
-                    ref={provided.innerRef}
-                  >
-                    {orderedColumns.map((col, index) => {
-                      const columnTasks = Object.values(tasks).filter(
-                        (t) => t.boardId === col.id
-                      );
-                      return (
-                        <Draggable key={col.id} draggableId={col.id} index={index}>
-                          {(provided) => (
-                            <div
-                              ref={provided.innerRef}
-                              {...provided.draggableProps}
-                              {...provided.dragHandleProps}
-                            >
-                              <TaskColumn
-                                column={col}
-                                tasks={columnTasks}
-                                onAddTask={handleAddTask}
-                              />
-                            </div>
-                          )}
-                        </Draggable>
-                      );
-                    })}
-                    {provided.placeholder}
-                     {isAddingList ? (
-                        <AddColumnForm onAdd={handleAddColumn} onCancel={() => setIsAddingList(false)} isAdding={isSubmittingList} />
-                    ) : (
-                        <Button
-                            variant="outline"
-                            className="w-80 flex-shrink-0 justify-start h-12 bg-primary/5 hover:bg-primary/10 border-dashed"
-                            onClick={() => setIsAddingList(true)}
-                        >
-                            <Plus className="h-4 w-4 mr-2" />
-                            Adicionar uma lista
-                        </Button>
-                    )}
-                  </div>
-                )}
-              </Droppable>
-            </DragDropContext>
-          ) : (
-            <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg p-8 h-full">
-                <LayoutDashboard className="h-12 w-12 mb-4" />
-                <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu Mural</h3>
-                <p className="text-sm max-w-sm mx-auto">Nenhum mural encontrado. Comece por criar o seu primeiro mural para organizar projetos, tarefas e ideias.</p>
-            </div>
-          )}
+          {renderContent()}
         </div>
       </div>
     </div>
