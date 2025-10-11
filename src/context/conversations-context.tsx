@@ -13,15 +13,7 @@ interface ConversationsContextType {
   totalUnreadCount: number;
 }
 
-const ConversationsContext = createContext<ConversationsContextType | undefined>(undefined);
-
-export function useConversationsContext() {
-  const context = React.useContext(ConversationsContext);
-  if (context === undefined) {
-    throw new Error('useConversationsContext must be used within a ConversationsProvider');
-  }
-  return context;
-}
+export const ConversationsContext = createContext<ConversationsContextType | undefined>(undefined);
 
 export function ConversationsProvider({ children }: { children: React.ReactNode }) {
   const { user: currentUser } = useUser();
