@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from 'react-beautiful-dnd';
 import { useTaskStore } from '@/hooks/use-task-store';
-import { Plus, UserPlus, CheckCircle, Target, Loader2, LayoutDashboard, BrainCircuit } from 'lucide-react';
+import { Plus, UserPlus, CheckCircle, Target, Loader2, LayoutDashboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -327,7 +327,7 @@ export default function TasksPage() {
             </DragDropContext>
         ) : (
             <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full">
-                <BrainCircuit className="h-12 w-12 mb-4" />
+                <LayoutDashboard className="h-12 w-12 mb-4" />
                 <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu Mural</h3>
                 <p className="text-sm max-w-sm mx-auto">Nenhum mural encontrado. Comece por criar o seu primeiro mural para organizar projetos, tarefas e ideias.</p>
             </div>
