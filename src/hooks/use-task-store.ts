@@ -14,8 +14,6 @@ import {
   updateDoc,
   runTransaction,
   setDoc,
-  getDocs,
-  limit,
   serverTimestamp,
 } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';

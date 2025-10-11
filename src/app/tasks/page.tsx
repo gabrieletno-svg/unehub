@@ -248,17 +248,15 @@ export default function TasksPage() {
   const [isAddingList, setIsAddingList] = useState(false);
   const [isSubmittingList, setIsSubmittingList] = useState(false);
   
-  // O hook agora é inicializado com o ID ativo ou null
   const { quadro, columns, tasks, isLoading, moveTask, addTask, updateTask, createQuadro, updateTaskStatus, addColumn } = useTaskStore(activeBoardId);
   
   useEffect(() => {
     setIsClient(true);
   }, []);
 
-  // Novo useEffect para encontrar o quadro inicial
   useEffect(() => {
     if (!isAuthReady || !db || !currentUser) {
-      if (isAuthReady) setIsFindingBoard(false); // Só para de procurar se o auth estiver pronto
+      if (isAuthReady) setIsFindingBoard(false);
       return;
     }
 
@@ -283,6 +281,7 @@ export default function TasksPage() {
         setIsFindingBoard(false);
       }
     };
+
     findInitialBoard();
   }, [isAuthReady, currentUser, db, toast]);
   
@@ -293,10 +292,9 @@ export default function TasksPage() {
       }
       setIsSubmittingQuadro(true);
       try {
-          // A função agora retorna o ID do novo quadro
           const newBoardId = await createQuadro(newQuadroTitle, newQuadroVisibility);
           if (newBoardId) {
-             setActiveBoardId(newBoardId); // Ativa o novo quadro
+             setActiveBoardId(newBoardId);
           }
           toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
           setNewQuadroTitle('');
