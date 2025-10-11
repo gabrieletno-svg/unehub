@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -123,7 +124,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
   }, [db, currentUser, activeMuralId]);
 
   const createMural = useCallback(async (name: string): Promise<string | null> => {
-    if (!db || !currentUser) throw new Error("Utilizador não autenticado");
+    if (!db || !currentUser || !name || !name.trim()) throw new Error("Utilizador não autenticado ou nome do mural inválido.");
     
     const muralCollectionRef = collection(db, `users/${currentUser.uid}/murais`);
     const newMuralDocRef = await addDoc(muralCollectionRef, {

@@ -206,11 +206,13 @@ export default function TasksPage() {
         try {
             const newMuralId = await createMural(newMuralName);
             if (newMuralId) {
-                setActiveMuralId(newMuralId); // Select the new mural immediately
+                setActiveMuralId(newMuralId);
+                toast({ title: 'Mural criado com sucesso!' });
+                setNewMuralName('');
+                setIsMuralModalOpen(false);
+            } else {
+                 throw new Error("Não foi possível obter o ID do novo mural.");
             }
-            toast({ title: 'Mural criado com sucesso!' });
-            setNewMuralName('');
-            setIsMuralModalOpen(false);
         } catch (error) {
             toast({ variant: 'destructive', title: 'Erro ao criar mural.', description: (error as Error).message });
         } finally {
@@ -530,4 +532,3 @@ const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose
     );
 }
 
-    
