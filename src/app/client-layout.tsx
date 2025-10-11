@@ -10,17 +10,40 @@ import { BottomBar } from '@/components/bottom-bar';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMeeting } from '@/context/meeting-context';
 import LiveKitVideoContainer from '@/components/livekit-video';
+import { Providers } from '@/components/providers';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  // O ClientLayout agora renderiza os providers condicionalmente
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+  
+  // Envolve todo o conteúdo nos providers para garantir que o contexto
+  // do Firebase esteja disponível antes de qualquer outra lógica.
+  return (
+      <Providers>
+        <AuthGate>
+          {children}
+        </AuthGate>
+      </Providers>
+  );
+};
+
+
+function AuthGate({ children }: { children: React.ReactNode }) {
   const { user: currentUser, isUserLoading: isAuthLoading, isAuthReady } = useFirebase();
   const { isInMeeting, meetingDetails, leaveMeeting } = useMeeting();
   const pathname = usePathname();
   const router = useRouter();
-  const [isClient, setIsClient] = useState(false);
-
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
 
   useEffect(() => {
     // Aguarda até que o estado de autenticação esteja pronto e verificado
@@ -38,7 +61,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }, [currentUser, isAuthReady, pathname, router]);
 
   // Enquanto a autenticação está a ser verificada (primeira vez), mostra o loader principal
-  if (!isAuthReady || !isClient) {
+  if (!isAuthReady) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -55,8 +78,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   // Se o utilizador está logado, entra no fluxo principal da aplicação
   if (currentUser) {
-    // A verificação da reunião só acontece no cliente para evitar erros de hidratação
-    if (isClient && isInMeeting && meetingDetails) {
+    if (isInMeeting && meetingDetails) {
       return (
           <LiveKitVideoContainer
             roomName={meetingDetails.roomName}
@@ -87,4 +109,4 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <Loader2 className="h-8 w-8 animate-spin text-primary" />
     </div>
   );
-};
+}
