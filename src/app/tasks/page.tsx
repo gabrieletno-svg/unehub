@@ -1,10 +1,8 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Plus, Trash2, Edit, X, Loader2, GripVertical } from 'lucide-react';
+import { Plus, LayoutDashboard, Trash2, Edit, X, Loader2, GripVertical } from 'lucide-react';
 import { useTaskStore } from '@/hooks/use-task-store';
-import { useUser } from '@/firebase';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -109,7 +107,7 @@ const TaskColumn = React.memo(({ column, tasks, index, onAddTask, onEditTask }: 
                             <h3 className="font-semibold text-foreground text-base">{column.name}</h3>
                             <span className="text-sm text-muted-foreground">{tasks.length}</span>
                         </div>
-                        <Droppable droppableId={column.id} type="TASK">
+                        <Droppable droppableId={column.id} type="TASK" isDropDisabled={Boolean(isAdding)}>
                             {(provided, snapshot) => (
                                 <div
                                     ref={provided.innerRef}
@@ -163,36 +161,32 @@ TaskColumn.displayName = 'TaskColumn';
 export default function TasksPage() {
     const [isClient, setIsClient] = useState(false);
     const [activeMuralId, setActiveMuralId] = useState<string | null>(null);
+    const { murais, columns, tasks, isLoading: isLoadingStore, createMural, createQuadro, addTask, updateTask, handleColumnDragDrop, handleTaskDragDrop } = useTaskStore(activeMuralId);
+
+    // UX States
     const [isMuralModalOpen, setIsMuralModalOpen] = useState(false);
-    const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
-    const [editingTask, setEditingTask] = useState<Tarefa | null>(null);
-    
-    // States for modal inputs
     const [newMuralName, setNewMuralName] = useState('');
     const [isCreatingMural, setIsCreatingMural] = useState(false);
+    const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+    const [editingTask, setEditingTask] = useState<Tarefa | null>(null);
 
-    // States for adding a new column
+    // New list state
     const [isAddingList, setIsAddingList] = useState(false);
     const [newListTitle, setNewListTitle] = useState('');
     const [isSubmittingList, setIsSubmittingList] = useState(false);
-
-
-    const { murais, columns, tasks, isLoading: isLoadingBoards, createMural, createQuadro, addTask, updateTask, handleColumnDragDrop, handleTaskDragDrop } = useTaskStore(activeMuralId);
-    const isLoadingMuralContent = !activeMuralId && isLoadingBoards;
-
+    
     const { toast } = useToast();
 
-    // Set client flag for hydration
+    // Hydration and initial mural selection
     useEffect(() => {
         setIsClient(true);
-        // Find initial mural
-        if (murais && Object.keys(murais).length > 0 && !activeMuralId) {
-            // Select the most recently created mural
+        if (!isLoadingStore && murais && !activeMuralId) {
             const sortedMurais = Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
-            setActiveMuralId(sortedMurais[0].id);
+            if (sortedMurais.length > 0) {
+                setActiveMuralId(sortedMurais[0].id);
+            }
         }
-    }, [murais, activeMuralId]);
-    
+    }, [isLoadingStore, murais, activeMuralId]);
 
     const handleCreateMural = async () => {
         if (!newMuralName.trim()) {
@@ -201,8 +195,8 @@ export default function TasksPage() {
         }
         setIsCreatingMural(true);
         try {
-            const newBoardId = await createMural(newMuralName);
-            setActiveMuralId(newBoardId); // CRITICAL: Set the new mural as active
+            const newMuralId = await createMural(newMuralName);
+            setActiveMuralId(newMuralId);
             toast({ title: 'Mural criado com sucesso!' });
             setNewMuralName('');
             setIsMuralModalOpen(false);
@@ -225,7 +219,7 @@ export default function TasksPage() {
         } finally {
             setIsSubmittingList(false);
         }
-    }
+    };
 
     const onDragEnd: OnDragEndResponder = useCallback(async (result) => {
         const { destination, source, type } = result;
@@ -283,12 +277,15 @@ export default function TasksPage() {
 
     if (!isClient) {
         return (
-            <div className="flex-1 p-6 space-y-4">
-                <Skeleton className="h-8 w-1/4" />
-                <div className="flex gap-4">
-                    <Skeleton className="w-[320px] h-[500px] rounded-xl" />
-                    <Skeleton className="w-[320px] h-[500px] rounded-xl" />
-                    <Skeleton className="w-[320px] h-[500px] rounded-xl" />
+            <div className="flex-1 p-6 space-y-4 h-full flex flex-col">
+                 <header className="p-4 flex justify-between items-center border-b border-border flex-shrink-0 -mx-6 px-6">
+                    <Skeleton className="h-8 w-1/4" />
+                    <Skeleton className="h-9 w-32" />
+                 </header>
+                <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-start gap-4">
+                    <Skeleton className="w-[320px] h-full rounded-xl" />
+                    <Skeleton className="w-[320px] h-full rounded-xl" />
+                    <Skeleton className="w-[320px] h-full rounded-xl" />
                 </div>
             </div>
         );
@@ -301,23 +298,18 @@ export default function TasksPage() {
             {/* Header */}
             <header className="p-4 flex justify-between items-center border-b border-border flex-shrink-0">
                 <div className="flex items-center gap-4">
-                    <h1 className="text-xl font-bold">{muralName}</h1>
-                    <select
-                        value={activeMuralId || ''}
-                        onChange={(e) => setActiveMuralId(e.target.value)}
-                        className="bg-card border border-input rounded-md px-3 py-1.5 text-sm focus:ring-primary focus:border-primary"
-                        disabled={isLoadingBoards || Object.keys(murais).length === 0}
-                    >
-                        {isLoadingBoards ? (
-                            <option>A carregar murais...</option>
-                        ) : Object.keys(murais).length > 0 ? (
-                           Object.values(murais).map(m => (
+                    <h1 className="text-xl font-bold">{murais && Object.keys(murais).length > 0 ? muralName : "Mural de Tarefas"}</h1>
+                    {murais && Object.keys(murais).length > 0 && (
+                        <select
+                            value={activeMuralId || ''}
+                            onChange={(e) => setActiveMuralId(e.target.value)}
+                            className="bg-card border border-input rounded-md px-3 py-1.5 text-sm focus:ring-primary focus:border-primary"
+                        >
+                           {Object.values(murais).map(m => (
                                <option key={m.id} value={m.id}>{m.name}</option>
-                           ))
-                        ) : (
-                            <option>Nenhum mural encontrado</option>
-                        )}
-                    </select>
+                           ))}
+                        </select>
+                    )}
                 </div>
                 <Button onClick={() => setIsMuralModalOpen(true)}>
                     <Plus className="mr-2 h-4 w-4" /> Criar Mural
@@ -326,11 +318,21 @@ export default function TasksPage() {
 
             {/* Board Content */}
             <main className="flex-1 overflow-x-auto overflow-y-hidden p-4">
-                {isLoadingMuralContent ? (
-                    <div className="flex items-center justify-center h-full">
+               {isLoadingStore ? (
+                     <div className="flex items-center justify-center h-full">
                        <Loader2 className="w-8 h-8 animate-spin text-primary" />
                     </div>
-                ) : (
+               ) : !activeMuralId ? (
+                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                        <LayoutDashboard className="w-16 h-16 mb-4" />
+                        <h3 className="text-xl font-semibold">Crie o seu primeiro mural de tarefas!</h3>
+                        <p className="max-w-md mt-2">Os murais ajudam a organizar os seus projetos. Comece por criar um para agrupar as suas listas e tarefas.</p>
+                        <Button className="mt-6" onClick={() => setIsMuralModalOpen(true)}>
+                            <Plus className="mr-2 h-4 w-4"/>
+                            Criar Primeiro Mural
+                        </Button>
+                    </div>
+               ) : (
                     <DragDropContext onDragEnd={onDragEnd}>
                         <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN">
                             {(provided) => (
@@ -377,7 +379,7 @@ export default function TasksPage() {
                             )}
                         </Droppable>
                     </DragDropContext>
-                )}
+               )}
             </main>
 
 
@@ -400,7 +402,7 @@ export default function TasksPage() {
                         <DialogClose asChild><Button variant="ghost" disabled={isCreatingMural}>Cancelar</Button></DialogClose>
                         <Button onClick={handleCreateMural} disabled={!newMuralName.trim() || isCreatingMural}>
                              {isCreatingMural && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                             {isCreatingMural ? 'A Criar...' : 'Criar'}
+                             {isCreatingMural ? 'A Criar...' : 'Criar Mural'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -501,4 +503,3 @@ const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose
         </Dialog>
     );
 }
-
