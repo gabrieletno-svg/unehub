@@ -4,7 +4,6 @@
 import { LanguageProvider } from '@/context/language-context';
 import { MeetingProvider } from '@/context/meeting-context';
 import { ThemeProvider } from '@/components/theme-provider';
-import { UneaiChatProvider } from '@/context/uneai-chat-context';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -15,9 +14,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <LanguageProvider>
         <MeetingProvider>
-           <UneaiChatProvider>
-                {children}
-            </UneaiChatProvider>
+           {children}
         </MeetingProvider>
       </LanguageProvider>
     </ThemeProvider>

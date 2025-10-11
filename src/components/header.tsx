@@ -4,7 +4,6 @@
 import {
     Folder,
     LogOut,
-    PlusSquare,
     Settings,
     User,
 } from 'lucide-react';
@@ -23,11 +22,10 @@ import { LanguageSwitcher } from '@/components/language-switcher';
 import { useAuth } from '@/context/auth-context';
 import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { usePathname, useRouter } from 'next/navigation';
-import { useState, useEffect, useContext } from 'react';
+import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-import { UneaiChatContext } from '@/context/uneai-chat-context';
 
 
 export function Header() {
@@ -35,12 +33,8 @@ export function Header() {
     const { user: currentUser } = useUser();
     const { toast } = useToast();
     const router = useRouter();
-    const pathname = usePathname();
     const [isVisible, setIsVisible] = useState(true);
     const [lastScrollY, setLastScrollY] = useState(0);
-
-    const uneaiChatContext = useContext(UneaiChatContext);
-    const isUneaiPage = pathname === '/uneai';
 
     const handleLogout = async () => {
         try {
@@ -96,12 +90,6 @@ export function Header() {
                 <Link href="/" className="hidden md:block">
                     <Image src="/logo.png" alt="UneHub Logo" width="40" height="16" className="object-contain" priority />
                 </Link>
-                {isUneaiPage && uneaiChatContext && (
-                    <Button variant="outline" size="sm" onClick={uneaiChatContext.clearChat}>
-                        <PlusSquare className="w-4 h-4 mr-2" />
-                        Nova Conversa
-                    </Button>
-                )}
             </div>
             <div className="flex items-center gap-2">
                 <LanguageSwitcher />

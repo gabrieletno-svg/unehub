@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useRef, useEffect, useCallback, useContext } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -11,8 +11,6 @@ import { chat } from '@/ai/flows/chat-flow';
 import type { ChatMessage } from '@/ai/types';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/firebase';
-import { UneaiChatContext } from '@/context/uneai-chat-context';
-
 
 const suggestionPrompts = [
     'Crie um roteiro para um vídeo do YouTube sobre as últimas tendências de IA.',
@@ -21,18 +19,8 @@ const suggestionPrompts = [
     'Faça um brainstorm de 5 nomes de produtos para uma nova marca de café.',
 ];
 
-function UneaiChatPage() {
-  const uneaiChatContext = useContext(UneaiChatContext);
-  
-  if (!uneaiChatContext) {
-    return (
-        <div className="flex h-full w-full items-center justify-center bg-background">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-    );
-  }
-
-  const { messages, setMessages } = uneaiChatContext;
+export default function UneaiPage() {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollViewportRef = useRef<HTMLDivElement>(null);
@@ -68,7 +56,7 @@ function UneaiChatPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [input, isLoading, messages, setMessages]);
+  }, [input, isLoading, messages]);
   
   const handleSuggestionClick = useCallback((prompt: string) => {
     setInput(prompt);
@@ -177,10 +165,4 @@ function UneaiChatPage() {
       </div>
     </div>
   );
-}
-
-export default function UneaiPage() {
-    return (
-        <UneaiChatPage />
-    )
 }
