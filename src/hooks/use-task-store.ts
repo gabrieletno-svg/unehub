@@ -13,12 +13,9 @@ import {
   addDoc,
   deleteDoc,
   updateDoc,
-  getDoc,
-  getDocs,
   runTransaction,
   FieldValue,
   setDoc,
-  limitToLast,
 } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import type { Task, Column, Board, ColumnId, BoardVisibility } from '@/lib/types';
@@ -37,7 +34,7 @@ type TaskStore = {
     source: { droppableId: ColumnId; index: number },
     destination: { droppableId: ColumnId; index: number }
   ) => Promise<void>;
-  createQuadro: (title: string, visibility: BoardVisibility) => Promise<void>;
+  createQuadro: (title: string, visibility: BoardVisibility) => Promise<string | null>;
   updateTaskStatus: (taskId: string, currentStatus: Task['status']) => Promise<void>;
   addColumn: (title: string) => Promise<void>;
 };
@@ -47,98 +44,62 @@ declare module 'firebase/firestore' {
     function serverTimestamp(): FieldValue;
 }
 
-export function useTaskStore(quadroId: string = 'default'): TaskStore {
+export function useTaskStore(boardId: string | null): TaskStore {
   const { firestore: db, user: currentUser, isAuthReady } = useFirebase();
   const [quadro, setQuadro] = useState<Board | null>(null);
   const [columns, setColumns] = useState<Column[]>([]);
   const [tasks, setTasks] = useState<Record<string, Task>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
-  const [activeBoardId, setActiveBoardId] = useState<string | null>(null);
 
    useEffect(() => {
-    if (!isAuthReady || !db || !currentUser) {
+    // Se não houver um ID de quadro para ouvir, limpe o estado e pare de carregar.
+    if (!isAuthReady || !db || !currentUser || !boardId) {
+      setQuadro(null);
+      setColumns([]);
+      setTasks({});
       setIsLoading(false);
       return;
     }
 
-    const findAndListenToBoard = async () => {
-        setIsLoading(true);
-        setError(null);
-        let boardIdToListen = activeBoardId;
+    setIsLoading(true);
+    setError(null);
+    
+    const unsubscribes: (() => void)[] = [];
 
-        // Se não tivermos um ID de quadro ativo, procuramos o primeiro.
-        if (!boardIdToListen) {
-            try {
-                const boardsQuery = query(
-                    collection(db, 'boards'),
-                    where('creatorId', '==', currentUser.uid),
-                    orderBy('createdAt', 'asc'),
-                    limitToLast(1)
-                );
-                const querySnapshot = await getDocs(boardsQuery);
-                if (!querySnapshot.empty) {
-                    boardIdToListen = querySnapshot.docs[0].id;
-                    setActiveBoardId(boardIdToListen);
-                } else {
-                    // Nenhum quadro encontrado, para de carregar e limpa o estado.
-                    setQuadro(null);
-                    setColumns([]);
-                    setTasks({});
-                    setIsLoading(false);
-                    return () => {}; // Retorna uma função de limpeza vazia
-                }
-            } catch (e) {
-                console.error("Error finding user board:", e);
-                setError(e as Error);
-                setIsLoading(false);
-                return () => {};
-            }
+    const quadroRef = doc(db, 'boards', boardId);
+    unsubscribes.push(onSnapshot(quadroRef, (quadroSnap) => {
+        if (quadroSnap.exists()) {
+            setQuadro({ id: quadroSnap.id, ...quadroSnap.data() } as Board);
+        } else {
+            setQuadro(null);
+            setColumns([]);
+            setTasks({});
         }
-        
-        // Se temos um boardId (encontrado ou já existente), configuramos os listeners.
-        const unsubscribes: (() => void)[] = [];
+        setIsLoading(false); // Para de carregar após obter o quadro
+    }, err => { 
+        console.error("Board listener error:", err); 
+        setError(err); 
+        setIsLoading(false); 
+    }));
+    
+    const columnsQuery = query(collection(db, 'columns'), where('boardId', '==', boardId), orderBy('order'));
+    unsubscribes.push(onSnapshot(columnsQuery, (snapshot) => {
+        const cols = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Column));
+        setColumns(cols);
+    }, (err) => { console.error("Columns listener error:",err); setError(err); }));
 
-        const quadroRef = doc(db, 'boards', boardIdToListen);
-        unsubscribes.push(onSnapshot(quadroRef, (quadroSnap) => {
-            if (quadroSnap.exists()) {
-                setQuadro({ id: quadroSnap.id, ...quadroSnap.data() } as Board);
-            } else {
-                 setQuadro(null);
-                 setColumns([]);
-                 setTasks({});
-                 setActiveBoardId(null); // Limpa o ID se o quadro for excluído
-            }
-            setIsLoading(false);
-        }, err => { console.error("Board listener error:", err); setError(err); setIsLoading(false); }));
-        
-        const columnsQuery = query(collection(db, 'columns'), where('boardId', '==', boardIdToListen), orderBy('order'));
-        unsubscribes.push(onSnapshot(columnsQuery, (snapshot) => {
-            const cols = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Column));
-            setColumns(cols);
-        }, (err) => { console.error("Columns listener error:",err); setError(err); }));
+    const tasksQuery = query(collection(db, 'tasks'), where('boardId', '==', boardId));
+    unsubscribes.push(onSnapshot(tasksQuery, (snapshot) => {
+        const newTasks = snapshot.docs.reduce((acc, doc) => {
+            acc[doc.id] = { id: doc.id, ...doc.data() } as Task;
+            return acc;
+        }, {} as Record<string, Task>);
+        setTasks(newTasks);
+    }, (err) => { console.error("Tasks listener error:",err); setError(err); }));
 
-        const tasksQuery = query(collection(db, 'tasks'), where('boardId', '==', boardIdToListen));
-        unsubscribes.push(onSnapshot(tasksQuery, (snapshot) => {
-            const newTasks = snapshot.docs.reduce((acc, doc) => {
-                acc[doc.id] = { id: doc.id, ...doc.data() } as Task;
-                return acc;
-            }, {} as Record<string, Task>);
-            setTasks(newTasks);
-        }, (err) => { console.error("Tasks listener error:",err); setError(err); }));
-
-        return () => unsubscribes.forEach(unsub => unsub());
-    };
-
-    const cleanup = findAndListenToBoard();
-
-    // Esta função de limpeza é para quando o componente é desmontado.
-    return () => {
-        cleanup.then(clean => {
-            if (clean) clean();
-        });
-    };
-  }, [db, currentUser, isAuthReady, activeBoardId]);
+    return () => unsubscribes.forEach(unsub => unsub());
+  }, [db, currentUser, isAuthReady, boardId]);
 
 
   const addColumn = async (title: string) => {
@@ -269,8 +230,9 @@ export function useTaskStore(quadroId: string = 'default'): TaskStore {
     await batch.commit();
   };
 
-  const createQuadro = async (title: string, visibility: BoardVisibility) => {
-    if (!db || !currentUser) return;
+  const createQuadro = async (title: string, visibility: BoardVisibility): Promise<string | null> => {
+    if (!db || !currentUser) return null;
+    
     const newQuadroRef = doc(collection(db, 'boards'));
     const newQuadroData: Omit<Board, 'id'> = {
         title,
@@ -280,8 +242,9 @@ export function useTaskStore(quadroId: string = 'default'): TaskStore {
         visibility,
     };
     await setDoc(newQuadroRef, newQuadroData);
-    // Ativa o novo quadro para que o useEffect o carregue
-    setActiveBoardId(newQuadroRef.id);
+    
+    // Retorna o ID para que o componente possa atualizar o seu estado
+    return newQuadroRef.id;
   }
 
   return { quadro, columns, tasks, isLoading, error, addTask, updateTask, deleteTask, moveTask, createQuadro, updateTaskStatus, addColumn };
