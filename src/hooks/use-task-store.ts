@@ -15,6 +15,8 @@ import {
   runTransaction,
   setDoc,
   serverTimestamp,
+  getDocs,
+  limit,
 } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import type { Task, Column, Board, ColumnId, BoardVisibility } from '@/lib/types';
@@ -33,31 +35,62 @@ type TaskStore = {
     source: { droppableId: ColumnId; index: number },
     destination: { droppableId: ColumnId; index: number }
   ) => Promise<void>;
-  createQuadro: (title: string, visibility: BoardVisibility) => Promise<string | null>;
+  createQuadro: (title: string, visibility: BoardVisibility) => Promise<void>;
   updateTaskStatus: (taskId: string, currentStatus: Task['status']) => Promise<void>;
   addColumn: (title: string) => Promise<void>;
 };
 
-export function useTaskStore(boardId: string | null): TaskStore {
+export function useTaskStore(): TaskStore {
   const { firestore: db, user: currentUser, isAuthReady } = useFirebase();
+  const [boardId, setBoardId] = useState<string | null>(null);
   const [quadro, setQuadro] = useState<Board | null>(null);
   const [columns, setColumns] = useState<Column[]>([]);
   const [tasks, setTasks] = useState<Record<string, Task>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
+  useEffect(() => {
+    if (!isAuthReady || !db || !currentUser) {
+      if (isAuthReady) {
+          setIsLoading(false);
+      }
+      return;
+    }
+
+    const findLatestBoard = async () => {
+        const boardsQuery = query(
+          collection(db, 'boards'),
+          where('creatorId', '==', currentUser.uid),
+          orderBy('createdAt', 'desc'),
+          limit(1)
+        );
+        const querySnapshot = await getDocs(boardsQuery);
+        if (!querySnapshot.empty) {
+          setBoardId(querySnapshot.docs[0].id);
+        } else {
+          // No boards found for user, stop loading
+          setQuadro(null);
+          setColumns([]);
+          setTasks({});
+          setIsLoading(false);
+        }
+    }
+    
+    // Only find board if no ID is set
+    if (boardId === null) {
+        setIsLoading(true);
+        findLatestBoard();
+    }
+
+  }, [isAuthReady, currentUser, db, boardId]);
+
+
    useEffect(() => {
-    if (!isAuthReady || !db || !currentUser || !boardId) {
-      setQuadro(null);
-      setColumns([]);
-      setTasks({});
-      setIsLoading(false);
+    if (!db || !boardId) {
       return;
     }
 
     setIsLoading(true);
-    setError(null);
-    
     const unsubscribes: (() => void)[] = [];
 
     const quadroRef = doc(db, 'boards', boardId);
@@ -66,8 +99,7 @@ export function useTaskStore(boardId: string | null): TaskStore {
             setQuadro({ id: quadroSnap.id, ...quadroSnap.data() } as Board);
         } else {
             setQuadro(null);
-            setColumns([]);
-            setTasks({});
+            setBoardId(null); // Board was deleted, reset to find another one
         }
         setIsLoading(false);
     }, err => { 
@@ -92,7 +124,7 @@ export function useTaskStore(boardId: string | null): TaskStore {
     }, (err) => { console.error("Tasks listener error:",err); setError(err); }));
 
     return () => unsubscribes.forEach(unsub => unsub());
-  }, [db, currentUser, isAuthReady, boardId]);
+  }, [db, boardId]);
 
 
   const addColumn = async (title: string) => {
@@ -223,8 +255,8 @@ export function useTaskStore(boardId: string | null): TaskStore {
     await batch.commit();
   };
 
-  const createQuadro = async (title: string, visibility: BoardVisibility): Promise<string | null> => {
-    if (!db || !currentUser) return null;
+  const createQuadro = async (title: string, visibility: BoardVisibility) => {
+    if (!db || !currentUser) return;
     
     const newQuadroRef = doc(collection(db, 'boards'));
     const newQuadroData: Omit<Board, 'id' | 'createdAt'> & { createdAt: any } = {
@@ -236,7 +268,9 @@ export function useTaskStore(boardId: string | null): TaskStore {
     };
     await setDoc(newQuadroRef, newQuadroData);
     
-    return newQuadroRef.id;
+    // The useEffect will pick up the new board automatically if boardId was null
+    // Or we can explicitly set it to trigger a reload.
+    setBoardId(newQuadroRef.id);
   }
 
   return { quadro, columns, tasks, isLoading, error, addTask, updateTask, deleteTask, moveTask, createQuadro, updateTaskStatus, addColumn };

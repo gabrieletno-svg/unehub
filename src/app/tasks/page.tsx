@@ -22,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { collection, query, where, orderBy, getDocs, limit } from 'firebase/firestore';
 
 
 // --- Sub-components ---
@@ -233,13 +232,11 @@ TaskColumn.displayName = 'TaskColumn';
 // --- Main Page Component ---
 
 export default function TasksPage() {
-  const { firestore: db, user: currentUser, isAuthReady } = useFirebase();
+  const { user: currentUser } = useUser();
   const { toast } = useToast();
   
   const [isClient, setIsClient] = useState(false);
-  const [isFindingBoard, setIsFindingBoard] = useState(true);
-  const [activeBoardId, setActiveBoardId] = useState<string | null>(null);
-
+  
   const [isQuadroDialogOpen, setIsQuadroDialogOpen] = useState(false);
   const [isSubmittingQuadro, setIsSubmittingQuadro] = useState(false);
   const [newQuadroTitle, setNewQuadroTitle] = useState('');
@@ -248,44 +245,12 @@ export default function TasksPage() {
   const [isAddingList, setIsAddingList] = useState(false);
   const [isSubmittingList, setIsSubmittingList] = useState(false);
   
-  // O hook agora é apenas responsável por carregar dados do boardId ativo
-  const { quadro, columns, tasks, isLoading, moveTask, addTask, updateTask, createQuadro, updateTaskStatus, addColumn } = useTaskStore(activeBoardId);
+  // O hook agora é mais simples. Ele tentará encontrar um quadro se nenhum ID for passado.
+  const { quadro, columns, tasks, isLoading, moveTask, addTask, updateTask, createQuadro, updateTaskStatus, addColumn } = useTaskStore();
   
   useEffect(() => {
     setIsClient(true);
   }, []);
-
-  // Lógica para encontrar o quadro inicial movida para o componente
-  useEffect(() => {
-    if (!isAuthReady || !db || !currentUser) {
-      if (isAuthReady) setIsFindingBoard(false);
-      return;
-    }
-
-    const findInitialBoard = async () => {
-      setIsFindingBoard(true);
-      try {
-        const boardsQuery = query(
-          collection(db, 'boards'),
-          where('creatorId', '==', currentUser.uid),
-          orderBy('createdAt', 'desc'),
-          limit(1)
-        );
-        const querySnapshot = await getDocs(boardsQuery);
-        if (!querySnapshot.empty) {
-          const firstBoard = querySnapshot.docs[0];
-          setActiveBoardId(firstBoard.id);
-        }
-      } catch (e) {
-        console.error("Error finding user board:", e);
-        toast({ variant: 'destructive', title: 'Erro ao carregar quadros.' });
-      } finally {
-        setIsFindingBoard(false);
-      }
-    };
-
-    findInitialBoard();
-  }, [isAuthReady, currentUser, db, toast]);
   
   const handleCreateQuadro = useCallback(async () => {
       if (!newQuadroTitle.trim()) {
@@ -294,16 +259,11 @@ export default function TasksPage() {
       }
       setIsSubmittingQuadro(true);
       try {
-          const newBoardId = await createQuadro(newQuadroTitle, newQuadroVisibility);
-          if (newBoardId) {
-             setActiveBoardId(newBoardId); // <<< CORREÇÃO CRÍTICA
-             toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
-             setNewQuadroTitle('');
-             setNewQuadroVisibility('private');
-             setIsQuadroDialogOpen(false);
-          } else {
-             throw new Error("A criação do quadro não retornou um ID.");
-          }
+          await createQuadro(newQuadroTitle, newQuadroVisibility);
+          toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
+          setNewQuadroTitle('');
+          setNewQuadroVisibility('private');
+          setIsQuadroDialogOpen(false);
       } catch (error) {
           console.error("Error creating quadro:", error);
           toast({ variant: 'destructive', title: 'Erro ao criar quadro.'});
@@ -382,14 +342,11 @@ export default function TasksPage() {
     };
   }, [tasks, currentUser]);
 
-  // Combined loading state
-  const isContentLoading = isLoading || isFindingBoard;
-
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
       <div className="p-4 md:p-6 lg:p-8 flex-shrink-0">
         <header className="mb-6">
-            {isContentLoading && !quadro ? (
+            {isLoading && !quadro ? (
               <Skeleton className="h-10 w-64 rounded-lg"/>
             ) : quadro ? (
               <h1 className="text-3xl font-bold text-foreground">
@@ -398,7 +355,7 @@ export default function TasksPage() {
             ) : null}
         </header>
 
-         {isClient && !isContentLoading && quadro && (
+         {isClient && !isLoading && quadro && (
             <div className="border-t border-border bg-background/95 backdrop-blur-sm py-4 mb-4">
               <div className="flex items-center gap-2 mb-4">
                 <Target className="w-6 h-6 text-primary"/>
@@ -443,7 +400,7 @@ export default function TasksPage() {
           <DragDropContext onDragEnd={onDragEnd}>
               <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 -mx-4 px-4 bg-accent/20 rounded-lg">
                   <div className="flex gap-4 items-start h-full py-4">
-                      {isContentLoading ? (
+                      {isLoading ? (
                           [1,2,3].map(i => (
                               <div key={i} className="w-80 flex-shrink-0">
                                   <Skeleton className="h-8 w-full mb-4"/>
@@ -466,7 +423,7 @@ export default function TasksPage() {
                                 />
                               );
                           })
-                      ) : !isContentLoading && quadro && orderedColumns.length === 0 ? (
+                      ) : !isLoading && quadro && orderedColumns.length === 0 ? (
                          <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full w-80 flex-shrink-0">
                             <h3 className="text-lg font-semibold text-foreground mb-4">Este quadro ainda não tem listas</h3>
                             <p className="text-sm max-w-sm mx-auto">Comece por adicionar a sua primeira lista (ex: "A Fazer").</p>
@@ -482,7 +439,7 @@ export default function TasksPage() {
                             )}
                         </div>
                       )
-                      : !isContentLoading && !quadro && (
+                      : !isLoading && !quadro && (
                         <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full w-full">
                            <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu Mural</h3>
                             <p className="text-sm max-w-sm mx-auto">Comece por criar o seu primeiro quadro para organizar projetos, tarefas e ideias.</p>
