@@ -110,6 +110,18 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
     const debouncedSearchTerm = useDebounce(searchTerm, 400);
     const { functions, isAuthReady } = useFirebase();
 
+    const handleSearch = useCallback(async (term: string) => {
+        if (!isAuthReady || !functions) return;
+        if (term.trim()) {
+            setIsSearching(true);
+            const users = await searchUsers(functions, term);
+            setSearchResults(users);
+            setIsSearching(false);
+        } else {
+            setSearchResults([]);
+        }
+    }, [functions, isAuthReady]);
+
     useEffect(() => {
         if (!open) {
             setSearchTerm('');
@@ -118,19 +130,8 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
     }, [open]);
 
     useEffect(() => {
-        const handleSearch = async () => {
-            if (!isAuthReady || !functions) return;
-            if (debouncedSearchTerm.trim()) {
-                setIsSearching(true);
-                const users = await searchUsers(functions, debouncedSearchTerm);
-                setSearchResults(users);
-                setIsSearching(false);
-            } else {
-                setSearchResults([]);
-            }
-        };
-        handleSearch();
-    }, [debouncedSearchTerm, functions, isAuthReady]);
+        handleSearch(debouncedSearchTerm);
+    }, [debouncedSearchTerm, handleSearch]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -141,14 +142,23 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                         Procure por um colaborador pelo nome ou e-mail para iniciar uma conversa.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input
-                        placeholder="Procurar por nome ou e-mail..."
-                        className="flex-1 h-11 bg-input pl-10"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+                <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        <Input
+                            placeholder="Procurar por nome ou e-mail..."
+                            className="h-11 bg-input pl-10"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                     <Button
+                        onClick={() => handleSearch(searchTerm)}
+                        disabled={isSearching || !searchTerm.trim()}
+                        className="h-11"
+                    >
+                        {isSearching ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Procurar'}
+                    </Button>
                 </div>
                 <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
                     {isSearching ? (
@@ -454,5 +464,3 @@ export default function ChatPage() {
         </div>
     );
 }
-
-    
