@@ -19,6 +19,18 @@ import type { Tarefa as Task, Quadro as Column } from '@/lib/types';
 import { useUser } from '@/firebase';
 
 
+const getStatusColor = (status: Task['status']) => {
+  switch (status) {
+    case 'done':
+      return 'border-green-500';
+    case 'in-progress':
+      return 'border-blue-500';
+    case 'todo':
+    default:
+      return 'border-yellow-500';
+  }
+};
+
 // --- Componente: Cartão de Tarefa ---
 const TaskCard = ({ task, index, onEdit }: { task: Task, index: number, onEdit: (task: Task) => void }) => {
     const { user: currentUser } = useUser();
@@ -33,36 +45,50 @@ const TaskCard = ({ task, index, onEdit }: { task: Task, index: number, onEdit: 
                     {...provided.dragHandleProps}
                     onClick={() => onEdit(task)}
                     className={cn(
-                        "bg-card/80 p-3 rounded-lg border-l-4 mb-3 cursor-pointer transition-shadow shadow-sm hover:shadow-md",
-                        snapshot.isDragging ? 'shadow-xl ring-2 ring-primary' : '',
-                        task.status === 'done' ? 'border-green-500/50 bg-card/50' :
-                        task.status === 'in-progress' ? 'border-blue-500/80' :
-                        'border-border',
+                        "bg-card p-4 rounded-lg mb-3 cursor-pointer transition-all duration-200 ease-in-out shadow-sm hover:shadow-lg hover:-translate-y-1 border-2 border-transparent",
+                        `hover:${getStatusColor(task.status)}`,
+                        snapshot.isDragging ? 'shadow-xl ring-2 ring-primary -rotate-3' : '',
                     )}
                 >
-                    <p className={cn("text-sm font-medium text-foreground break-words", task.status === 'done' && 'line-through text-muted-foreground')}>
-                        {task.title}
-                    </p>
-                    <div className="flex items-center justify-between mt-3">
-                        <div className="flex items-center space-x-2 text-xs text-muted-foreground">
+                    <div className="flex justify-between items-start">
+                        <p className={cn(
+                          "text-base font-semibold text-foreground break-words pr-2",
+                          task.status === 'done' && 'line-through text-muted-foreground'
+                        )}>
+                            {task.title}
+                        </p>
+                         <div className={cn('w-3 h-3 mt-1 rounded-full flex-shrink-0', getStatusColor(task.status).replace('border-', 'bg-'))}></div>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-4">
+                        <div className="flex items-center space-x-3 text-xs text-muted-foreground">
                             {task.dueDate && (
-                                <span className={cn("flex items-center", new Date(task.dueDate.seconds * 1000) < new Date() && task.status !== 'done' ? "text-red-500" : "")}>
-                                    <Clock className="w-3 h-3 mr-1" />
+                                <span className={cn("flex items-center gap-1", new Date(task.dueDate.seconds * 1000) < new Date() && task.status !== 'done' ? "text-destructive" : "")}>
+                                    <Clock className="w-3 h-3" />
                                     {format(new Date(task.dueDate.seconds * 1000), 'dd/MM')}
                                 </span>
                             )}
                             {task.checklist && task.checklist.length > 0 && (
-                                <span className="flex items-center">
-                                    <ListChecks className="w-3 h-3 mr-1" />
+                                <span className="flex items-center gap-1">
+                                    <ListChecks className="w-3 h-3" />
                                     {task.checklist.filter(c => c.completed).length}/{task.checklist.length}
                                 </span>
                             )}
                         </div>
                         {isAssignedToMe && (
-                             <Avatar className="h-5 w-5">
-                                <AvatarImage src={currentUser?.photoURL || ''} alt={currentUser?.displayName || 'User'} />
-                                <AvatarFallback className="text-xs">{currentUser?.displayName?.[0]}</AvatarFallback>
-                            </Avatar>
+                             <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger>
+                                        <Avatar className="h-6 w-6">
+                                            <AvatarImage src={currentUser?.photoURL || ''} alt={currentUser?.displayName || 'User'} />
+                                            <AvatarFallback className="text-xs">{currentUser?.displayName?.[0]}</AvatarFallback>
+                                        </Avatar>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Atribuído a si</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                             </TooltipProvider>
                         )}
                     </div>
                 </div>
@@ -83,12 +109,23 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask }: { colum
             setIsAddingCard(false);
         }
     };
+    
+    const getColumnIndicatorColor = (columnName: string) => {
+        const name = columnName.toLowerCase();
+        if (name.includes('fazer')) return 'bg-yellow-500';
+        if (name.includes('andamento')) return 'bg-blue-500';
+        if (name.includes('concluído')) return 'bg-green-500';
+        return 'bg-border';
+    };
 
     return (
-        <div className="w-[300px] flex-shrink-0 mx-2 rounded-xl h-full max-h-full flex flex-col bg-accent/40 shadow-md">
-            <div className="flex justify-between items-center mb-4 p-3 cursor-grab active:cursor-grabbing">
-                <h3 className="text-base font-bold text-foreground truncate">{column.name}</h3>
-                <Menu className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+        <div className="w-[320px] flex-shrink-0 mx-2.5 rounded-xl h-full max-h-full flex flex-col bg-card/60 shadow-sm">
+            <div className="flex justify-between items-center p-4 border-b border-border/80">
+                <div className="flex items-center gap-3">
+                  <div className={cn("w-2.5 h-2.5 rounded-full", getColumnIndicatorColor(column.name))}></div>
+                  <h3 className="text-lg font-bold text-foreground truncate">{column.name}</h3>
+                </div>
+                <span className="text-sm font-bold text-muted-foreground">{tasks.length}</span>
             </div>
             <Droppable droppableId={column.id} type="TASK">
                 {(provided, snapshot) => (
@@ -96,31 +133,36 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask }: { colum
                         ref={provided.innerRef}
                         {...provided.droppableProps}
                         className={cn(
-                            "flex-1 overflow-y-auto min-h-[100px] px-3 pt-1 pb-2 transition-colors",
-                            snapshot.isDraggingOver ? 'bg-primary/10' : ''
+                            "flex-1 overflow-y-auto min-h-[100px] p-4 transition-colors",
+                            snapshot.isDraggingOver ? 'bg-primary/5' : ''
                         )}
                     >
                         {tasks.map((task, index) => (
                             <TaskCard key={task.id} task={task} index={index} onEdit={onEditTask} />
                         ))}
                         {provided.placeholder}
+                         {tasks.length === 0 && !isAddingCard && (
+                            <div className="text-center text-sm text-muted-foreground py-10 px-4 border-2 border-dashed rounded-lg">
+                                Nenhuma tarefa aqui.
+                            </div>
+                        )}
                     </div>
                 )}
             </Droppable>
-            <div className="p-3 mt-auto flex-shrink-0">
+            <div className="p-3 mt-auto flex-shrink-0 border-t border-border/80">
                 {isAddingCard ? (
                     <div className="space-y-2">
                         <Textarea
                             value={newCardTitle}
                             onChange={(e) => setNewCardTitle(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleAddCard())}
-                            placeholder="Título da nova tarefa..."
-                            className="w-full p-2 border border-input bg-background rounded-md text-sm"
+                            placeholder="O que precisa ser feito?"
+                            className="w-full p-2 border-input bg-background rounded-md text-sm"
                             rows={3}
                             autoFocus
                         />
                         <div className="flex gap-2">
-                            <Button onClick={handleAddCard} className="flex-1" size="sm">Adicionar</Button>
+                            <Button onClick={handleAddCard} className="flex-1" size="sm">Adicionar Tarefa</Button>
                             <Button onClick={() => setIsAddingCard(false)} variant="ghost" size="icon"><X className="w-4 h-4" /></Button>
                         </div>
                     </div>
@@ -174,11 +216,11 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <CheckCircle className="w-6 h-6 text-primary" />
-                        <Input value={title} onChange={(e) => setTitle(e.target.value)} className="text-2xl font-bold border-0 shadow-none focus-visible:ring-0 p-0 h-auto" />
+                        <Input value={title} onChange={(e) => setTitle(e.target.value)} className="text-2xl font-bold border-0 shadow-none focus-visible:ring-0 p-0 h-auto bg-transparent" />
                     </DialogTitle>
                 </DialogHeader>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 overflow-y-auto p-1">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 overflow-y-auto p-1 pr-4 -mr-4">
                     {/* Coluna Esquerda: Descrição, Checklist, etc. */}
                     <div className="md:col-span-2 space-y-6">
                         <div>
@@ -193,7 +235,9 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
                         </div>
                         <div>
                             <h4 className="text-lg font-semibold text-foreground mb-2 flex items-center"><ListChecks className="w-5 h-5 mr-2" /> Checklist</h4>
-                            <p className="text-sm text-muted-foreground italic">Funcionalidade de Checklist em desenvolvimento...</p>
+                            <div className="p-4 rounded-lg bg-accent/50 text-center text-sm text-muted-foreground border-2 border-dashed">
+                              Funcionalidade de Checklist em desenvolvimento...
+                            </div>
                         </div>
                     </div>
 
@@ -225,13 +269,17 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
                         </div>
                          <div className="p-3 bg-accent/50 rounded-lg">
                             <h4 className="text-sm font-medium text-foreground mb-2">Etiquetas</h4>
-                             <p className="text-sm text-muted-foreground italic">Funcionalidade de Etiquetas em desenvolvimento...</p>
+                            <div className="text-center text-xs text-muted-foreground p-2 border border-dashed rounded-md">
+                               Em desenvolvimento...
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 <DialogFooter className="pt-4 border-t mt-auto">
-                    <Button variant="destructive" onClick={handleDelete}><Trash2 className="w-4 h-4 mr-2"/> Excluir</Button>
+                    <Button variant="destructive" onClick={handleDelete}><Trash2 className="w-4 h-4 mr-2"/> Excluir Tarefa</Button>
+                    <div className="flex-grow"></div>
+                    <Button variant="ghost" onClick={onClose}>Cancelar</Button>
                     <Button onClick={handleUpdate}>Salvar Alterações</Button>
                 </DialogFooter>
             </DialogContent>
@@ -239,11 +287,12 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
     );
 };
 
+
 // --- Componente Principal da Página ---
 export default function TasksPage() {
     const { toast } = useToast();
     const [activeMuralId, setActiveMuralId] = useState<string | null>(null);
-    const { murais, columns, tasks, isLoadingMurais, isLoadingMuralContent, createMural, createQuadro, addTask, updateTask, onDragEnd } = useTaskStore(activeMuralId);
+    const { murais, columns, tasks, isLoadingMurais, isLoadingMuralContent, createMural, createQuadro, addTask, updateTask, onDragEnd, deleteTask } = useTaskStore(activeMuralId);
     
     // Estados do Modal de Criação de Mural
     const [isMuralModalOpen, setIsMuralModalOpen] = useState(false);
@@ -271,14 +320,14 @@ export default function TasksPage() {
             if (newId) {
                 setActiveMuralId(newId);
                 toast({ title: "Mural criado com sucesso!" });
+                 setNewMuralName('');
+                 setIsMuralModalOpen(false);
             }
-             setIsMuralModalOpen(false);
-             setNewMuralName('');
         } catch (error: any) {
             console.error("Failed to create mural:", error);
             toast({ variant: 'destructive', title: 'Falha ao criar mural', description: error.message });
         } finally {
-            setIsCreatingMural(false); 
+           setIsCreatingMural(false);
         }
     }, [newMuralName, createMural, toast]);
 
@@ -322,8 +371,12 @@ export default function TasksPage() {
     };
 
     const handleDeleteTask = async (taskId: string) => {
-        // A lógica de deleção será chamada a partir do modal, mas a função está no store
-        console.warn("Delete action triggered for", taskId);
+       try {
+            await deleteTask(taskId);
+            toast({ title: 'Tarefa excluída.'});
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Erro ao excluir tarefa', description: error.message });
+        }
     };
 
     const handleOpenTaskModal = (task: Task) => {
@@ -337,7 +390,7 @@ export default function TasksPage() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Criar Novo Mural</DialogTitle>
-                        <DialogDescription>Dê um nome ao seu novo mural de tarefas.</DialogDescription>
+                        <DialogDescription>Dê um nome ao seu novo mural de tarefas para começar a organizar o seu trabalho.</DialogDescription>
                     </DialogHeader>
                     <div className="py-4">
                         <Input
@@ -349,7 +402,7 @@ export default function TasksPage() {
                         />
                     </div>
                     <DialogFooter>
-                        <DialogClose asChild><Button variant="ghost" disabled={isCreatingMural}>Cancelar</Button></DialogClose>
+                        <Button variant="ghost" onClick={() => setIsMuralModalOpen(false)} disabled={isCreatingMural}>Cancelar</Button>
                         <Button onClick={handleCreateMural} disabled={isCreatingMural || !newMuralName.trim()}>
                             {isCreatingMural ? <Loader className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
                             {isCreatingMural ? 'A Criar...' : 'Criar Mural'}
@@ -364,24 +417,24 @@ export default function TasksPage() {
               onClose={() => setSelectedTask(null)}
               task={selectedTask}
               onUpdate={handleUpdateTask}
-              onDelete={() => { console.log('delete')}}
+              onDelete={handleDeleteTask}
             />
 
             {/* Menu Lateral de Murais */}
             <aside className="w-64 bg-card border-r border-border flex-col p-4 shadow-xl flex-shrink-0 hidden md:flex">
-                 <h1 className="text-2xl font-bold text-primary mb-6 flex items-center"><LayoutDashboard className="w-6 h-6 mr-2" /> Murais</h1>
-                 <div className="flex-1 overflow-y-auto space-y-2 pr-2 -mr-2">
+                 <h1 className="text-2xl font-bold text-primary mb-6 flex items-center"><LayoutDashboard className="w-6 h-6 mr-3" /> Murais</h1>
+                 <div className="flex-1 overflow-y-auto space-y-1.5 pr-2 -mr-2">
                     {isLoadingMurais ? (
                         <div className="space-y-2">
-                            <div className="h-9 w-full bg-accent rounded-lg animate-pulse"></div>
-                            <div className="h-9 w-full bg-accent rounded-lg animate-pulse"></div>
+                            <div className="h-10 w-full bg-accent rounded-lg animate-pulse"></div>
+                            <div className="h-10 w-full bg-accent rounded-lg animate-pulse"></div>
                         </div>
                     ) : murais.map(mural => (
                          <button
                             key={mural.id}
                             onClick={() => setActiveMuralId(mural.id)}
-                            className={cn('w-full text-left p-3 rounded-lg transition duration-150 flex items-center truncate', 
-                                activeMuralId === mural.id ? 'bg-primary/10 text-primary font-bold border-l-4 border-primary' : 'hover:bg-accent'
+                            className={cn('w-full text-left p-3 rounded-lg transition duration-150 flex items-center truncate text-base', 
+                                activeMuralId === mural.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-accent text-foreground'
                             )}
                         >
                             {mural.name}
@@ -396,15 +449,15 @@ export default function TasksPage() {
             {/* Área Principal do Kanban */}
             <div className="flex-1 flex flex-col min-w-0">
                 <header className="bg-card p-4 border-b border-border shadow-sm flex justify-between items-center flex-shrink-0">
-                     <h2 className="text-xl font-bold text-foreground truncate">
+                     <h2 className="text-2xl font-bold text-foreground truncate">
                         {activeMuralId && murais.find(m => m.id === activeMuralId) ? murais.find(m => m.id === activeMuralId).name : 'Nenhum Mural Selecionado'}
                     </h2>
-                    <Button onClick={() => createQuadro("Nova Lista")} variant="outline" disabled={!activeMuralId}>
-                        <Plus className="w-4 h-4 mr-2" /> Adicionar outra lista
+                    <Button onClick={() => createQuadro("Nova Coluna")} variant="outline" disabled={!activeMuralId}>
+                        <Plus className="w-4 h-4 mr-2" /> Adicionar Coluna
                     </Button>
                 </header>
 
-                <main className="flex-1 overflow-x-auto p-4 flex">
+                <main className="flex-1 overflow-x-auto p-6 flex bg-background">
                     {isLoadingMurais || (activeMuralId && isLoadingMuralContent) ? (
                          <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
                              <Loader className="w-12 h-12 mb-4 animate-spin text-primary" />
@@ -418,7 +471,7 @@ export default function TasksPage() {
                         </div>
                     ) : (
                         <DragDropContext onDragEnd={onDragEnd}>
-                            <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} isCombineEnabled={false} ignoreContainerClipping={false}>
+                            <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId}>
                                 {(provided) => (
                                     <div
                                         {...provided.droppableProps}
@@ -454,5 +507,3 @@ export default function TasksPage() {
         </div>
     );
 }
-
-    
