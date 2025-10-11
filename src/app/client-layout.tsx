@@ -2,7 +2,7 @@
 'use client';
 
 import { useUser } from '@/firebase';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/sidebar';
 import { Header } from '@/components/header';
@@ -16,6 +16,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const { isInMeeting, meetingDetails, leaveMeeting } = useMeeting();
   const pathname = usePathname();
   const router = useRouter();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   useEffect(() => {
     if (isAuthLoading) {
@@ -31,7 +36,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [currentUser, isAuthLoading, pathname, router]);
 
-  if (isAuthLoading) {
+  if (isAuthLoading || !isClient) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -46,7 +51,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }
 
   if (currentUser) {
-    if (isInMeeting && meetingDetails) {
+    if (isClient && isInMeeting && meetingDetails) {
       return (
           <LiveKitVideoContainer
             roomName={meetingDetails.roomName}
