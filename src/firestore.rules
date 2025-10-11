@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Manages user profile data.
+     * @path /users/{userId}
+     * @allow (create) - User with ID 'user123' can create their profile.
+     *   request.auth.uid == 'user123'
+     *   request.resource.data.uid == 'user123'
+     * @allow (get, update, delete) - User with ID 'user123' can read/write their profile.
+     *   request.auth.uid == 'user123'
+     * @deny (create) - User with ID 'user456' cannot create a profile for 'user123'.
+     *   request.auth.uid == 'user456' && request.resource.data.uid == 'user123'
+     * @deny (get, update, delete) - User with ID 'user456' cannot read/write the profile of 'user123'.
+     *   request.auth.uid == 'user456'
+     * @principle Enforces document ownership for reads and writes and validates relational integrity.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.uid == request.auth.uid;
+      allow update: if isOwner(userId) && request.resource.data.uid == request.auth.uid;
+      allow delete: if isOwner(userId);
+    }
+
+    /**
+     * @description Manages Kanban boards.
+     * @path /boards/{boardId}
+     * @allow (get, list) - Any user can read any board.
+     * @allow (create) - User with ID 'user123' can create a board if creatorId matches.
+     *   request.auth.uid == 'user123'
+     *   request.resource.data.creatorId == 'user123'
+     * @allow (update, delete) - User with ID 'user123' can update/delete a board if they are the creator.
+     *   resource.data.creatorId == 'user123'
+     *   request.auth.uid == 'user123'
+     * @deny (create) - User with ID 'user456' cannot create a board for creator 'user123'.
+     *   request.auth.uid == 'user456' && request.resource.data.creatorId == 'user123'
+     * @deny (update, delete) - User with ID 'user456' cannot update/delete a board created by 'user123'.
+     *   resource.data.creatorId == 'user123'
+     *   request.auth.uid == 'user456'
+     * @principle Enforces public read access and owner-only writes for boards and validates relational integrity.
+     */
+    match /boards/{boardId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.creatorId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.creatorId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.creatorId == request.auth.uid;
+    }
+
+    /**
+     * @description Manages columns within Kanban boards.
+     * @path /columns/{columnId}
+     * @allow (get, list) - Any user can read any column.
+     * @allow (create) - User with ID 'user123' can create a column if the board's creatorId matches their UID.
+     *   get(/databases/$(database)/documents/boards/$(request.resource.data.boardId)).data.creatorId == request.auth.uid
+     * @allow (update, delete) - User with ID 'user123' can update/delete a column if they are the board creator.
+     *   get(/databases/$(database)/documents/boards/$(resource.data.boardId)).data.creatorId == request.auth.uid
+     * @deny (create) - User with ID 'user456' cannot create a column on a board created by 'user123'.
+     *   get(/databases/$(database)/documents/boards/$(request.resource.data.boardId)).data.creatorId == 'user123' && request.auth.uid == 'user456'
+     * @deny (update, delete) - User with ID 'user456' cannot update/delete a column on a board created by 'user123'.
+     *   get(/databases/$(database)/documents/boards/$(resource.data.boardId)).data.creatorId == 'user123' && request.auth.uid == 'user456'
+     * @principle Enforces public read access and owner-only writes for columns, validating the relationship with the board.
+     */
+    match /columns/{columnId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && isBoardOwner(request.resource.data.boardId);
+      allow update: if isSignedIn() && isBoardOwner(resource.data.boardId);
+      allow delete: if isSignedIn() && isBoardOwner(resource.data.boardId);
+    }
+
+    /**
+     * @description Manages tasks within Kanban boards.
+     * @path /tasks/{taskId}
+     * @allow (get, list) - Any user can read any task.
+     * @allow (create) - User with ID 'user123' can create a task if the board's creatorId matches their UID.
+     *   get(/databases/$(database)/documents/boards/$(request.resource.data.boardId)).data.creatorId == request.auth.uid && request.resource.data.uid == request.auth.uid
+     * @allow (update, delete) - User with ID 'user123' can update/delete a task if they are the board creator and task creator
+     *   get(/databases/$(database)/documents/boards/$(resource.data.boardId)).data.creatorId == request.auth.uid && resource.data.uid == request.auth.uid
+     * @deny (create) - User with ID 'user456' cannot create a task on a board created by 'user123'.
+     *   get(/databases/$(database)/documents/boards/$(request.resource.data.boardId)).data.creatorId == 'user123' && request.auth.uid == 'user456'
+     * @deny (update, delete) - User with ID 'user456' cannot update/delete a task on a board created by 'user123'.
+     *   get(/databases/$(database)/documents/boards/$(resource.data.boardId)).data.creatorId == 'user123' && request.auth.uid == 'user456'
+     * @principle Enforces public read access and owner-only writes for tasks, validating the relationship with the board and task creator.
+     */
+    match /tasks/{taskId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && isBoardOwner(request.resource.data.boardId) && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn() && isBoardOwner(resource.data.boardId) && resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && isBoardOwner(resource.data.boardId) && resource.data.uid == request.auth.uid;
+    }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+  function isBoardOwner(boardId) {
+      return get(/databases/$(database)/documents/boards/$(boardId)).data.creatorId == request.auth.uid;
+  }
+}

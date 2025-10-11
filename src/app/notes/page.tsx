@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -65,12 +64,17 @@ export default function NotesPage() {
   }, []);
 
   useEffect(() => {
-    if (!isAuthReady || !currentUser || !db) {
+    if (!isAuthReady) {
+        setIsLoadingNotes(true);
+        return;
+    };
+    
+    if (!currentUser || !db) {
         setIsLoadingNotes(false);
         setNotes([]);
         return;
     }
-    setIsLoadingNotes(true);
+    
     const q = query(
         collection(db, 'notes'), 
         where('uid', '==', currentUser.uid),
@@ -248,7 +252,7 @@ export default function NotesPage() {
       );
   }
 
-  if (!currentUser) {
+  if (!currentUser && isAuthReady) {
       return (
         <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8 space-y-8 h-full items-center justify-center">
             <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
