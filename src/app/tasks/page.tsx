@@ -531,4 +531,3 @@ const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose
         </Dialog>
     );
 }
-
