@@ -168,7 +168,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                             disabled={isSearching || !searchTerm.trim()}
                             className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full text-primary hover:bg-primary/10"
                         >
-                            {isSearching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                             <Send className="h-5 w-5" />
                         </Button>
                     )}
                 </div>
