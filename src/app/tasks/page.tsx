@@ -336,8 +336,8 @@ export default function TasksPage() {
             <Dialog open={isMuralModalOpen} onOpenChange={setIsMuralModalOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Criar Novo Mural de Tarefas</DialogTitle>
-                        <DialogDescription>Dê um nome ao seu novo mural para começar a organizar os seus projetos.</DialogDescription>
+                        <DialogTitle>Criar Novo Mural</DialogTitle>
+                        <DialogDescription>Dê um nome ao seu novo mural de tarefas.</DialogDescription>
                     </DialogHeader>
                     <div className="py-4">
                         <Input
@@ -351,7 +351,7 @@ export default function TasksPage() {
                     <DialogFooter>
                         <DialogClose asChild><Button variant="ghost" disabled={isCreatingMural}>Cancelar</Button></DialogClose>
                         <Button onClick={handleCreateMural} disabled={isCreatingMural || !newMuralName.trim()}>
-                            {isCreatingMural && <Loader className="w-4 h-4 mr-2 animate-spin" />}
+                            {isCreatingMural ? <Loader className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
                             {isCreatingMural ? 'A Criar...' : 'Criar Mural'}
                         </Button>
                     </DialogFooter>
@@ -454,3 +454,5 @@ export default function TasksPage() {
         </div>
     );
 }
+
+    

@@ -27,7 +27,7 @@ type ColumnMap = Record<string, Column>;
 type TaskMap = Record<string, Task>;
 
 type TaskStoreState = {
-  murais: MuralMap;
+  murais: Mural[];
   columns: ColumnMap;
   tasks: TaskMap;
   isLoadingMurais: boolean;
@@ -43,7 +43,7 @@ type TaskStoreState = {
 export function useTaskStore(activeMuralId: string | null): TaskStoreState {
   const { firestore: db, user: currentUser, isAuthReady } = useFirebase();
 
-  const [murais, setMurais] = useState<MuralMap>({});
+  const [murais, setMurais] = useState<Mural[]>([]);
   const [columns, setColumns] = useState<ColumnMap>({});
   const [tasks, setTasks] = useState<TaskMap>({});
   const [isLoadingMurais, setIsLoadingMurais] = useState(true);
@@ -62,11 +62,8 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     );
     
     const unsubscribe = onSnapshot(muraisQuery, (snapshot) => {
-        const newMurais = snapshot.docs.reduce((acc, doc) => {
-            acc[doc.id] = { id: doc.id, ...doc.data() } as Mural;
-            return acc;
-        }, {} as MuralMap);
-        setMurais(newMurais);
+        const loadedMurais = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mural));
+        setMurais(loadedMurais);
         setIsLoadingMurais(false);
     }, (error) => {
         console.error("Error listening to murais:", error);
@@ -101,7 +98,6 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         return acc;
       }, {} as ColumnMap);
       setColumns(newColumns);
-      // We set loading to false after columns are loaded, as tasks can be loaded after
       setIsLoadingMuralContent(false); 
     }, (error) => {
         console.error(`Error listening to columns for mural ${activeMuralId}:`, error);
@@ -310,3 +306,5 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     onDragEnd,
   };
 }
+
+    
