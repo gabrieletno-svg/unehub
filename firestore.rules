@@ -1,47 +1,62 @@
 /**
- * @file Firebase Security Rules for One Hub Replicator.
+ * @file Firebase Security Rules for Firestore.
  *
- * @description
- * Core Philosophy: This ruleset prioritizes data availability while maintaining a basic level of write protection. Read access is generally open, while writes are restricted to prevent unauthorized modifications. This reflects a prototyping stance that favors iteration speed with a basic level of data protection.
- *
- * Data Structure: The data is organized into two top-level collections: `replicatedContent` and `replicationLogs`.
- *
- * Key Security Decisions:
- * - Public Read Access: Both collections are publicly readable to facilitate data consumption.
- * - Limited Write Access: Write operations are restricted to prevent arbitrary modifications, but lack a clear owner or admin role, defaulting to `false`.
- * - No User Listing: There are no user-specific collections or list operations that require authentication.
- *
- * Potential Improvements:
- * - Introduce an admin role or service account for managing content and logs.
- * - Add user-specific subcollections to manage content owned by individual users.
- * - Implement rate limiting to prevent abuse of the replication service.
+ * @core_philosophy This ruleset implements a public-read, owner-write security model for ReplicatedContent and ReplicationLog collections.
+ *   It prioritizes simplicity and assumes that administrative control is handled outside of the scope of the rules. All write operations are disallowed.
+ * @data_structure The data structure consists of two top-level collections: `/replicatedContent/{replicatedContentId}` and `/replicationLogs/{replicationLogId}`.
+ *   There is no user-specific nesting.
+ * @key_security_decisions
+ *   - Public Read: All authenticated users can read all replicated content and logs.
+ *   - Restricted Writes: All write operations (create, update, delete) are explicitly denied to all users.
+ *   - No Ownership: The data model does not contain any ownership or authorization information, and access control is based solely on authentication.
+ * @denormalization_for_authorization Not applicable in this simple model as it does not include any authorization.
+ * @structural_segregation Not applicable in this simple model as it does not include any segregation of content.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows public read access to replicated content, but restricts write access.
+     * @description Allows any authenticated user to read any replicated content, but disallows all writes.
      * @path /replicatedContent/{replicatedContentId}
-     * @allow (get, list): Any user can read replicated content.
-     * @deny (create, update, delete): No user can create, update, or delete replicated content without proper authorization.
-     * @principle Allows public read access, but restricts write access.
+     * @allow (get) Read any replicated content by any authenticated user.
+     * @deny (create) No user can create replicated content.
+     * @principle Public read for authenticated users; no writes allowed.
      */
     match /replicatedContent/{replicatedContentId} {
-      allow get, list: if true;
-      allow create, update, delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if false;
     }
 
     /**
-     * @description Allows public read access to replication logs, but restricts write access.
+     * @description Allows any authenticated user to read any replication log, but disallows all writes.
      * @path /replicationLogs/{replicationLogId}
-     * @allow (get, list): Any user can read replication logs.
-     * @deny (create, update, delete): No user can create, update, or delete replication logs without proper authorization.
-     * @principle Allows public read access, but restricts write access.
+     * @allow (get) Read any replication log by any authenticated user.
+     * @deny (create) No user can create replication logs.
+     * @principle Public read for authenticated users; no writes allowed.
      */
     match /replicationLogs/{replicationLogId} {
-      allow get, list: if true;
-      allow create, update, delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if false;
     }
+
+    /**
+     * @description Catches any other documents and denies all access.
+     * @path /{document=**}
+     * @deny (get) No user can read any other documents.
+     * @deny (create) No user can create any other documents.
+     * @principle Prevents accidental open access to other parts of the database.
+     */
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+
+  /**
+   * @description Checks if the user is signed in.
+   * @returns {boolean} True if the user is signed in, false otherwise.
+   */
+  function isSignedIn() {
+    return request.auth != null;
   }
 }

@@ -1,25 +1,22 @@
-
 {
   "rules": {
+    "chats": {
+      // {channelId} is the channel name (e.g., "UID_A_UID_B")
+      "$channelId": {
+        // Allow read and write if the user is part of the channel
+        ".read": "auth != null && ($channelId.beginsWith(auth.uid + '_') || $channelId.endsWith('_' + auth.uid))",
+        ".write": "auth != null && ($channelId.beginsWith(auth.uid + '_') || $channelId.endsWith('_' + auth.uid))",
+        "messages": {
+          // Add an index for efficient querying/sorting by timestamp
+          ".indexOn": "timestamp"
+        }
+      }
+    },
+    // Keep other existing rules if any, or default to deny
     "users": {
       "$uid": {
         ".read": "auth != null",
         ".write": "auth != null && auth.uid === $uid"
-      }
-    },
-    "search_index": {
-      "$organizationId": {
-        ".read": "auth != null",
-        ".write": false
-      }
-    },
-    "chats": {
-      "$channelId": {
-        ".read": "auth != null && data.child('members').hasChild(auth.uid)",
-        ".write": "auth != null && (!data.exists() || data.child('members').hasChild(auth.uid))",
-        "messages": {
-          ".indexOn": "timestamp"
-        }
       }
     },
     "status": {
@@ -30,5 +27,3 @@
     }
   }
 }
-
-    
