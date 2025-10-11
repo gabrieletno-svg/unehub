@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Plus, LayoutDashboard, Menu, Trash2, Edit, X, Clock, User, CheckCircle, ListChecks, Loader, AlertTriangle, GripVertical, UserPlus, Calendar as CalendarIcon, Tag } from 'lucide-react';
+import { Plus, LayoutDashboard, Menu, Trash2, Edit, X, Clock, User, CheckCircle, ListChecks, Loader, AlertTriangle, GripVertical, UserPlus, Calendar as CalendarIcon, Tag, ChevronDown } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import { useTaskStore } from '@/hooks/use-task-store';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -18,6 +18,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { Tarefa as Task, Quadro as Column } from '@/lib/types';
 import { useUser } from '@/firebase';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 
 const getStatusColor = (status: Task['status']) => {
@@ -99,7 +100,7 @@ const TaskCard = ({ task, index, onEdit }: { task: Task, index: number, onEdit: 
 };
 
 // --- Componente: Coluna/Quadro ---
-const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask, onUpdateColumnName, onDeleteColumn }: { column: Column, tasks: Task[], onAddTask: (columnId: string) => void, onEditTask: (task: Task) => void, onUpdateColumnName: (columnId: string, newName: string) => void, onDeleteColumn: (columnId: string) => void }) => {
+const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask, onUpdateColumnName, onDeleteColumn }: { column: Column, tasks: Task[], onAddTask: (columnId: string, title: string) => void, onEditTask: (task: Task) => void, onUpdateColumnName: (columnId: string, newName: string) => void, onDeleteColumn: (columnId: string) => void }) => {
     const [newCardTitle, setNewCardTitle] = useState('');
     const [isAddingCard, setIsAddingCard] = useState(false);
     
@@ -110,6 +111,15 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask, onUpdateC
         if (name.includes('concluído')) return 'bg-green-500';
         return 'bg-border';
     };
+    
+    const handleAdd = () => {
+        if (newCardTitle.trim()) {
+            onAddTask(column.id, newCardTitle.trim());
+            setNewCardTitle('');
+            setIsAddingCard(false);
+        }
+    };
+
 
     return (
         <div className="w-[320px] flex-shrink-0 mx-2.5 rounded-xl h-full max-h-full flex flex-col bg-card/60 shadow-sm">
@@ -151,7 +161,7 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask, onUpdateC
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter' && !e.shiftKey) {
                                     e.preventDefault();
-                                    onAddTask(column.id);
+                                    handleAdd();
                                 }
                             }}
                             placeholder="O que precisa ser feito?"
@@ -160,7 +170,7 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask, onEditTask, onUpdateC
                             autoFocus
                         />
                         <div className="flex gap-2">
-                            <Button onClick={() => onAddTask(column.id)} className="flex-1" size="sm">Adicionar Tarefa</Button>
+                            <Button onClick={handleAdd} className="flex-1" size="sm">Adicionar Tarefa</Button>
                             <Button onClick={() => setIsAddingCard(false)} variant="ghost" size="icon"><X className="w-4 h-4" /></Button>
                         </div>
                     </div>
@@ -319,13 +329,13 @@ export default function TasksPage() {
                 setActiveMuralId(newId);
                 toast({ title: "Mural criado com sucesso!" });
             }
-            setIsMuralModalOpen(false);
-            setNewMuralName('');
         } catch (error: any) {
             console.error("Failed to create mural:", error);
             toast({ variant: 'destructive', title: 'Falha ao criar mural', description: error.message });
         } finally {
-           setIsCreatingMural(false);
+            setIsCreatingMural(false);
+            setIsMuralModalOpen(false);
+            setNewMuralName('');
         }
     }, [newMuralName, createMural, toast]);
 
@@ -350,9 +360,13 @@ export default function TasksPage() {
         return grouped;
     }, [columns, tasks]);
 
-    const handleAddTask = async (columnId: string) => {
+    const handleAddTask = async (columnId: string, taskTitle: string) => {
+        if (!taskTitle.trim()) {
+            toast({ variant: 'destructive', title: 'O título da tarefa não pode estar vazio.' });
+            return;
+        }
         try {
-            await addTask(columnId, "Nova Tarefa");
+            await addTask(columnId, taskTitle);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Erro ao adicionar tarefa', description: error.message });
         }
@@ -445,34 +459,33 @@ export default function TasksPage() {
                     </main>
                 </div>
             ) : (
-                <div className="flex h-full w-full">
-                    {/* Menu Lateral de Murais */}
-                    <aside className="w-64 bg-card border-r border-border flex-col p-4 shadow-xl flex-shrink-0 hidden md:flex">
-                         <h1 className="text-2xl font-bold text-primary mb-6 flex items-center"><LayoutDashboard className="w-6 h-6 mr-3" /> Murais</h1>
-                         <div className="flex-1 overflow-y-auto space-y-1.5 pr-2 -mr-2">
-                            {murais.map(mural => (
-                                 <button
-                                    key={mural.id}
-                                    onClick={() => setActiveMuralId(mural.id)}
-                                    className={cn('w-full text-left p-3 rounded-lg transition duration-150 flex items-center truncate text-base', 
-                                        activeMuralId === mural.id ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-accent text-foreground'
-                                    )}
-                                >
-                                    {mural.name}
-                                </button>
-                            ))}
-                         </div>
-                         <Button onClick={() => setIsMuralModalOpen(true)} className="mt-4 w-full">
-                            <Plus className="w-4 h-4 mr-2" /> Criar Mural
-                         </Button>
-                    </aside>
-
+                <div className="flex flex-col h-full w-full">
                     {/* Área Principal do Kanban */}
                     <div className="flex-1 flex flex-col min-w-0">
                         <header className="bg-card p-4 border-b border-border shadow-sm flex justify-between items-center flex-shrink-0">
-                             <h2 className="text-2xl font-bold text-foreground truncate">
-                                {activeMuralId && murais.find(m => m.id === activeMuralId) ? murais.find(m => m.id === activeMuralId).name : 'Selecione um Mural'}
-                            </h2>
+                             <div className="flex items-center gap-2">
+                                <LayoutDashboard className="w-6 h-6 text-primary" />
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" className="text-2xl font-bold text-foreground p-1 h-auto">
+                                             {activeMuralId && murais.find(m => m.id === activeMuralId) ? murais.find(m => m.id === activeMuralId)!.name : 'Selecione um Mural'}
+                                             <ChevronDown className="w-5 h-5 ml-2" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="start">
+                                        {murais.map(mural => (
+                                            <DropdownMenuItem key={mural.id} onClick={() => setActiveMuralId(mural.id)} disabled={activeMuralId === mural.id}>
+                                                {mural.name}
+                                            </DropdownMenuItem>
+                                        ))}
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onClick={() => setIsMuralModalOpen(true)}>
+                                            <Plus className="w-4 h-4 mr-2"/>
+                                            Criar Novo Mural
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                             </div>
                             <Button onClick={() => createQuadro("Nova Coluna")} variant="outline" disabled={!activeMuralId}>
                                 <Plus className="w-4 h-4 mr-2" /> Adicionar Coluna
                             </Button>
@@ -486,7 +499,7 @@ export default function TasksPage() {
                                 </div>
                             ) : (
                                 <DragDropContext onDragEnd={onDragEnd}>
-                                    <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} ignoreContainerClipping={false} isCombineEnabled={false}>
+                                    <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" ignoreContainerClipping={false} isCombineEnabled={false}>
                                         {(provided) => (
                                             <div
                                                 {...provided.droppableProps}
@@ -504,7 +517,7 @@ export default function TasksPage() {
                                                                 <TaskColumn
                                                                     column={col}
                                                                     tasks={tasksByColumn[col.id] || []}
-                                                                    onAddTask={() => handleAddTask(col.id)}
+                                                                    onAddTask={handleAddTask}
                                                                     onEditTask={handleOpenTaskModal}
                                                                     onUpdateColumnName={() => {}}
                                                                     onDeleteColumn={() => {}}

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -16,6 +15,7 @@ import {
   where,
   getDocs,
   Timestamp,
+  deleteDoc,
 } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import type { Tarefa as Task, Quadro as Column, Mural } from '@/lib/types';
@@ -36,6 +36,7 @@ type TaskStoreState = {
   createQuadro: (name: string) => Promise<void>;
   addTask: (columnId: string, taskTitle: string) => Promise<void>;
   updateTask: (taskId: string, updates: Partial<Task>) => Promise<void>;
+  deleteTask: (taskId: string) => Promise<void>;
   updateTaskStatus: (taskId: string, currentStatus: Task['status']) => Promise<void>;
   onDragEnd: OnDragEndResponder;
 };
@@ -186,13 +187,23 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
       if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não está ativo");
       const taskRef = doc(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas/${taskId}`);
       
-      const finalUpdates: Partial<Task> = { ...updates };
+      const finalUpdates: any = { ...updates };
       if (updates.dueDate && updates.dueDate instanceof Date) {
           finalUpdates.dueDate = Timestamp.fromDate(updates.dueDate);
+      } else if (updates.dueDate === undefined) {
+          finalUpdates.dueDate = null;
       }
       
       await updateDoc(taskRef, finalUpdates);
   };
+
+  const deleteTask = useCallback(async (taskId: string) => {
+    if (!db || !currentUser || !activeMuralId) throw new Error("Ação não permitida.");
+    
+    const taskRef = doc(db, `users/${currentUser.uid}/murais/${activeMuralId}/tarefas/${taskId}`);
+    await deleteDoc(taskRef);
+
+  }, [db, currentUser, activeMuralId]);
   
    const updateTaskStatus = async (taskId: string, currentStatus: Task['status']) => {
         if (!db || !currentUser || !activeMuralId) throw new Error("Utilizador ou mural não ativo.");
@@ -302,9 +313,8 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     createQuadro,
     addTask,
     updateTask,
+    deleteTask,
     updateTaskStatus,
     onDragEnd,
   };
 }
-
-    
