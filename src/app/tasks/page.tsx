@@ -248,12 +248,14 @@ export default function TasksPage() {
   const [isAddingList, setIsAddingList] = useState(false);
   const [isSubmittingList, setIsSubmittingList] = useState(false);
   
+  // O hook agora é apenas responsável por carregar dados do boardId ativo
   const { quadro, columns, tasks, isLoading, moveTask, addTask, updateTask, createQuadro, updateTaskStatus, addColumn } = useTaskStore(activeBoardId);
   
   useEffect(() => {
     setIsClient(true);
   }, []);
 
+  // Lógica para encontrar o quadro inicial movida para o componente
   useEffect(() => {
     if (!isAuthReady || !db || !currentUser) {
       if (isAuthReady) setIsFindingBoard(false);
@@ -294,12 +296,14 @@ export default function TasksPage() {
       try {
           const newBoardId = await createQuadro(newQuadroTitle, newQuadroVisibility);
           if (newBoardId) {
-             setActiveBoardId(newBoardId);
+             setActiveBoardId(newBoardId); // <<< CORREÇÃO CRÍTICA
+             toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
+             setNewQuadroTitle('');
+             setNewQuadroVisibility('private');
+             setIsQuadroDialogOpen(false);
+          } else {
+             throw new Error("A criação do quadro não retornou um ID.");
           }
-          toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
-          setNewQuadroTitle('');
-          setNewQuadroVisibility('private');
-          setIsQuadroDialogOpen(false);
       } catch (error) {
           console.error("Error creating quadro:", error);
           toast({ variant: 'destructive', title: 'Erro ao criar quadro.'});
@@ -378,6 +382,7 @@ export default function TasksPage() {
     };
   }, [tasks, currentUser]);
 
+  // Combined loading state
   const isContentLoading = isLoading || isFindingBoard;
 
   return (
@@ -448,6 +453,7 @@ export default function TasksPage() {
                           ))
                       ) : orderedColumns.length > 0 ? (
                           orderedColumns.map(col => {
+                              if (!col) return null; // Safety check
                               const columnTasks = col.taskIds.map(taskId => tasks[taskId]).filter(Boolean);
                               return (
                                 <TaskColumn 
@@ -460,7 +466,7 @@ export default function TasksPage() {
                                 />
                               );
                           })
-                      ) : !isContentLoading && quadro ? (
+                      ) : !isContentLoading && quadro && orderedColumns.length === 0 ? (
                          <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full w-80 flex-shrink-0">
                             <h3 className="text-lg font-semibold text-foreground mb-4">Este quadro ainda não tem listas</h3>
                             <p className="text-sm max-w-sm mx-auto">Comece por adicionar a sua primeira lista (ex: "A Fazer").</p>
