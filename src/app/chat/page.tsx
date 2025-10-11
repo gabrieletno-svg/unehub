@@ -123,15 +123,14 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
     }, [functions, isAuthReady]);
 
     useEffect(() => {
-        // Automatic search on debounce
         handleSearch(debouncedSearchTerm);
     }, [debouncedSearchTerm, handleSearch]);
 
-    const handleButtonClick = useCallback(() => {
-        // Manual search on button click
+    const handleButtonClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+        e.preventDefault();
         handleSearch(searchTerm);
     }, [searchTerm, handleSearch]);
-
+    
     useEffect(() => {
         if (!open) {
             setSearchTerm('');
@@ -148,23 +147,30 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                         Procure por um colaborador pelo nome ou e-mail para iniciar uma conversa.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input
-                            placeholder="Procurar por nome ou e-mail..."
-                            className="h-11 bg-input pl-10"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-                     <Button
-                        onClick={handleButtonClick}
-                        disabled={isSearching || !searchTerm.trim()}
-                        className="h-11"
-                    >
-                        {isSearching ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Procurar'}
-                    </Button>
+                 <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
+                    <Input
+                        placeholder="Procurar por nome ou e-mail..."
+                        className="h-11 bg-input pl-10 pr-12 w-full"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                         onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !isSearching && searchTerm.trim()) {
+                                handleSearch(searchTerm);
+                            }
+                        }}
+                    />
+                    {(searchTerm.trim() || isSearching) && (
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={handleButtonClick}
+                            disabled={isSearching || !searchTerm.trim()}
+                            className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full text-primary hover:bg-primary/10"
+                        >
+                            {isSearching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                        </Button>
+                    )}
                 </div>
                 <div className="mt-4 space-y-2 max-h-60 overflow-y-auto">
                     {isSearching ? (
