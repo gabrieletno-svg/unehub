@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -48,10 +49,11 @@ const TaskCard = ({ task, index, onEdit }: { task: Tarefa, index: number, onEdit
                     {...provided.dragHandleProps}
                     className={`bg-card p-3 rounded-lg border border-border/50 shadow-sm mb-3 transition-shadow ${snapshot.isDragging ? 'shadow-lg ring-2 ring-primary' : ''}`}
                     style={{ ...provided.draggableProps.style }}
+                    onClick={() => onEdit(task)}
                 >
                     <div className="flex justify-between items-start">
                         <p className="text-sm font-medium text-foreground break-words flex-1 pr-2">{task.title}</p>
-                        <Button variant="ghost" size="icon" className="w-6 h-6" onClick={() => onEdit(task)}>
+                        <Button variant="ghost" size="icon" className="w-6 h-6 flex-shrink-0">
                             <Edit className="w-3.5 h-3.5 text-muted-foreground" />
                         </Button>
                     </div>
@@ -65,7 +67,6 @@ const TaskCard = ({ task, index, onEdit }: { task: Tarefa, index: number, onEdit
                                 </div>
                             )}
                         </div>
-                        {/* Placeholder for assignee avatar */}
                     </div>
                 </div>
             )}
@@ -91,7 +92,7 @@ const TaskColumn = React.memo(({ column, tasks, index, onAddTask, onEditTask, is
     };
     
     return (
-        <Draggable draggableId={column.id} index={index}>
+        <Draggable draggableId={column.id} index={index} isDragDisabled={isAdding}>
             {(provided, snapshot) => (
                 <div
                     ref={provided.innerRef}
@@ -103,7 +104,7 @@ const TaskColumn = React.memo(({ column, tasks, index, onAddTask, onEditTask, is
                             <h3 className="font-semibold text-foreground text-base">{column.name}</h3>
                             <span className="text-sm text-muted-foreground">{tasks.length}</span>
                         </div>
-                        <Droppable droppableId={column.id} type="TASK" isDropDisabled={Boolean(isAdding)}>
+                        <Droppable droppableId={column.id} type="TASK">
                             {(provided, snapshot) => (
                                 <div
                                     ref={provided.innerRef}
@@ -158,7 +159,6 @@ export default function TasksPage() {
     const [isClient, setIsClient] = useState(false);
     const [activeMuralId, setActiveMuralId] = useState<string | null>(null);
     
-    // O hook agora é a única fonte da verdade para o conteúdo do mural
     const { 
         murais, 
         columns, 
@@ -172,7 +172,6 @@ export default function TasksPage() {
         onDragEnd 
     } = useTaskStore(activeMuralId);
 
-    // UX States
     const [isMuralModalOpen, setIsMuralModalOpen] = useState(false);
     const [newMuralName, setNewMuralName] = useState('');
     const [isCreatingMural, setIsCreatingMural] = useState(false);
@@ -180,7 +179,6 @@ export default function TasksPage() {
     const [editingTask, setEditingTask] = useState<Tarefa | null>(null);
     const [isSubmittingTask, setIsSubmittingTask] = useState(false);
 
-    // New list state
     const [isAddingList, setIsAddingList] = useState(false);
     const [newListTitle, setNewListTitle] = useState('');
     const [isSubmittingList, setIsSubmittingList] = useState(false);
@@ -191,7 +189,6 @@ export default function TasksPage() {
         setIsClient(true);
     }, []);
 
-    // Seleciona o primeiro mural quando a lista de murais é carregada
     useEffect(() => {
         if (!isLoadingMurais && !activeMuralId && murais && Object.keys(murais).length > 0) {
             const sortedMurais = Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
@@ -208,7 +205,7 @@ export default function TasksPage() {
         try {
             const newMuralId = await createMural(newMuralName);
             if (newMuralId) {
-                setActiveMuralId(newMuralId); // Define o novo mural como ativo
+                setActiveMuralId(newMuralId);
             }
             toast({ title: 'Mural criado com sucesso!' });
             setNewMuralName('');
@@ -224,7 +221,7 @@ export default function TasksPage() {
         if (!activeMuralId || !newListTitle.trim()) return;
         setIsSubmittingList(true);
         try {
-            await createQuadro(activeMuralId, newListTitle);
+            await createQuadro(newListTitle);
             setNewListTitle('');
             setIsAddingList(false);
         } catch (error) {
@@ -238,8 +235,12 @@ export default function TasksPage() {
         if (!activeMuralId) return;
         setIsSubmittingTask(true);
         try {
-            await addTask(activeMuralId, columnId, title);
-        } finally {
+            await addTask(columnId, title);
+        } catch (error) {
+            console.error("Error in handleAddTask:", error);
+            toast({ variant: "destructive", title: "Erro ao adicionar tarefa" });
+        }
+        finally {
             setIsSubmittingTask(false);
         }
     };
@@ -252,7 +253,7 @@ export default function TasksPage() {
     const handleSaveTask = async (updates: Partial<Tarefa>) => {
         if (!editingTask || !activeMuralId) return;
         try {
-            await updateTask(activeMuralId, editingTask.id, updates);
+            await updateTask(editingTask.id, updates);
             toast({ title: "Tarefa atualizada!" });
             setIsTaskModalOpen(false);
             setEditingTask(null);
@@ -277,14 +278,14 @@ export default function TasksPage() {
         }, {} as Record<string, Tarefa[]>);
     }, [tasks]);
 
-    if (!isClient || isLoadingMurais) {
+    if (!isClient) {
         return (
             <div className="flex-1 p-6 space-y-4 h-full flex flex-col">
                 <header className="p-4 flex justify-between items-center border-b border-border flex-shrink-0 -mx-6 px-6">
                     <Skeleton className="h-8 w-1/4" />
                     <Skeleton className="h-9 w-32" />
                 </header>
-                <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-start gap-4">
+                <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-start gap-4 p-4">
                     <Skeleton className="w-[320px] h-full rounded-xl" />
                     <Skeleton className="w-[320px] h-full rounded-xl" />
                     <Skeleton className="w-[320px] h-full rounded-xl" />
@@ -297,7 +298,6 @@ export default function TasksPage() {
 
     return (
         <div className="h-full flex flex-col">
-            {/* Header */}
             <header className="p-4 flex justify-between items-center border-b border-border flex-shrink-0">
                 <div className="flex items-center gap-4">
                      {murais && Object.keys(murais).length > 0 ? (
@@ -307,7 +307,7 @@ export default function TasksPage() {
                                 value={activeMuralId || ''}
                                 onChange={(e) => setActiveMuralId(e.target.value)}
                                 className="bg-card border border-input rounded-md px-3 py-1.5 text-sm focus:ring-primary focus:border-primary"
-                            >
+                           >
                             {Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)).map(m => (
                                 <option key={m.id} value={m.id}>{m.name}</option>
                             ))}
@@ -322,9 +322,8 @@ export default function TasksPage() {
                 </Button>
             </header>
 
-            {/* Board Content */}
              <main className="flex-1 overflow-x-auto overflow-y-hidden p-4">
-                {isLoadingMuralContent ? (
+                {isLoadingMurais || (isLoadingMuralContent && activeMuralId) ? (
                     <div className="flex h-full w-full items-center justify-center">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
@@ -340,7 +339,7 @@ export default function TasksPage() {
                     </div>
                ) : (
                     <DragDropContext onDragEnd={onDragEnd}>
-                        <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} isCombineEnabled={false} ignoreContainerClipping={false}>
+                        <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} isCombineEnabled={false}>
                             {(provided) => (
                                 <div
                                     {...provided.droppableProps}
@@ -353,7 +352,6 @@ export default function TasksPage() {
                                     })}
                                     {provided.placeholder}
                                     
-                                     {/* Add New List Button/Form */}
                                     <div className="w-[300px] flex-shrink-0">
                                         {isAddingList ? (
                                             <div className="bg-accent/40 p-3 rounded-xl space-y-2">
@@ -414,7 +412,6 @@ export default function TasksPage() {
                 </DialogContent>
             </Dialog>
             
-            {/* Edit Task Modal */}
             <TaskModal
                 isOpen={isTaskModalOpen}
                 onClose={() => { setIsTaskModalOpen(false); setEditingTask(null); }}
@@ -425,8 +422,6 @@ export default function TasksPage() {
     );
 }
 
-
-// --- Edit Task Modal Component ---
 const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose: () => void, task: Tarefa | null, onSave: (updates: Partial<Tarefa>) => Promise<void> }) => {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
@@ -454,7 +449,7 @@ const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose
             const newTime = dueDate ? dueDate.getTime() : undefined;
             
             if (originalTime !== newTime) {
-                updates.dueDate = dueDate as any; // Firestore irá converter para Timestamp
+                updates.dueDate = dueDate as any;
             }
             
             await onSave(updates);
@@ -516,3 +511,5 @@ const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose
         </Dialog>
     );
 }
+
+    
