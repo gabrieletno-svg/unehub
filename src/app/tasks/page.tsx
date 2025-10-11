@@ -253,12 +253,11 @@ export default function TasksPage() {
     // Estados do Modal de Detalhes da Tarefa
     const [selectedTask, setSelectedTask] = useState<Task | null>(null);
     
-    // Seleciona o primeiro mural por defeito
     useEffect(() => {
-        if (!isLoadingMurais && !activeMuralId && murais.length > 0) {
+        if (!isLoadingMurais && murais.length > 0 && !activeMuralId) {
             setActiveMuralId(murais[0].id);
         }
-    }, [isLoadingMurais, activeMuralId, murais]);
+    }, [isLoadingMurais, murais, activeMuralId]);
 
     const handleCreateMural = useCallback(async () => {
         if (!newMuralName.trim()) {
@@ -273,14 +272,12 @@ export default function TasksPage() {
                 setActiveMuralId(newId);
                 toast({ title: "Mural criado com sucesso!" });
             }
-             // Limpeza da UI após o sucesso
-            setIsMuralModalOpen(false);
-            setNewMuralName('');
+             setIsMuralModalOpen(false);
+             setNewMuralName('');
         } catch (error: any) {
             console.error("Failed to create mural:", error);
             toast({ variant: 'destructive', title: 'Falha ao criar mural', description: error.message });
         } finally {
-            // Garante que o estado de carregamento é sempre redefinido.
             setIsCreatingMural(false); 
         }
     }, [newMuralName, createMural, toast]);
@@ -310,7 +307,7 @@ export default function TasksPage() {
     const handleAddTask = async (columnId: string, taskTitle: string) => {
         try {
             await addTask(columnId, taskTitle);
-        } catch (error: any) => {
+        } catch (error: any) {
             toast({ variant: 'destructive', title: 'Erro ao adicionar tarefa', description: error.message });
         }
     };
@@ -400,7 +397,7 @@ export default function TasksPage() {
             <div className="flex-1 flex flex-col min-w-0">
                 <header className="bg-card p-4 border-b border-border shadow-sm flex justify-between items-center flex-shrink-0">
                      <h2 className="text-xl font-bold text-foreground truncate">
-                        {activeMuralId && murais[activeMuralId] ? murais[activeMuralId].name : 'Nenhum Mural Selecionado'}
+                        {activeMuralId && murais.find(m => m.id === activeMuralId) ? murais.find(m => m.id === activeMuralId).name : 'Nenhum Mural Selecionado'}
                     </h2>
                     <Button onClick={() => createQuadro("Nova Lista")} variant="outline" disabled={!activeMuralId}>
                         <Plus className="w-4 h-4 mr-2" /> Adicionar outra lista
@@ -413,7 +410,7 @@ export default function TasksPage() {
                              <Loader className="w-12 h-12 mb-4 animate-spin text-primary" />
                              <p className="text-lg font-semibold">A carregar o seu mural...</p>
                         </div>
-                    ) : !activeMuralId && Object.keys(murais).length === 0 ? (
+                    ) : !activeMuralId && murais.length === 0 ? (
                          <div className="flex flex-col items-center justify-center w-full h-full text-muted-foreground">
                              <LayoutDashboard className="w-16 h-16 mb-4" />
                              <p className="text-xl font-semibold">Crie o seu primeiro mural de tarefas!</p>
