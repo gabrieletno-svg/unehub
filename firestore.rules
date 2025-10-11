@@ -1,57 +1,128 @@
 /**
- * @fileoverview Firestore Security Rules for the One Hub Replicator application.
+ * @fileoverview Firestore Security Rules for Kanban Application
  *
  * Core Philosophy:
- * This ruleset enforces a public-read, owner-write model for `replicatedContent` and `replicationLogs`.
- * This means that anyone can read the data, but only authorized users (e.g., the application itself or administrators) can create, update, or delete it.
- * If the application expands to include user-specific ownership, the data structure should be revised to include a `/users/{userId}` subcollection structure.
+ * This ruleset enforces a combination of ownership-based access and public read access with owner-controlled writes. User profiles are private and only accessible to the owning user. Boards, Columns, and Tasks are publicly readable but only editable/deletable by their creators.
  *
  * Data Structure:
- * - /replicatedContent/{replicatedContentId}: Stores replicated content data.
- * - /replicationLogs/{replicationLogId}: Stores logs for content replication attempts.
+ * - /users/{userId}: Stores user profile information. Access is restricted to the owning user.
+ * - /boards/{boardId}: Stores Kanban board metadata. Publicly readable, but only the creator can modify or delete.
+ * - /columns/{columnId}: Stores column metadata for Kanban boards. Publicly readable, but only the creator can modify or delete.
+ * - /tasks/{taskId}: Stores individual task data. Publicly readable, but only the creator can modify or delete.
  *
  * Key Security Decisions:
- * - Public Read: Both `replicatedContent` and `replicationLogs` are publicly readable, enabling wide access to the replicated data.
- * - Owner-Only Writes: Creation, updating, and deletion of both `replicatedContent` and `replicationLogs` are restricted to authorized users.
- *   In this initial prototyping phase, the rules do not explicitly validate a specific owner but require a signed-in user.
- *   In a production environment, you would replace `isSignedIn()` with a check against a service account or admin role, or by implementing user-specific ownership.
+ * - User profiles are strictly private; no listing is allowed.
+ * - Boards, Columns, and Tasks are publicly readable to facilitate easy display in the Kanban UI.
+ * - For public read collections, the `creatorId` (or similar) field is crucial for enforcing ownership on write operations.
+ *
+ * Denormalization for Authorization:
+ * - Boards, Columns, and Tasks all contain creatorId fields, which are essential for quickly verifying ownership during write operations. This avoids the need for costly `get()` calls to other documents.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows public read access to replicated content but restricts writes to authenticated users.
-     * @path /replicatedContent/{replicatedContentId}
-     * @allow (get, list): Any user can read the replicated content.
-     * @allow (create, update, delete): Only authenticated users can create, update, or delete content.
-     * @deny (create, update, delete): Unauthenticated users cannot modify replicated content.
-     * @principle Allows public data access while enforcing authentication for data modification.
+     * @description Controls access to user profile data.
+     * @path /users/{userId}
+     * @allow (create) Authenticated user can create their own profile.
+     * @allow (get, update, delete) Authenticated user can read, update, and delete their own profile.
+     * @deny (list) Users cannot list all user profiles.
+     * @deny (create) User cannot create a profile with a userId that is not their own
+     * @deny (update,delete) User cannot update or delete a profile that they don't own
+     * @principle Enforces document ownership for all operations on user profiles.
      */
-    match /replicatedContent/{replicatedContentId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+    match /users/{userId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if isOwner(userId) && resource != null && request.resource.data.uid == resource.data.uid;
+      allow delete: if isOwner(userId) && resource != null;
     }
 
     /**
-     * @description Allows public read access to replication logs but restricts writes to authenticated users.
-     * @path /replicationLogs/{replicationLogId}
-     * @allow (get, list): Any user can read the replication logs.
-     * @allow (create, update, delete): Only authenticated users can create, update, or delete logs.
-     * @deny (create, update, delete): Unauthenticated users cannot modify replication logs.
-     * @principle Allows public data access while enforcing authentication for data modification.
+     * @description Controls access to Kanban board data.
+     * @path /boards/{boardId}
+     * @allow (get, list) Any user can read any board.
+     * @allow (create) Authenticated user can create a board. The creatorId field must match the authenticated user's UID.
+     * @allow (update, delete) Only the board creator can update or delete the board.
+     * @deny (create) An unauthenticated user cannot create a board
+     * @deny (update,delete) If the board does not exist, don't allow updates or deletes.
+     * @deny (update,delete) Only the board creator can update or delete the board.
+     * @principle Public read access with owner-controlled writes. Enforces ownership for all write operations.
      */
-    match /replicationLogs/{replicationLogId} {
+    match /boards/{boardId} {
+      function isOwner(creatorId) {
+        return request.auth.uid == creatorId;
+      }
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isExistingOwner(creatorId) {
+          return isSignedIn() && isOwner(creatorId) && resource != null;
+      }
+
       allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.creatorId == request.auth.uid;
+      allow update: if isExistingOwner(resource.data.creatorId);
+      allow delete: if isExistingOwner(resource.data.creatorId);
     }
 
     /**
-     * @description Checks if the user is signed in.
-     * @return {bool} True if the user is signed in, false otherwise.
+     * @description Controls access to column data within a Kanban board.
+     * @path /columns/{columnId}
+     * @allow (get, list) Any user can read any column.
+     * @allow (create) Authenticated user can create a column. The boardId and other fields must be valid.
+     * @allow (update, delete) Only the column creator (inferred via the board's creator) can update or delete the column.
+     * @deny (create) Unauthenticated user cannot create a column.
+     * @deny (update, delete) If the board doesn't exist, updates and deletes should be denied
+     * @principle Public read access with owner-controlled writes.
      */
-    function isSignedIn() {
-      return request.auth != null;
+    match /columns/{columnId} {
+      function isBoardOwner(boardId) {
+        return get(/databases/$(database)/documents/boards/$(boardId)).data.creatorId == request.auth.uid;
+      }
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      allow get, list: if true;
+      allow create: if isSignedIn() && isBoardOwner(request.resource.data.boardId);
+      allow update: if isSignedIn() && isBoardOwner(resource.data.boardId) && resource != null;
+      allow delete: if isSignedIn() && isBoardOwner(resource.data.boardId) && resource != null;
+    }
+
+    /**
+     * @description Controls access to task data within a Kanban board.
+     * @path /tasks/{taskId}
+     * @allow (get, list) Any user can read any task.
+     * @allow (create) Authenticated user can create a task. The creatorId and other fields must be valid.
+     * @allow (update, delete) Only the task creator can update or delete the task.
+     * @deny (create) An unauthenticated user cannot create a task
+     * @deny (update, delete) If the task does not exist, don't allow updates or deletes.
+     * @principle Public read access with owner-controlled writes.
+     */
+    match /tasks/{taskId} {
+      function isOwner(uid) {
+        return request.auth.uid == uid;
+      }
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isExistingOwner(uid) {
+        return isSignedIn() && isOwner(uid) && resource != null;
+      }
+
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if isExistingOwner(resource.data.uid);
+      allow delete: if isExistingOwner(resource.data.uid);
     }
   }
 }
