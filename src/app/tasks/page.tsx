@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from 'react-beautiful-dnd';
 import { useTaskStore } from '@/hooks/use-task-store';
-import { Plus, UserPlus, CheckCircle, Target, Loader2, LayoutDashboard } from 'lucide-react';
+import { Plus, LayoutDashboard, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -14,12 +14,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { useUser } from '@/firebase';
 
 // --- Sub-components ---
 
 const TaskCard = React.memo(({ task, index, isDragDisabled }: { task: Task; index: number, isDragDisabled: boolean }) => {
-  const { user: currentUser } = useUser();
   if (!task) return null;
 
   return (
@@ -140,49 +138,11 @@ const TaskColumn = React.memo(({ column, tasks, onAddTask, isSubmitting }: { col
 });
 TaskColumn.displayName = 'TaskColumn';
 
-const AddColumnForm = ({ onAdd, onCancel, isAdding }: { onAdd: (title: string) => void, onCancel: () => void, isAdding: boolean }) => {
-    const [title, setTitle] = useState('');
-    const inputRef = React.useRef<HTMLInputElement>(null);
-
-    useEffect(() => {
-        inputRef.current?.focus();
-    }, []);
-
-    const handleAdd = () => {
-        if (title.trim()) {
-            onAdd(title.trim());
-            setTitle('');
-        }
-    };
-
-    return (
-        <div className="w-80 flex-shrink-0 bg-accent/40 rounded-xl p-3 space-y-2">
-            <Input
-                ref={inputRef}
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                placeholder="Insira o título da lista..."
-                className="bg-card"
-                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAdd())}
-                onBlur={onCancel}
-                disabled={isAdding}
-            />
-            <div className="flex items-center gap-2">
-                <Button onClick={handleAdd} size="sm" disabled={isAdding || !title.trim()}>
-                    {isAdding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Adicionar Lista
-                </Button>
-                <Button variant="ghost" size="sm" onClick={onCancel} disabled={isAdding}>Cancelar</Button>
-            </div>
-        </div>
-    );
-};
-
-
 // --- Main Page Component ---
 
 export default function TasksPage() {
   const { toast } = useToast();
+  
   const [activeMuralId, setActiveMuralId] = useState<string | null>(null);
 
   const {
@@ -203,14 +163,12 @@ export default function TasksPage() {
   const [isSubmittingMural, setIsSubmittingMural] = useState(false);
   const [newMuralTitle, setNewMuralTitle] = useState('');
 
-  const [isAddingList, setIsAddingList] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
-    // Find initial mural, ensuring murais object exists
+    // Logic to set the initial active mural if none is selected
     if (murais && Object.keys(murais).length > 0 && !activeMuralId) {
-        // Select the most recently created mural
         const sortedMurais = Object.values(murais).sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis());
         if (sortedMurais.length > 0) {
             setActiveMuralId(sortedMurais[0].id);
@@ -234,7 +192,7 @@ export default function TasksPage() {
       setIsSubmittingMural(true);
       try {
           const newId = await createMural(newMuralTitle);
-          setActiveMuralId(newId); // Set the new mural as active
+          setActiveMuralId(newId);
           toast({ title: `Mural "${newMuralTitle}" criado com sucesso!`});
           setNewMuralTitle('');
           setIsMuralDialogOpen(false);
@@ -266,7 +224,6 @@ export default function TasksPage() {
     try {
         await createQuadro(activeMuralId, title);
         toast({ title: `Lista "${title}" adicionada!`});
-        setIsAddingList(false);
     } catch (e) {
         console.error("Error adding column:", e);
         toast({ variant: 'destructive', title: 'Erro ao adicionar lista.' });
@@ -328,7 +285,7 @@ export default function TasksPage() {
         return (
             <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg p-8 h-full">
                 <LayoutDashboard className="h-12 w-12 mb-4" />
-                <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu Mural</h3>
+                <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu Mural de Tarefas</h3>
                 <p className="text-sm max-w-sm mx-auto">Nenhum mural encontrado. Comece por criar o seu primeiro mural para organizar projetos, tarefas e ideias.</p>
             </div>
         )
@@ -346,7 +303,7 @@ export default function TasksPage() {
                   {orderedColumns.map((col, index) => {
                     const columnTasks = (tasks && Object.values(tasks).filter(
                       (t) => t.boardId === col.id
-                    )) || [];
+                    ).sort((a, b) => a.orderIndex - b.orderIndex)) || [];
                     return (
                       <Draggable key={col.id} draggableId={col.id} index={index} isDragDisabled={isSubmitting}>
                         {(provided) => (
@@ -367,18 +324,6 @@ export default function TasksPage() {
                     );
                   })}
                   {provided.placeholder}
-                   {isAddingList ? (
-                      <AddColumnForm onAdd={handleAddColumn} onCancel={() => setIsAddingList(false)} isAdding={isSubmitting} />
-                  ) : (
-                      <Button
-                          variant="outline"
-                          className="w-80 flex-shrink-0 justify-start h-12 bg-primary/5 hover:bg-primary/10 border-dashed"
-                          onClick={() => setIsAddingList(true)}
-                      >
-                          <Plus className="h-4 w-4 mr-2" />
-                          Adicionar uma lista
-                      </Button>
-                  )}
                 </div>
               )}
             </Droppable>
