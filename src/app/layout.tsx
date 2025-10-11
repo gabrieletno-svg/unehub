@@ -1,17 +1,8 @@
-
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import ClientLayout from './client-layout';
 import '@livekit/components-styles';
-
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-inter',
-});
 
 export const metadata: Metadata = {
   title: 'Une Hub',
@@ -24,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
+    <html lang="pt-BR" suppressHydrationWarning>
       <body className="font-body antialiased">
         {/* ClientLayout agora controla os providers internos */}
         <ClientLayout>{children}</ClientLayout>

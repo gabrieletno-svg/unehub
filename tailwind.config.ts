@@ -10,8 +10,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['var(--font-inter)', 'sans-serif'],
-        headline: ['var(--font-inter)', 'sans-serif'],
+        body: ['"Geist Sans"', 'sans-serif'],
+        headline: ['"Geist Sans"', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {
