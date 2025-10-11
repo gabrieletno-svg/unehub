@@ -122,6 +122,11 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
         }
     }, [functions, isAuthReady]);
 
+    const handleButtonClick = useCallback(() => {
+        // Trigger search immediately on button click, bypassing debounce
+        handleSearch(searchTerm);
+    }, [searchTerm, handleSearch]);
+
     useEffect(() => {
         if (!open) {
             setSearchTerm('');
@@ -153,7 +158,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                         />
                     </div>
                      <Button
-                        onClick={() => handleSearch(searchTerm)}
+                        onClick={handleButtonClick}
                         disabled={isSearching || !searchTerm.trim()}
                         className="h-11"
                     >
@@ -192,7 +197,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
 // --- Main Chat Page Component ---
 
 export default function ChatPage() {
-    const { user: currentUser, isAuthReady, firestore: db, rtdb, userError } = useFirebase();
+    const { user: currentUser, isAuthReady, firestore: db, rtdb, userError, functions } = useFirebase();
     const { conversations, isLoading: isLoadingConversations } = useConversations();
     const { toast } = useToast();
     
@@ -203,7 +208,7 @@ export default function ChatPage() {
     const [isSearchOpen, setIsSearchOpen] = useState(false);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const messagesListenerUnsubscribeRef = useRef<() => void | null>(null);
+    const messagesListenerUnsubscribeRef = useRef<(() => void) | null>(null);
     
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
