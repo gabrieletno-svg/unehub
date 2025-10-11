@@ -29,8 +29,9 @@ type TaskStoreState = {
   murais: MuralMap;
   columns: ColumnMap;
   tasks: TaskMap;
-  isLoading: boolean;
-  createMural: (name: string) => Promise<void>;
+  isLoadingMurais: boolean;
+  isLoadingMuralContent: boolean;
+  createMural: (name: string) => Promise<string | null>;
   createQuadro: (muralId: string, name: string) => Promise<void>;
   addTask: (muralId: string, columnId: string, taskTitle: string) => Promise<void>;
   updateTask: (muralId: string, taskId: string, updates: Partial<Task>) => Promise<void>;
@@ -44,22 +45,16 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
   const [murais, setMurais] = useState<MuralMap>({});
   const [columns, setColumns] = useState<ColumnMap>({});
   const [tasks, setTasks] = useState<TaskMap>({});
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMurais, setIsLoadingMurais] = useState(true);
+  const [isLoadingMuralContent, setIsLoadingMuralContent] = useState(false);
 
+  // Efeito para carregar os murais do utilizador
   useEffect(() => {
     if (!isAuthReady || !db || !currentUser) {
-      if (!isAuthReady) {
-          setIsLoading(true);
-      } else {
-          setIsLoading(false);
-          setMurais({});
-          setColumns({});
-          setTasks({});
-      }
+      setIsLoadingMurais(true);
       return;
     }
 
-    setIsLoading(true);
     const muraisQuery = query(
         collection(db, `users/${currentUser.uid}/murais`),
         orderBy('createdAt', 'desc')
@@ -71,21 +66,26 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
             return acc;
         }, {} as MuralMap);
         setMurais(newMurais);
-        setIsLoading(false);
+        setIsLoadingMurais(false);
     }, (error) => {
         console.error("Error listening to murais:", error);
-        setIsLoading(false);
+        setIsLoadingMurais(false);
     });
 
     return () => unsubscribe();
   }, [isAuthReady, currentUser, db]);
 
+  // Efeito para carregar o conteúdo (quadros e tarefas) do mural ativo
   useEffect(() => {
+    // Só executa se houver um mural ativo e o Firebase estiver pronto
     if (!activeMuralId || !db || !currentUser) {
       setColumns({});
       setTasks({});
+      setIsLoadingMuralContent(false);
       return;
     }
+
+    setIsLoadingMuralContent(true);
 
     const columnsQuery = query(
       collection(db, `users/${currentUser.uid}/murais/${activeMuralId}/quadros`),
@@ -101,8 +101,11 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         return acc;
       }, {} as ColumnMap);
       setColumns(newColumns);
+      // Considera o carregamento concluído quando ambos os listeners retornam
+      if(isLoadingMuralContent) setIsLoadingMuralContent(false);
     }, (error) => {
         console.error(`Error listening to columns for mural ${activeMuralId}:`, error);
+        setIsLoadingMuralContent(false);
     });
 
     const unsubTasks = onSnapshot(tasksQuery, (snapshot) => {
@@ -111,8 +114,10 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         return acc;
       }, {} as TaskMap);
       setTasks(newTasks);
+      if(isLoadingMuralContent) setIsLoadingMuralContent(false);
     }, (error) => {
         console.error(`Error listening to tasks for mural ${activeMuralId}:`, error);
+        setIsLoadingMuralContent(false);
     });
 
     return () => {
@@ -121,8 +126,9 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     };
   }, [db, currentUser, activeMuralId]);
 
-  const createMural = useCallback(async (name: string): Promise<void> => {
+  const createMural = useCallback(async (name: string): Promise<string | null> => {
     if (!db || !currentUser) throw new Error("Utilizador não autenticado");
+    
     const muralCollection = collection(db, `users/${currentUser.uid}/murais`);
     const newMuralDocRef = await addDoc(muralCollection, {
         name,
@@ -141,6 +147,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         });
     });
     await batch.commit();
+    return newMuralDocRef.id;
   }, [db, currentUser]);
   
   const createQuadro = async (muralId: string, name: string) => {
@@ -179,13 +186,14 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
   const updateTask = async (muralId: string, taskId: string, updates: Partial<Task>) => {
       if (!db || !currentUser) throw new Error("Utilizador não autenticado");
       const taskRef = doc(db, `users/${currentUser.uid}/murais/${muralId}/tarefas/${taskId}`);
-      const newUpdates: Partial<Task> = { ...updates };
-      if (updates.dueDate === null) {
-        newUpdates.dueDate = null;
-      } else if (updates.dueDate) {
-        newUpdates.dueDate = Timestamp.fromDate(updates.dueDate as unknown as Date);
+      
+      // Converte Date para Timestamp do Firestore se necessário
+      const finalUpdates = { ...updates };
+      if (updates.dueDate) {
+          finalUpdates.dueDate = Timestamp.fromDate(updates.dueDate as unknown as Date);
       }
-      await updateDoc(taskRef, newUpdates);
+      
+      await updateDoc(taskRef, finalUpdates);
   };
   
    const updateTaskStatus = async (taskId: string, currentStatus: Task['status']) => {
@@ -283,7 +291,8 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     murais,
     columns,
     tasks,
-    isLoading,
+    isLoadingMurais,
+    isLoadingMuralContent,
     createMural,
     createQuadro,
     addTask,

@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Plus, LayoutDashboard, Trash2, Edit, X, Loader2, GripVertical } from 'lucide-react';
+import { Plus, LayoutDashboard, Trash2, Edit, X, Loader2 } from 'lucide-react';
 import { useTaskStore } from '@/hooks/use-task-store';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -157,7 +157,20 @@ TaskColumn.displayName = 'TaskColumn';
 export default function TasksPage() {
     const [isClient, setIsClient] = useState(false);
     const [activeMuralId, setActiveMuralId] = useState<string | null>(null);
-    const { murais, columns, tasks, isLoading, createMural, createQuadro, addTask, updateTask, onDragEnd } = useTaskStore(activeMuralId);
+    
+    // O hook agora é a única fonte da verdade para o conteúdo do mural
+    const { 
+        murais, 
+        columns, 
+        tasks, 
+        isLoadingMurais,
+        isLoadingMuralContent,
+        createMural, 
+        createQuadro, 
+        addTask, 
+        updateTask, 
+        onDragEnd 
+    } = useTaskStore(activeMuralId);
 
     // UX States
     const [isMuralModalOpen, setIsMuralModalOpen] = useState(false);
@@ -174,24 +187,17 @@ export default function TasksPage() {
     
     const { toast } = useToast();
 
-    // Hydration and initial mural selection
     useEffect(() => {
         setIsClient(true);
-        if (isLoading) return; // Wait until loading is false
+    }, []);
 
-        // This effect runs when the list of murais changes.
-        // It's responsible for selecting a mural automatically.
-        if (murais && Object.keys(murais).length > 0 && !activeMuralId) {
-            // If there's no active mural, select the most recent one.
+    // Seleciona o primeiro mural quando a lista de murais é carregada
+    useEffect(() => {
+        if (!isLoadingMurais && !activeMuralId && murais && Object.keys(murais).length > 0) {
             const sortedMurais = Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
-            if (sortedMurais.length > 0) {
-                setActiveMuralId(sortedMurais[0].id);
-            }
-        } else if (!murais || Object.keys(murais).length === 0) {
-            // If there are no murais, ensure no mural is selected.
-            setActiveMuralId(null);
+            setActiveMuralId(sortedMurais[0].id);
         }
-    }, [isLoading, murais, activeMuralId]);
+    }, [murais, isLoadingMurais, activeMuralId]);
 
     const handleCreateMural = async () => {
         if (!newMuralName.trim()) {
@@ -200,9 +206,10 @@ export default function TasksPage() {
         }
         setIsCreatingMural(true);
         try {
-            // The createMural function is now fully reactive.
-            // We don't need the returned ID. The useEffect above will handle selection.
-            await createMural(newMuralName);
+            const newMuralId = await createMural(newMuralName);
+            if (newMuralId) {
+                setActiveMuralId(newMuralId); // Define o novo mural como ativo
+            }
             toast({ title: 'Mural criado com sucesso!' });
             setNewMuralName('');
             setIsMuralModalOpen(false);
@@ -228,11 +235,10 @@ export default function TasksPage() {
     };
 
     const handleAddTask = async (columnId: string, title: string) => {
+        if (!activeMuralId) return;
         setIsSubmittingTask(true);
         try {
-            if (activeMuralId) {
-                await addTask(activeMuralId, columnId, title);
-            }
+            await addTask(activeMuralId, columnId, title);
         } finally {
             setIsSubmittingTask(false);
         }
@@ -271,7 +277,7 @@ export default function TasksPage() {
         }, {} as Record<string, Tarefa[]>);
     }, [tasks]);
 
-    if (!isClient || isLoading) {
+    if (!isClient || isLoadingMurais) {
         return (
             <div className="flex-1 p-6 space-y-4 h-full flex flex-col">
                 <header className="p-4 flex justify-between items-center border-b border-border flex-shrink-0 -mx-6 px-6">
@@ -318,7 +324,11 @@ export default function TasksPage() {
 
             {/* Board Content */}
              <main className="flex-1 overflow-x-auto overflow-y-hidden p-4">
-                {!activeMuralId ? (
+                {isLoadingMuralContent ? (
+                    <div className="flex h-full w-full items-center justify-center">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : !activeMuralId ? (
                     <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
                         <LayoutDashboard className="w-16 h-16 mb-4" />
                         <h3 className="text-xl font-semibold">Crie o seu primeiro mural de tarefas!</h3>
@@ -435,15 +445,22 @@ const TaskModal = ({ isOpen, onClose, task, onSave }: { isOpen: boolean, onClose
 
     const handleSaveChanges = async () => {
         setIsSaving(true);
-        const updates: Partial<Tarefa> = {};
-        if (title !== task.title) updates.title = title;
-        if (description !== (task.description || '')) updates.description = description;
-        if (dueDate?.getTime() !== task.dueDate?.toDate().getTime()) {
-             updates.dueDate = dueDate ? { toDate: () => dueDate, toMillis: () => dueDate.getTime() } as any : null;
+        try {
+            const updates: Partial<Tarefa> = {};
+            if (title !== task.title) updates.title = title;
+            if (description !== (task.description || '')) updates.description = description;
+            
+            const originalTime = task.dueDate ? task.dueDate.toDate().getTime() : undefined;
+            const newTime = dueDate ? dueDate.getTime() : undefined;
+            
+            if (originalTime !== newTime) {
+                updates.dueDate = dueDate as any; // Firestore irá converter para Timestamp
+            }
+            
+            await onSave(updates);
+        } finally {
+            setIsSaving(false);
         }
-        
-        await onSave(updates);
-        setIsSaving(false);
     };
 
     return (
