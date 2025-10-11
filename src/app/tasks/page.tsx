@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -291,7 +292,7 @@ export default function TasksPage() {
         );
     }
     
-    const muralName = murais && activeMuralId ? murais[activeMuralId]?.name : 'Carregando...';
+    const muralName = murais && activeMuralId && murais[activeMuralId] ? murais[activeMuralId]?.name : 'Carregando...';
 
     return (
         <div className="h-full flex flex-col">
@@ -306,7 +307,7 @@ export default function TasksPage() {
                                 onChange={(e) => setActiveMuralId(e.target.value)}
                                 className="bg-card border border-input rounded-md px-3 py-1.5 text-sm focus:ring-primary focus:border-primary"
                             >
-                            {Object.values(murais).map(m => (
+                            {Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)).map(m => (
                                 <option key={m.id} value={m.id}>{m.name}</option>
                             ))}
                             </select>
@@ -338,7 +339,7 @@ export default function TasksPage() {
                     </div>
                ) : (
                     <DragDropContext onDragEnd={onDragEnd}>
-                        <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId}>
+                        <Droppable droppableId="all-columns" direction="horizontal" type="COLUMN" isDropDisabled={!activeMuralId} isCombineEnabled={false}>
                             {(provided) => (
                                 <div
                                     {...provided.droppableProps}
