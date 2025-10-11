@@ -18,6 +18,8 @@ import {
 } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import type { Tarefa as Task, Quadro as Column, Mural } from '@/lib/types';
+import { type OnDragEndResponder } from 'react-beautiful-dnd';
+
 
 type MuralMap = Record<string, Mural>;
 type ColumnMap = Record<string, Column>;
@@ -28,12 +30,12 @@ type TaskStoreState = {
   columns: ColumnMap;
   tasks: TaskMap;
   isLoading: boolean;
-  createMural: (name: string) => Promise<string>;
+  createMural: (name: string) => Promise<void>;
   createQuadro: (muralId: string, name: string) => Promise<void>;
   addTask: (muralId: string, columnId: string, taskTitle: string) => Promise<void>;
   updateTask: (muralId: string, taskId: string, updates: Partial<Task>) => Promise<void>;
   updateTaskStatus: (taskId: string, currentStatus: Task['status']) => Promise<void>;
-  onDragEnd: (result: any) => Promise<void>;
+  onDragEnd: OnDragEndResponder;
 };
 
 export function useTaskStore(activeMuralId: string | null): TaskStoreState {
@@ -46,7 +48,14 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
 
   useEffect(() => {
     if (!isAuthReady || !db || !currentUser) {
-      if (isAuthReady) setIsLoading(false);
+      if (!isAuthReady) {
+          setIsLoading(true);
+      } else {
+          setIsLoading(false);
+          setMurais({});
+          setColumns({});
+          setTasks({});
+      }
       return;
     }
 
@@ -112,7 +121,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     };
   }, [db, currentUser, activeMuralId]);
 
-  const createMural = async (name: string): Promise<string> => {
+  const createMural = useCallback(async (name: string): Promise<void> => {
     if (!db || !currentUser) throw new Error("Utilizador não autenticado");
     const muralCollection = collection(db, `users/${currentUser.uid}/murais`);
     const newMuralDocRef = await addDoc(muralCollection, {
@@ -132,9 +141,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         });
     });
     await batch.commit();
-
-    return newMuralDocRef.id;
-  };
+  }, [db, currentUser]);
   
   const createQuadro = async (muralId: string, name: string) => {
     if (!db || !currentUser) throw new Error("Utilizador não autenticado");
@@ -195,7 +202,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
         await updateDoc(taskRef, { status: newStatus });
     };
 
-  const handleDragEnd = async (result: any) => {
+  const onDragEnd: OnDragEndResponder = useCallback(async (result: any) => {
     const { destination, source, type, draggableId } = result;
     if (!destination || !activeMuralId || !db || !currentUser) return;
 
@@ -270,7 +277,7 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
             }
         });
     }
-  };
+  }, [activeMuralId, db, currentUser, columns, tasks]);
 
   return {
     murais,
@@ -282,6 +289,6 @@ export function useTaskStore(activeMuralId: string | null): TaskStoreState {
     addTask,
     updateTask,
     updateTaskStatus,
-    onDragEnd: handleDragEnd,
+    onDragEnd,
   };
 }

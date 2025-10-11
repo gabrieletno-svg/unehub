@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -76,22 +75,18 @@ const TaskCard = ({ task, index, onEdit }: { task: Tarefa, index: number, onEdit
 
 
 // --- TaskColumn Component ---
-const TaskColumn = React.memo(({ column, tasks, index, onAddTask, onEditTask }: { column: any, tasks: Tarefa[], index: number, onAddTask: (columnId: string, title: string) => void, onEditTask: (task: Tarefa) => void }) => {
+const TaskColumn = React.memo(({ column, tasks, index, onAddTask, onEditTask, isSubmitting }: { column: any, tasks: Tarefa[], index: number, onAddTask: (columnId: string, title: string) => void, onEditTask: (task: Tarefa) => void, isSubmitting: boolean }) => {
     const [isAdding, setIsAdding] = useState(false);
     const [newCardTitle, setNewCardTitle] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
+    
     const handleAddCard = async () => {
         if (!newCardTitle.trim()) return;
-        setIsSubmitting(true);
         try {
             await onAddTask(column.id, newCardTitle);
             setNewCardTitle('');
             setIsAdding(false);
         } catch (error) {
             console.error("Error adding card:", error);
-        } finally {
-            setIsSubmitting(false);
         }
     };
     
@@ -162,7 +157,7 @@ TaskColumn.displayName = 'TaskColumn';
 export default function TasksPage() {
     const [isClient, setIsClient] = useState(false);
     const [activeMuralId, setActiveMuralId] = useState<string | null>(null);
-    const { murais, columns, tasks, isLoading, createMural, createQuadro, addTask, updateTask, handleColumnDragDrop, handleTaskDragDrop } = useTaskStore(activeMuralId);
+    const { murais, columns, tasks, isLoading, createMural, createQuadro, addTask, updateTask, onDragEnd } = useTaskStore(activeMuralId);
 
     // UX States
     const [isMuralModalOpen, setIsMuralModalOpen] = useState(false);
@@ -170,6 +165,7 @@ export default function TasksPage() {
     const [isCreatingMural, setIsCreatingMural] = useState(false);
     const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
     const [editingTask, setEditingTask] = useState<Tarefa | null>(null);
+    const [isSubmittingTask, setIsSubmittingTask] = useState(false);
 
     // New list state
     const [isAddingList, setIsAddingList] = useState(false);
@@ -181,11 +177,19 @@ export default function TasksPage() {
     // Hydration and initial mural selection
     useEffect(() => {
         setIsClient(true);
+        if (isLoading) return; // Wait until loading is false
+
+        // This effect runs when the list of murais changes.
+        // It's responsible for selecting a mural automatically.
         if (murais && Object.keys(murais).length > 0 && !activeMuralId) {
+            // If there's no active mural, select the most recent one.
             const sortedMurais = Object.values(murais).sort((a,b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
             if (sortedMurais.length > 0) {
                 setActiveMuralId(sortedMurais[0].id);
             }
+        } else if (!murais || Object.keys(murais).length === 0) {
+            // If there are no murais, ensure no mural is selected.
+            setActiveMuralId(null);
         }
     }, [isLoading, murais, activeMuralId]);
 
@@ -196,8 +200,9 @@ export default function TasksPage() {
         }
         setIsCreatingMural(true);
         try {
-            const newMuralId = await createMural(newMuralName);
-            setActiveMuralId(newMuralId); // CRÍTICO: Define o mural recém-criado como ativo
+            // The createMural function is now fully reactive.
+            // We don't need the returned ID. The useEffect above will handle selection.
+            await createMural(newMuralName);
             toast({ title: 'Mural criado com sucesso!' });
             setNewMuralName('');
             setIsMuralModalOpen(false);
@@ -222,26 +227,16 @@ export default function TasksPage() {
         }
     };
 
-    const onDragEnd: OnDragEndResponder = useCallback(async (result) => {
-        const { destination, source, type } = result;
-
-        if (!destination || !activeMuralId) return;
-
-        if (type === 'COLUMN') {
-            const orderedColumnIds = Object.values(columns)
-                .sort((a, b) => a.orderIndex - b.orderIndex)
-                .map(c => c.id);
-            
-            const [moved] = orderedColumnIds.splice(source.index, 1);
-            orderedColumnIds.splice(destination.index, 0, moved);
-
-            await handleColumnDragDrop(activeMuralId, orderedColumnIds);
+    const handleAddTask = async (columnId: string, title: string) => {
+        setIsSubmittingTask(true);
+        try {
+            if (activeMuralId) {
+                await addTask(activeMuralId, columnId, title);
+            }
+        } finally {
+            setIsSubmittingTask(false);
         }
-
-        if (type === 'TASK') {
-            await handleTaskDragDrop(activeMuralId, result.draggableId, source.droppableId, destination.droppableId, destination.index);
-        }
-    }, [activeMuralId, columns, handleColumnDragDrop, handleTaskDragDrop]);
+    };
 
     const handleEditTask = useCallback((task: Tarefa) => {
         setEditingTask(task);
@@ -276,13 +271,13 @@ export default function TasksPage() {
         }, {} as Record<string, Tarefa[]>);
     }, [tasks]);
 
-    if (!isClient) {
+    if (!isClient || isLoading) {
         return (
             <div className="flex-1 p-6 space-y-4 h-full flex flex-col">
-                 <header className="p-4 flex justify-between items-center border-b border-border flex-shrink-0 -mx-6 px-6">
+                <header className="p-4 flex justify-between items-center border-b border-border flex-shrink-0 -mx-6 px-6">
                     <Skeleton className="h-8 w-1/4" />
                     <Skeleton className="h-9 w-32" />
-                 </header>
+                </header>
                 <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-start gap-4">
                     <Skeleton className="w-[320px] h-full rounded-xl" />
                     <Skeleton className="w-[320px] h-full rounded-xl" />
@@ -301,7 +296,7 @@ export default function TasksPage() {
                 <div className="flex items-center gap-4">
                      {murais && Object.keys(murais).length > 0 ? (
                         <>
-                           <h1 className="text-xl font-bold">{muralName}</h1>
+                           <h1 className="text-xl font-bold">{activeMuralId ? muralName : "Selecione um Mural"}</h1>
                            <select
                                 value={activeMuralId || ''}
                                 onChange={(e) => setActiveMuralId(e.target.value)}
@@ -323,11 +318,7 @@ export default function TasksPage() {
 
             {/* Board Content */}
              <main className="flex-1 overflow-x-auto overflow-y-hidden p-4">
-               {isLoading ? (
-                     <div className="flex items-center justify-center h-full">
-                       <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                    </div>
-               ) : !activeMuralId && murais && Object.keys(murais).length === 0 ? (
+                {!activeMuralId ? (
                     <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
                         <LayoutDashboard className="w-16 h-16 mb-4" />
                         <h3 className="text-xl font-semibold">Crie o seu primeiro mural de tarefas!</h3>
@@ -348,7 +339,7 @@ export default function TasksPage() {
                                 >
                                     {orderedColumns.map((col, index) => {
                                         const colTasks = (tasksByColumn[col.id] || []).sort((a,b) => a.orderIndex - b.orderIndex);
-                                        return <TaskColumn key={col.id} column={col} tasks={colTasks} index={index} onAddTask={addTask} onEditTask={handleEditTask} />;
+                                        return <TaskColumn key={col.id} column={col} tasks={colTasks} index={index} onAddTask={handleAddTask} onEditTask={handleEditTask} isSubmitting={isSubmittingTask} />;
                                     })}
                                     {provided.placeholder}
                                     
