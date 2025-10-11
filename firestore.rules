@@ -1,62 +1,57 @@
 /**
- * @file Firebase Security Rules for Firestore.
+ * @fileoverview Firestore Security Rules for the One Hub Replicator application.
  *
- * @core_philosophy This ruleset implements a public-read, owner-write security model for ReplicatedContent and ReplicationLog collections.
- *   It prioritizes simplicity and assumes that administrative control is handled outside of the scope of the rules. All write operations are disallowed.
- * @data_structure The data structure consists of two top-level collections: `/replicatedContent/{replicatedContentId}` and `/replicationLogs/{replicationLogId}`.
- *   There is no user-specific nesting.
- * @key_security_decisions
- *   - Public Read: All authenticated users can read all replicated content and logs.
- *   - Restricted Writes: All write operations (create, update, delete) are explicitly denied to all users.
- *   - No Ownership: The data model does not contain any ownership or authorization information, and access control is based solely on authentication.
- * @denormalization_for_authorization Not applicable in this simple model as it does not include any authorization.
- * @structural_segregation Not applicable in this simple model as it does not include any segregation of content.
+ * Core Philosophy:
+ * This ruleset enforces a public-read, owner-write model for `replicatedContent` and `replicationLogs`.
+ * This means that anyone can read the data, but only authorized users (e.g., the application itself or administrators) can create, update, or delete it.
+ * If the application expands to include user-specific ownership, the data structure should be revised to include a `/users/{userId}` subcollection structure.
+ *
+ * Data Structure:
+ * - /replicatedContent/{replicatedContentId}: Stores replicated content data.
+ * - /replicationLogs/{replicationLogId}: Stores logs for content replication attempts.
+ *
+ * Key Security Decisions:
+ * - Public Read: Both `replicatedContent` and `replicationLogs` are publicly readable, enabling wide access to the replicated data.
+ * - Owner-Only Writes: Creation, updating, and deletion of both `replicatedContent` and `replicationLogs` are restricted to authorized users.
+ *   In this initial prototyping phase, the rules do not explicitly validate a specific owner but require a signed-in user.
+ *   In a production environment, you would replace `isSignedIn()` with a check against a service account or admin role, or by implementing user-specific ownership.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows any authenticated user to read any replicated content, but disallows all writes.
+     * @description Allows public read access to replicated content but restricts writes to authenticated users.
      * @path /replicatedContent/{replicatedContentId}
-     * @allow (get) Read any replicated content by any authenticated user.
-     * @deny (create) No user can create replicated content.
-     * @principle Public read for authenticated users; no writes allowed.
+     * @allow (get, list): Any user can read the replicated content.
+     * @allow (create, update, delete): Only authenticated users can create, update, or delete content.
+     * @deny (create, update, delete): Unauthenticated users cannot modify replicated content.
+     * @principle Allows public data access while enforcing authentication for data modification.
      */
     match /replicatedContent/{replicatedContentId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if false;
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn();
     }
 
     /**
-     * @description Allows any authenticated user to read any replication log, but disallows all writes.
+     * @description Allows public read access to replication logs but restricts writes to authenticated users.
      * @path /replicationLogs/{replicationLogId}
-     * @allow (get) Read any replication log by any authenticated user.
-     * @deny (create) No user can create replication logs.
-     * @principle Public read for authenticated users; no writes allowed.
+     * @allow (get, list): Any user can read the replication logs.
+     * @allow (create, update, delete): Only authenticated users can create, update, or delete logs.
+     * @deny (create, update, delete): Unauthenticated users cannot modify replication logs.
+     * @principle Allows public data access while enforcing authentication for data modification.
      */
     match /replicationLogs/{replicationLogId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if false;
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn();
     }
 
     /**
-     * @description Catches any other documents and denies all access.
-     * @path /{document=**}
-     * @deny (get) No user can read any other documents.
-     * @deny (create) No user can create any other documents.
-     * @principle Prevents accidental open access to other parts of the database.
+     * @description Checks if the user is signed in.
+     * @return {bool} True if the user is signed in, false otherwise.
      */
-    match /{document=**} {
-      allow read, write: if false;
+    function isSignedIn() {
+      return request.auth != null;
     }
-  }
-
-  /**
-   * @description Checks if the user is signed in.
-   * @returns {boolean} True if the user is signed in, false otherwise.
-   */
-  function isSignedIn() {
-    return request.auth != null;
   }
 }

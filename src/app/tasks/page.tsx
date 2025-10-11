@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -233,6 +232,7 @@ TaskColumn.displayName = 'TaskColumn';
 // --- Main Page Component ---
 
 export default function TasksPage() {
+  // We can pass a specific board ID here in the future
   const { quadro, columns, tasks, isLoading, moveTask, addTask, updateTask, createQuadro, updateTaskStatus, addColumn } = useTaskStore('default');
   const { user: currentUser } = useUser();
   const { toast } = useToast();
@@ -245,9 +245,6 @@ export default function TasksPage() {
   
   const [isAddingList, setIsAddingList] = useState(false);
   const [isSubmittingList, setIsSubmittingList] = useState(false);
-
-  const [isAddingFirstTask, setIsAddingFirstTask] = useState(false);
-  const [isSubmittingFirstTask, setIsSubmittingFirstTask] = useState(false);
   
   useEffect(() => {
     setIsClient(true);
@@ -260,6 +257,7 @@ export default function TasksPage() {
       }
       setIsSubmittingQuadro(true);
       try {
+          // Now we can create a board with a unique ID
           await createQuadro(newQuadroTitle, newQuadroVisibility);
           toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
           setNewQuadroTitle('');
@@ -331,13 +329,6 @@ export default function TasksPage() {
       }
   }, [quadro, addTask, toast]);
 
-  const handleAddFirstTask = useCallback(async (title: string) => {
-      setIsSubmittingFirstTask(true);
-      await handleAddTask(columns[0]?.id || 'A Fazer', title);
-      setIsSubmittingFirstTask(false);
-      setIsAddingFirstTask(false);
-  }, [handleAddTask, columns]);
-  
   const orderedColumns = useMemo(() => quadro?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [], [quadro, columns]);
   
   const {myTasksTodo, myTasksInProgress, myTasksDone} = useMemo(() => {
@@ -432,16 +423,16 @@ export default function TasksPage() {
                           })
                       ) : !isLoading && quadro ? (
                          <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full w-80 flex-shrink-0">
-                            <h3 className="text-lg font-semibold text-foreground mb-4">Este quadro está vazio</h3>
-                            <p className="text-sm max-w-sm mx-auto">Comece por adicionar a sua primeira tarefa para organizar o seu trabalho.</p>
-                            {isAddingFirstTask ? (
+                            <h3 className="text-lg font-semibold text-foreground mb-4">Este quadro ainda não tem listas</h3>
+                            <p className="text-sm max-w-sm mx-auto">Comece por adicionar a sua primeira lista (ex: "A Fazer").</p>
+                            {isAddingList ? (
                                 <div className='w-full mt-4'>
-                                    <AddCardForm onAdd={handleAddFirstTask} onCancel={() => setIsAddingFirstTask(false)} isFirstTask={true} isAdding={isSubmittingFirstTask} />
+                                    <AddListForm onAdd={handleAddColumn} onCancel={() => setIsAddingList(false)} isAdding={isSubmittingList} />
                                 </div>
                             ) : (
-                                <Button className="mt-6" variant="outline" onClick={() => setIsAddingFirstTask(true)}>
+                                <Button className="mt-6" variant="outline" onClick={() => setIsAddingList(true)}>
                                     <Plus className="h-4 w-4 mr-2"/>
-                                    Adicionar uma tarefa
+                                    Adicionar uma lista
                                 </Button>
                             )}
                         </div>
@@ -460,7 +451,7 @@ export default function TasksPage() {
                                 <DialogContent>
                                     <DialogHeader>
                                         <DialogTitle>Criar Novo Quadro</DialogTitle>
-                                        <DialogDescription>Dê um nome e defina a visibilidade para o seu novo quadro.</DialogDescription>
+                                        <DialogDescription>Dê um nome e defina a visibilidade para o seu novo novo quadro.</DialogDescription>
                                     </DialogHeader>
                                     <div className='py-4 space-y-4'>
                                         <div>

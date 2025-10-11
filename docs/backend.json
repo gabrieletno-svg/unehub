@@ -1,123 +1,106 @@
 {
   "entities": {
-    "ReplicatedContent": {
+    "UserProfile": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "ReplicatedContent",
+      "title": "UserProfile",
       "type": "object",
-      "description": "Represents a piece of content replicated from a source URL.",
+      "description": "Represents a user's profile information.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the replicated content."
-        },
-        "sourceUrl": {
-          "type": "string",
-          "description": "The URL from which the content was replicated.",
-          "format": "uri"
-        },
-        "contentType": {
-          "type": "string",
-          "description": "The type of content replicated (e.g., 'text', 'image', 'html')."
-        },
-        "contentData": {
-          "type": "string",
-          "description": "The actual replicated content data (e.g., text string, image URL, HTML code)."
-        },
-        "replicationDate": {
-          "type": "string",
-          "description": "The date and time when the content was replicated.",
-          "format": "date-time"
-        },
-        "styleData": {
-          "type": "string",
-          "description": "CSS style data replicated from the source URL."
-        }
+        "uid": { "type": "string", "description": "Unique user ID from Firebase Auth." },
+        "displayName": { "type": "string", "description": "User's display name." },
+        "email": { "type": "string", "format": "email", "description": "User's email address." },
+        "photoURL": { "type": "string", "format": "uri", "description": "URL of the user's profile picture." },
+        "organizationId": { "type": "string", "description": "ID of the organization the user belongs to." },
+        "lastLogin": { "type": "string", "format": "date-time", "description": "Timestamp of the last login." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of profile creation." }
       },
-      "required": [
-        "id",
-        "sourceUrl",
-        "contentType",
-        "contentData",
-        "replicationDate"
-      ]
+      "required": ["uid", "displayName", "email"]
     },
-    "ReplicationLog": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "ReplicationLog",
+    "Board": {
+      "title": "Board",
       "type": "object",
-      "description": "Represents a log entry for a content replication attempt.",
+      "description": "Represents a Kanban board for organizing tasks.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the replication log entry."
-        },
-        "replicatedContentId": {
-          "type": "string",
-          "description": "Reference to ReplicatedContent. (Relationship: ReplicatedContent 1:1 ReplicationLog)"
-        },
-        "status": {
-          "type": "string",
-          "description": "The status of the replication attempt (e.g., 'success', 'failure', 'pending')."
-        },
-        "message": {
-          "type": "string",
-          "description": "A message describing the replication attempt or any errors encountered."
-        },
-        "timestamp": {
-          "type": "string",
-          "description": "The timestamp of the replication attempt.",
-          "format": "date-time"
-        }
+        "title": { "type": "string", "description": "The title of the board." },
+        "creatorId": { "type": "string", "description": "The UID of the user who created the board." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the board was created." },
+        "columnOrder": { "type": "array", "items": { "type": "string" }, "description": "An ordered list of column IDs." },
+        "visibility": { "type": "string", "enum": ["private", "workspace"], "description": "Visibility of the board." }
       },
-      "required": [
-        "id",
-        "replicatedContentId",
-        "status",
-        "timestamp"
-      ]
+      "required": ["title", "creatorId", "createdAt", "columnOrder", "visibility"]
+    },
+    "Column": {
+      "title": "Column",
+      "type": "object",
+      "description": "Represents a column within a Kanban board.",
+      "properties": {
+        "boardId": { "type": "string", "description": "The ID of the board this column belongs to." },
+        "title": { "type": "string", "description": "The title of the column." },
+        "taskIds": { "type": "array", "items": { "type": "string" }, "description": "An ordered list of task IDs within this column." },
+        "order": { "type": "number", "description": "The display order of the column within the board." }
+      },
+      "required": ["boardId", "title", "taskIds", "order"]
+    },
+    "Task": {
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a single task card within a column.",
+      "properties": {
+        "boardId": { "type": "string", "description": "The ID of the board this task belongs to." },
+        "columnId": { "type": "string", "description": "The ID of the column this task is in." },
+        "uid": { "type": "string", "description": "The UID of the user who created the task." },
+        "title": { "type": "string", "description": "The title of the task." },
+        "description": { "type": "string", "description": "A detailed description of the task." },
+        "order": { "type": "number", "description": "The display order of the task within the column." },
+        "assignee": { "type": ["string", "null"], "description": "The display name of the user assigned to the task." },
+        "status": { "type": "string", "enum": ["todo", "in-progress", "done"], "description": "The current status of the task." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of task creation." },
+        "lastModified": { "type": "string", "format": "date-time", "description": "Timestamp of the last modification." }
+      },
+      "required": ["boardId", "columnId", "uid", "title", "order", "status", "createdAt"]
     }
   },
   "auth": {
     "providers": [
       "password",
-      "anonymous"
+      "google.com"
     ]
   },
   "firestore": {
     "structure": [
       {
-        "path": "/replicatedContent/{replicatedContentId}",
+        "path": "/users/{userId}",
         "definition": {
-          "entityName": "ReplicatedContent",
-          "schema": {
-            "$ref": "#/backend/entities/ReplicatedContent"
-          },
-          "description": "Stores the replicated content data. Each document represents a single piece of content replicated from a source URL.",
-          "params": [
-            {
-              "name": "replicatedContentId",
-              "description": "Unique identifier for the replicated content document."
-            }
-          ]
+          "entityName": "UserProfile",
+          "schema": { "$ref": "#/entities/UserProfile" },
+          "description": "Stores public user profile data."
         }
       },
       {
-        "path": "/replicationLogs/{replicationLogId}",
+        "path": "/boards/{boardId}",
         "definition": {
-          "entityName": "ReplicationLog",
-          "schema": {
-            "$ref": "#/backend/entities/ReplicationLog"
-          },
-          "description": "Stores the logs for content replication attempts. Each document represents a single log entry for a specific replication attempt.",
-          "params": [
-            {
-              "name": "replicationLogId",
-              "description": "Unique identifier for the replication log document."
-            }
-          ]
+          "entityName": "Board",
+          "schema": { "$ref": "#/entities/Board" },
+          "description": "Stores Kanban board metadata."
+        }
+      },
+      {
+        "path": "/columns/{columnId}",
+        "definition": {
+          "entityName": "Column",
+          "schema": { "$ref": "#/entities/Column" },
+          "description": "Stores board column metadata."
+        }
+      },
+      {
+        "path": "/tasks/{taskId}",
+        "definition": {
+          "entityName": "Task",
+          "schema": { "$ref": "#/entities/Task" },
+          "description": "Stores individual task data."
         }
       }
     ],
-    "reasoning": "This Firestore data structure is designed to store replicated content and replication logs for the One Hub Replicator application. It prioritizes authorization independence and supports secure list operations. Since the provided information doesn't specify user-specific ownership or collaborative access, the structure assumes a relatively simple access control model where data might be managed by the application itself or a limited set of administrators (though this is not explicitly defined, the structure can easily expand to support that).  The structure separates `ReplicatedContent` and `ReplicationLog` into separate collections. Replicated content and its logs are stored independently at the root level, this design supports scalable and secure list operations without requiring complex filtering.  The design could be easily adapted to include user-specific ownership by adding a `/users/{userId}/replicatedContent/{contentId}` structure if needed."
+    "reasoning": "This structure supports a multi-board Kanban system. Separating boards, columns, and tasks into their own root collections is a standard NoSQL practice that avoids deep nesting, improves query performance, and simplifies security rules. Each document contains a 'boardId' to maintain relationships, allowing for efficient fetching of all data related to a specific board."
   }
 }
