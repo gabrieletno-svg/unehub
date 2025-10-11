@@ -22,13 +22,13 @@ import {
   Bell,
   Target,
   Trash2,
-  Calendar as CalendarIcon
+  Calendar as CalendarIcon,
+  Loader2,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
-import type { UserRole } from '@/lib/types';
 import { useUser, useFirebase } from '@/firebase';
 import { collection, doc, updateDoc, addDoc, Timestamp, deleteDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -42,8 +42,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
-import type { Task } from '@/lib/types';
-import type { AgendaItem, Notification } from '@/lib/types';
+import type { Task, AgendaItem, Notification } from '@/lib/types';
 
 import { useTaskStore } from '@/hooks/use-task-store';
 import { useAgenda } from '@/hooks/use-agenda';
@@ -81,95 +80,27 @@ const QuickActionButton = ({
   </Button>
 );
 
-const ProjectCard = ({ name, progress, status }: { name: string, progress: number, status: string }) => (
-    <div className="flex items-center space-x-4 p-2 rounded-md hover:bg-accent">
-        <Building className="w-6 h-6 text-primary" />
-        <div className="flex-grow">
-            <div className="flex justify-between items-baseline">
-                <p className="font-semibold">{name}</p>
-                <span className={cn("text-xs font-medium", status === 'Atrasado' ? 'text-destructive' : 'text-muted-foreground')}>{status}</span>
-            </div>
-            <div className="relative pt-1">
-                <div className="overflow-hidden h-2 mb-2 text-xs flex rounded bg-primary/20">
-                    <div style={{ width: `${progress}%` }} className={cn("shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center", status === 'Atrasado' ? 'bg-destructive' : 'bg-primary')}></div>
-                </div>
-            </div>
-        </div>
-    </div>
-);
-
-
-const ManagerDashboard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
-    const { user: currentUser } = useUser();
-    if (!currentUser) return null;
-
-    const projects = useMemo(() => {
-        if (tasks.length === 0) return [];
-        const projectsMap = tasks.reduce((acc, task) => {
-            if (task.uid !== currentUser.uid) return acc; // Considera apenas tarefas do gestor
-            const project = task.tags?.[0] || 'Sem Projeto';
-            if (!acc[project]) {
-                acc[project] = { total: 0, done: 0 };
-            }
-            acc[project].total++;
-            if (task.column === 'done') {
-                acc[project].done++;
-            }
-            return acc;
-        }, {} as Record<string, { total: number; done: number }>);
-
-        return Object.entries(projectsMap).map(([name, { total, done }]) => ({
-            name,
-            progress: total > 0 ? (done / total) * 100 : 0,
-            status: 'Em Andamento'
-        }));
-    }, [tasks, currentUser]);
-
-    return (
-        <Card className="bg-card border-card">
-            <CardHeader>
-                <CardTitle>Visão Geral dos Projetos</CardTitle>
-                <CardDescription>Progresso dos projetos que você gerencia.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                {isLoading ? (
-                    <div className="space-y-4">
-                        <Skeleton className="h-14 w-full" />
-                        <Skeleton className="h-14 w-full" />
-                    </div>
-                ) : projects.length === 0 ? (
-                    <div className="text-center text-muted-foreground py-4">Nenhum projeto iniciado. Crie tarefas com tags para começar.</div>
-                ) : (
-                    projects.map((project) => (
-                        <ProjectCard key={project.name} {...project} />
-                    ))
-                )}
-            </CardContent>
-        </Card>
-    );
-};
-
-
 const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolean }) => {
     const { toast } = useToast();
-    const { firestore: db } = useFirebase();
     const { user: currentUser } = useUser();
     const { updateTaskStatus } = useTaskStore('default');
 
     const priorities = useMemo(() => {
         if (!currentUser) return [];
-        return tasks.filter(t => (t.status === 'todo' || t.status === 'in-progress') && t.assignee === currentUser.displayName);
+        // Filtra tarefas que não estão 'done' e estão atribuídas ao utilizador atual
+        return tasks.filter(t => t.status !== 'done' && t.assignee === currentUser.displayName);
     }, [tasks, currentUser]);
 
     const handleToggle = useCallback(async (id: string, currentStatus: Task['status']) => {
-        if (!db) return;
         try {
+            // A lógica de `updateTaskStatus` já alterna para o próximo estado
             await updateTaskStatus(id, currentStatus);
+            toast({ title: "Estado da tarefa atualizado!" });
         } catch (error) {
             console.error("Error updating task status:", error);
             toast({ variant: 'destructive', title: 'Erro ao atualizar tarefa' });
         }
-    }, [toast, db, updateTaskStatus]);
+    }, [toast, updateTaskStatus]);
 
     return (
         <Card className="bg-card border-card">
@@ -188,7 +119,7 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
                         <Skeleton className="h-12 w-full" />
                     </div>
                 ) : priorities.length === 0 ? (
-                    <div className="text-center text-muted-foreground py-4">Nenhuma tarefa atribuída a você.</div>
+                    <div className="text-center text-muted-foreground py-4">Nenhuma tarefa prioritária atribuída a si.</div>
                 ) : (
                     priorities.slice(0, 4).map((task) => (
                         <div
@@ -202,14 +133,7 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
                                 'bg-blue-500': task.status === 'in-progress',
                               })}
                             ></div>
-                            <p
-                                className={cn(
-                                    'font-medium text-sm flex-grow',
-                                    task.status === 'done' && 'line-through text-muted-foreground'
-                                )}
-                            >
-                                {task.title}
-                            </p>
+                            <p className="font-medium text-sm flex-grow">{task.title}</p>
                             <div className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary/50">
                                 {task.status === 'done' ? (
                                     <CheckCircle className="w-5 h-5 text-primary" />
@@ -231,19 +155,29 @@ const AgendaCard = () => {
     const { firestore: db } = useFirebase();
     const { toast } = useToast();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
     
     const [newEventTitle, setNewEventTitle] = useState('');
     const [newEventTime, setNewEventTime] = useState('09:00');
     const [newEventCategory, setNewEventCategory] = useState('');
     const [newEventDate, setNewEventDate] = useState<Date | undefined>(new Date());
     
-    const handleAddEvent = async () => {
+    const resetAndCloseDialog = useCallback(() => {
+        setNewEventTitle('');
+        setNewEventTime('09:00');
+        setNewEventCategory('');
+        setNewEventDate(new Date());
+        setIsDialogOpen(false);
+    }, []);
+
+    const handleAddEvent = useCallback(async () => {
         if (!currentUser || !db) return;
-        if (!newEventTitle || !newEventTime || !newEventDate) {
-            toast({ variant: 'destructive', title: 'Campos Obrigatórios' });
+        if (!newEventTitle.trim() || !newEventTime || !newEventDate) {
+            toast({ variant: 'destructive', title: 'Campos Obrigatórios', description: 'Por favor, preencha o título, data e hora.' });
             return;
         }
 
+        setIsSaving(true);
         const [hours, minutes] = newEventTime.split(':').map(Number);
         const finalDate = new Date(newEventDate);
         finalDate.setHours(hours, minutes);
@@ -251,36 +185,32 @@ const AgendaCard = () => {
         try {
             await addDoc(collection(db, "agenda"), {
                 uid: currentUser.uid,
-                title: newEventTitle,
+                title: newEventTitle.trim(),
                 time: newEventTime,
                 date: Timestamp.fromDate(finalDate),
-                category: newEventCategory || 'Geral',
+                category: newEventCategory.trim() || 'Geral',
                 createdAt: Timestamp.now(),
             });
             toast({ title: 'Evento Adicionado!' });
             resetAndCloseDialog();
         } catch (error) {
+            console.error("Error saving event:", error);
             toast({ variant: 'destructive', title: 'Erro ao salvar evento' });
+        } finally {
+            setIsSaving(false);
         }
-    };
+    }, [currentUser, db, newEventTitle, newEventTime, newEventDate, newEventCategory, toast, resetAndCloseDialog]);
 
-    const handleDeleteEvent = async (id: string) => {
+    const handleDeleteEvent = useCallback(async (id: string) => {
         if (!db) return;
         try {
             await deleteDoc(doc(db, "agenda", id));
             toast({ title: 'Evento removido.' });
         } catch (error) {
+             console.error("Error deleting event:", error);
              toast({ variant: 'destructive', title: 'Erro ao remover evento' });
         }
-    };
-
-    const resetAndCloseDialog = () => {
-        setNewEventTitle('');
-        setNewEventTime('09:00');
-        setNewEventCategory('');
-        setNewEventDate(new Date());
-        setIsDialogOpen(false);
-    };
+    }, [db, toast]);
 
     return (
         <Card className="bg-card border-card">
@@ -315,12 +245,7 @@ const AgendaCard = () => {
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0">
-                                        <Calendar
-                                            mode="single"
-                                            selected={newEventDate}
-                                            onSelect={setNewEventDate}
-                                            initialFocus
-                                        />
+                                        <Calendar mode="single" selected={newEventDate} onSelect={setNewEventDate} initialFocus />
                                     </PopoverContent>
                                 </Popover>
                             </div>
@@ -334,8 +259,11 @@ const AgendaCard = () => {
                             </div>
                         </div>
                         <DialogFooter>
-                            <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
-                            <Button onClick={handleAddEvent}>Salvar</Button>
+                            <DialogClose asChild><Button variant="ghost" disabled={isSaving}>Cancelar</Button></DialogClose>
+                            <Button onClick={handleAddEvent} disabled={isSaving}>
+                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                {isSaving ? 'A Salvar...' : 'Salvar'}
+                            </Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
@@ -390,29 +318,27 @@ export const NotificationsCard = () => {
                 const notifRef = doc(db, 'notifications', notification.id);
                 await updateDoc(notifRef, { read: true });
             }
-            router.push(notification.href);
+            if (notification.href) {
+                router.push(notification.href);
+            }
         } catch (error) {
-            console.error("Error marking notification as read:", error);
-            toast({ variant: 'destructive', title: 'Erro na notificação' });
+            console.error("Error handling notification click:", error);
+            toast({ variant: 'destructive', title: 'Erro ao abrir notificação' });
         }
     }, [router, toast, db]);
 
-    const twentyFourHoursAgo = useMemo(() => {
-        const date = new Date();
-        date.setDate(date.getDate() - 1);
-        return date;
-    }, []);
-
     const recentNotifications = useMemo(() => {
+        const twentyFourHoursAgo = new Date();
+        twentyFourHoursAgo.setDate(twentyFourHoursAgo.getDate() - 1);
         return notifications.filter(n => n.createdAt.toDate() > twentyFourHoursAgo);
-    }, [notifications, twentyFourHoursAgo]);
+    }, [notifications]);
 
     return (
         <Card className="bg-card border-card">
             <CardHeader className="flex flex-row items-center justify-between p-4">
                 <div className="flex items-center gap-3">
                     <Bell className="w-5 h-5 text-primary" />
-                    <CardTitle className="text-base">Notificações</CardTitle>
+                    <CardTitle className="text-base">Notificações Recentes</CardTitle>
                 </div>
             </CardHeader>
             <CardContent className="p-2">
@@ -444,7 +370,6 @@ export const NotificationsCard = () => {
 
 export default function HomePage() {
   const [currentDate, setCurrentDate] = useState('');
-  const [userRole] = useState<UserRole>('employee');
   const [coachingQuote, setCoachingQuote] = useState('');
   const [isCoachingLoading, setIsCoachingLoading] = useState(true);
   const { tasks, isLoading: isLoadingTasks } = useTaskStore('default');
@@ -464,15 +389,19 @@ export default function HomePage() {
         const fetchOrGetCachedQuote = async () => {
           const today = new Date().toISOString().split('T')[0];
           const cacheKey = `dailyCoaching_${language}`;
-          const cachedData = localStorage.getItem(cacheKey);
-
-          if (cachedData) {
-            const { date, quote } = JSON.parse(cachedData);
-            if (date === today) {
-              setCoachingQuote(quote);
-              setIsCoachingLoading(false);
-              return;
+          
+          try {
+            const cachedData = localStorage.getItem(cacheKey);
+            if (cachedData) {
+              const { date, quote } = JSON.parse(cachedData);
+              if (date === today) {
+                setCoachingQuote(quote);
+                setIsCoachingLoading(false);
+                return;
+              }
             }
+          } catch (e) {
+            console.error("Failed to read from localStorage:", e);
           }
           
           setIsCoachingLoading(true);
@@ -484,18 +413,13 @@ export default function HomePage() {
             }
           } catch (error) {
             console.error("Error fetching daily coaching quote:", error);
-            // Fallback quote in case of API error
             setCoachingQuote('"A persistência é o caminho do êxito." - Charles Chaplin');
           } finally {
             setIsCoachingLoading(false);
           }
         };
         
-        const timer = setTimeout(() => {
-          fetchOrGetCachedQuote();
-        }, 1000);
-
-        return () => clearTimeout(timer);
+        fetchOrGetCachedQuote();
     }
   }, [language]);
 
@@ -506,10 +430,18 @@ export default function HomePage() {
   }, [isLoadingAgenda, agendaItems, createDailyAgendaNotification]);
 
 
-  const taskArray = useMemo(() => Object.values(tasks), [tasks]);
-  const completedTasks = useMemo(() => taskArray.filter(t => t.status === 'done').length, [taskArray]);
-  const totalAssignedTasks = useMemo(() => taskArray.filter(t => t.assignee).length, [taskArray]);
-  const completionPercentage = totalAssignedTasks > 0 ? (completedTasks / totalAssignedTasks) * 100 : 0;
+  const { completedTasks, totalAssignedTasks, completionPercentage } = useMemo(() => {
+    const taskArray = Object.values(tasks);
+    const assignedTasks = taskArray.filter(t => t.assignee);
+    const completed = assignedTasks.filter(t => t.status === 'done').length;
+    const total = assignedTasks.length;
+    const percentage = total > 0 ? (completed / total) * 100 : 0;
+    return {
+      completedTasks: completed,
+      totalAssignedTasks: total,
+      completionPercentage: percentage
+    };
+  }, [tasks]);
   
   return (
     
@@ -549,13 +481,13 @@ export default function HomePage() {
              <Card className="bg-card border-card">
               <CardHeader>
                 <CardTitle>Ações Rápidas</CardTitle>
-                <CardDescription>Atalhos para suas tarefas mais comuns.</CardDescription>
+                <CardDescription>Atalhos para as suas tarefas mais comuns.</CardDescription>
               </CardHeader>
               <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  <QuickActionButton
                   icon={ <Building className="h-6 w-6 text-primary" />}
                   title={"Mural de Tarefas"}
-                  description={"Acessar mural de projetos"}
+                  description={"Aceder ao mural de projetos"}
                   href="/tasks"
                 />
                 <QuickActionButton
@@ -573,7 +505,7 @@ export default function HomePage() {
                  <QuickActionButton
                   icon={<BrainCircuit className="h-6 w-6 text-primary" />}
                   title="UneAI"
-                  description="Interaja com seu assistente de IA"
+                  description="Interaja com o seu assistente de IA"
                   href="/uneai"
                 />
               </CardContent>
@@ -581,15 +513,15 @@ export default function HomePage() {
 
             <NotificationsCard />
             
-            {userRole === 'manager' && <ManagerDashboard tasks={taskArray} isLoading={isLoadingTasks} />}
-
           </div>
 
           <div className="space-y-6">
             <AgendaCard />
-            <PrioritiesCard tasks={taskArray} isLoading={isLoadingTasks} />
+            <PrioritiesCard tasks={Object.values(tasks)} isLoading={isLoadingTasks} />
           </div>
         </div>
     </main>
   );
 }
+
+    

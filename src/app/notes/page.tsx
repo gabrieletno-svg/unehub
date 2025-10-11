@@ -39,6 +39,7 @@ export default function NotesPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [currentNote, setCurrentNote] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<Category>('Trabalho');
+  const [isSaving, setIsSaving] = useState(false);
 
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -51,13 +52,12 @@ export default function NotesPage() {
   const { firestore: db } = useFirebase();
   
   useEffect(() => {
-    // Verifica o suporte do navegador para MediaRecorder no lado do cliente
     if (typeof window !== 'undefined' && window.MediaRecorder) {
         setIsRecordingSupported(true);
     }
   }, []);
 
-  const fetchNotes = useCallback(() => {
+  useEffect(() => {
     if (!currentUser || !db) {
         setIsLoadingNotes(false);
         setNotes([]);
@@ -84,20 +84,10 @@ export default function NotesPage() {
         setIsLoadingNotes(false);
     });
 
-    return unsubscribe;
+    return () => unsubscribe();
   }, [currentUser, db, toast]);
 
-  useEffect(() => {
-    if (!currentUser) return;
-    const unsubscribe = fetchNotes();
-    return () => {
-        if (unsubscribe) {
-            unsubscribe();
-        }
-    };
-  }, [fetchNotes, currentUser]);
-
-  const handleSaveNote = async () => {
+  const handleSaveNote = useCallback(async () => {
     if (!currentUser || !db) {
       toast({
         variant: 'destructive',
@@ -114,7 +104,8 @@ export default function NotesPage() {
       });
       return;
     }
-
+    
+    setIsSaving(true);
     try {
       await addDoc(collection(db, "notes"), {
         uid: currentUser.uid,
@@ -124,7 +115,6 @@ export default function NotesPage() {
       });
 
       setCurrentNote('');
-      // Não precisa chamar fetchNotes(), onSnapshot cuidará disso
       toast({
         title: 'Nota Salva!',
         description: `Sua nota foi salva na categoria "${selectedCategory}".`,
@@ -136,18 +126,18 @@ export default function NotesPage() {
         title: "Erro ao Salvar",
         description: "Não foi possível salvar sua nota.",
       });
+    } finally {
+        setIsSaving(false);
     }
-  };
+  }, [currentUser, db, currentNote, selectedCategory, toast]);
 
-  const handleDeleteNote = async (id: string) => {
+  const handleDeleteNote = useCallback(async (id: string) => {
     if (!currentUser || !db) {
        toast({ variant: 'destructive', title: 'Ação Bloqueada' });
        return;
     }
-    if (!confirm('Tem certeza que deseja excluir esta nota?')) return;
     try {
         await deleteDoc(doc(db, "notes", id));
-        // Não precisa chamar fetchNotes(), onSnapshot cuidará disso
         toast({
             title: 'Nota Excluída',
         });
@@ -159,9 +149,9 @@ export default function NotesPage() {
             description: "Não foi possível excluir a nota.",
         });
     }
-  };
+  }, [currentUser, db, toast]);
 
-  const startRecording = async () => {
+  const startRecording = useCallback(async () => {
     if (!currentUser) {
        toast({ variant: 'destructive', title: 'Ação Bloqueada', description: 'Você precisa estar logado para gravar.' });
        return;
@@ -228,11 +218,12 @@ export default function NotesPage() {
       });
       setIsRecording(false);
     }
-  };
+  }, [currentUser, toast]);
 
-  const stopRecording = () => {
+  const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
+      // Parar as tracks do microfone para o indicador do navegador desaparecer
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       toast({
@@ -240,9 +231,9 @@ export default function NotesPage() {
         description: 'Processando seu áudio com IA...',
       });
     }
-  };
+  }, [isRecording, toast]);
 
-  if (!currentUser) {
+  if (!currentUser && !isLoadingNotes) {
       return (
         <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8 space-y-8 h-full items-center justify-center">
             <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
@@ -254,7 +245,7 @@ export default function NotesPage() {
       );
   }
 
-  const isUiDisabled = isProcessing || !currentUser;
+  const isUiDisabled = isProcessing || isSaving || !currentUser;
 
   return (
     <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8 space-y-8">
@@ -295,17 +286,18 @@ export default function NotesPage() {
                 </div>
                 <div className="flex gap-2">
                     <Button onClick={handleSaveNote} className="flex-1" disabled={isUiDisabled || !currentNote.trim()}>
-                    <FilePlus className="mr-2" /> Salvar Nota
+                      {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus className="mr-2 h-4 w-4" />}
+                      {isSaving ? 'A Salvar...' : 'Salvar Nota'}
                     </Button>
                     {isRecordingSupported && (
                         isRecording ? (
                         <Button onClick={stopRecording} variant="destructive" className="flex-1" disabled={isProcessing}>
-                            {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MicOff className="mr-2" />}
-                            {isProcessing ? 'Processando...' : 'Parar'}
+                            {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MicOff className="mr-2 h-4 w-4" />}
+                            {isProcessing ? 'A Processar...' : 'Parar'}
                         </Button>
                         ) : (
                         <Button onClick={startRecording} variant="outline" className="flex-1" disabled={isUiDisabled}>
-                            <Mic className="mr-2" /> Gravar
+                            <Mic className="mr-2 h-4 w-4" /> Gravar
                         </Button>
                         )
                     )}
@@ -313,9 +305,9 @@ export default function NotesPage() {
                 {isProcessing && (
                     <Alert>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <AlertTitle>IA trabalhando!</AlertTitle>
+                    <AlertTitle>IA a trabalhar!</AlertTitle>
                     <AlertDescription>
-                        Aguarde enquanto transcrevemos e organizamos sua nota.
+                        Aguarde enquanto transcrevemos e organizamos a sua nota.
                     </AlertDescription>
                     </Alert>
                 )}
@@ -337,7 +329,7 @@ export default function NotesPage() {
                     <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
                         <FilePlus className="h-12 w-12 mb-4" />
                         <h3 className="text-lg font-semibold">Nenhuma nota ainda</h3>
-                        <p className="text-sm">Suas notas salvas aparecerão aqui.</p>
+                        <p className="text-sm">As suas notas salvas aparecerão aqui.</p>
                     </div>
                     ) : (
                     notes.map(note => (
@@ -361,3 +353,5 @@ export default function NotesPage() {
     </div>
   );
 }
+
+    

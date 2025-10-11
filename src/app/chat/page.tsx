@@ -13,9 +13,9 @@ import {
   set as rtdbSet,
 } from 'firebase/database';
 import { getFunctions, httpsCallable, type Functions } from 'firebase/functions';
-import { doc, type Firestore, setDoc, Timestamp, updateDoc, increment } from 'firebase/firestore';
+import { doc, type Firestore, setDoc, Timestamp, increment } from 'firebase/firestore';
 import type { UserProfile, ChatMessage as MessagePayload, Conversation } from '@/lib/types';
-import { Loader2, MessageSquare, Send, User as UserIcon, Search, ArrowLeft, Plus } from 'lucide-react';
+import { Loader2, MessageSquare, Send, Search, ArrowLeft, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -30,6 +30,7 @@ import {
 import { useConversations } from '@/hooks/use-conversations';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useFirebase, useUser } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
 
 // --- Helper Functions ---
 
@@ -39,21 +40,20 @@ const getChannelName = (uid1: string, uid2: string) => {
 
 const searchUsers = async (functions: Functions, searchTerm: string): Promise<UserProfile[]> => {
     if (!searchTerm.trim()) return [];
-
     try {
         const searchUsersFunction = httpsCallable(functions, 'searchUsersV2');
         const result = await searchUsersFunction({ searchTerm });
         return result.data as UserProfile[];
     } catch (error) {
         console.error("Error calling search function:", error);
+        // Em vez de retornar um array vazio, poderia mostrar um toast para o usuário
         return [];
     }
 };
 
-
 // --- UI Components ---
 
-const ChatBubble = ({ message, isMine }: { message: MessagePayload; isMine: boolean; }) => {
+const ChatBubble = React.memo(({ message, isMine }: { message: MessagePayload; isMine: boolean; }) => {
   const time = message.timestamp ? new Date(message.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
 
   return (
@@ -73,9 +73,10 @@ const ChatBubble = ({ message, isMine }: { message: MessagePayload; isMine: bool
       </div>
     </div>
   );
-};
+});
+ChatBubble.displayName = 'ChatBubble';
 
-const ConversationItem = ({ conversation, onClick, isSelected }: { conversation: Conversation; onClick: () => void; isSelected: boolean }) => (
+const ConversationItem = React.memo(({ conversation, onClick, isSelected }: { conversation: Conversation; onClick: () => void; isSelected: boolean }) => (
     <div
         className={cn(
             "w-full text-left p-3 hover:bg-accent transition-colors duration-150 flex items-center gap-3 cursor-pointer border-b border-border/50 relative",
@@ -88,7 +89,7 @@ const ConversationItem = ({ conversation, onClick, isSelected }: { conversation:
         )}
         <Avatar className="h-12 w-12 flex-shrink-0">
             <AvatarImage src={conversation.photoURL} alt={conversation.displayName} />
-            <AvatarFallback className="bg-muted text-muted-foreground">{conversation.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
+            <AvatarFallback className="bg-muted text-muted-foreground">{conversation.displayName?.charAt(0).toUpperCase() || '?'}</AvatarFallback>
         </Avatar>
         <div className="flex-1 overflow-hidden">
             <div className="flex justify-between items-center">
@@ -98,7 +99,8 @@ const ConversationItem = ({ conversation, onClick, isSelected }: { conversation:
             <p className="text-sm text-muted-foreground truncate">{conversation.lastMessage}</p>
         </div>
     </div>
-);
+));
+ConversationItem.displayName = 'ConversationItem';
 
 const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean, onOpenChange: (open: boolean) => void, onSelectUser: (user: UserProfile) => void }) => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -125,9 +127,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                 setSearchResults([]);
             }
         };
-        
         handleSearch();
-
     }, [debouncedSearchTerm, functions]);
 
     return (
@@ -160,7 +160,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
                             >
                                 <Avatar className="h-10 w-10 flex-shrink-0">
                                     <AvatarImage src={user.photoURL} alt={user.displayName} />
-                                    <AvatarFallback className="bg-muted text-muted-foreground">{user.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
+                                    <AvatarFallback className="bg-muted text-muted-foreground">{user.displayName?.charAt(0).toUpperCase() || '?'}</AvatarFallback>
                                 </Avatar>
                                 <div className="flex-1 overflow-hidden">
                                     <p className="font-semibold text-sm truncate text-foreground">{user.displayName}</p>
@@ -175,7 +175,7 @@ const SearchUserDialog = ({ open, onOpenChange, onSelectUser }: { open: boolean,
             </DialogContent>
         </Dialog>
     );
-}
+};
 
 // --- Main Chat Page Component ---
 
@@ -183,10 +183,12 @@ export default function ChatPage() {
     const { user: currentUser, isUserLoading: authLoading } = useUser();
     const { firestore: db, rtdb } = useFirebase();
     const { conversations, isLoading: isLoadingConversations } = useConversations();
+    const { toast } = useToast();
     
     const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
     const [messages, setMessages] = useState<MessagePayload[]>([]);
     const [newMessage, setNewMessage] = useState('');
+    const [isSending, setIsSending] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -195,101 +197,8 @@ export default function ChatPage() {
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
-
-    const handleSelectUser = useCallback(async (user: UserProfile) => {
-        if (!currentUser || !db || !rtdb) return;
-        
-        setSelectedUser(user);
-        setIsSearchOpen(false);
-
-        if (messagesListenerRef.current) {
-            off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
-        }
-
-        const conversationRef = doc(db, `users/${currentUser.uid}/conversations/${user.uid}`);
-        await setDoc(conversationRef, { unreadCount: 0 }, { merge: true });
-
-        setMessages([]);
-        const channelId = getChannelName(currentUser.uid, user.uid);
-        
-        // Setup channel metadata in RTDB if it doesn't exist
-        const channelMetaRef = ref(rtdb, `chats/${channelId}/members`);
-        await rtdbSet(channelMetaRef, { [currentUser.uid]: true, [user.uid]: true });
-
-        const messagesQuery = rtdbQuery(ref(rtdb, `chats/${channelId}/messages`), limitToLast(50));
-
-        const callback = onValue(messagesQuery, (snapshot) => {
-            const data = snapshot.val();
-            const loadedMessages: MessagePayload[] = data
-                ? Object.keys(data).map(key => ({ id: key, ...data[key] })).sort((a, b) => a.timestamp - b.timestamp)
-                : [];
-            setMessages(loadedMessages);
-        });
-
-        messagesListenerRef.current = { ref: messagesQuery, callback };
-
-    }, [currentUser, db, rtdb]);
     
-    const handleSelectConversation = useCallback((conversation: Conversation) => {
-        if (!currentUser) return;
-        
-        const otherUserId = conversation.channelId.replace(currentUser.uid, '').replace('_', '');
-        const userProfile: UserProfile = {
-            uid: otherUserId,
-            displayName: conversation.displayName,
-            photoURL: conversation.photoURL || '',
-            email: '', 
-        };
-        handleSelectUser(userProfile);
-    }, [currentUser, handleSelectUser]);
-
-
-    const sendMessage = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!rtdb || !selectedUser || !newMessage.trim() || !currentUser || !db) return;
-
-        try {
-            const channelId = getChannelName(currentUser.uid, selectedUser.uid);
-            const messagesRef = ref(rtdb, `chats/${channelId}/messages`);
-            
-            await push(messagesRef, {
-                text: newMessage.trim(),
-                senderId: currentUser.uid,
-                senderName: currentUser.displayName || 'Utilizador',
-                timestamp: serverTimestamp(),
-            });
-            
-            const messageForMeta = newMessage.trim();
-            setNewMessage('');
-            
-            const now = Timestamp.now();
-            const messageData = {
-                lastMessage: messageForMeta,
-                lastMessageTimestamp: now.toMillis(), // RTDB uses milliseconds
-            };
-
-            const currentUserConvoRef = doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`);
-            setDoc(currentUserConvoRef, {
-                ...messageData,
-                channelId: channelId,
-                displayName: selectedUser.displayName,
-                photoURL: selectedUser.photoURL,
-            }, { merge: true });
-
-            const recipientConvoRef = doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`);
-            setDoc(recipientConvoRef, {
-                ...messageData,
-                channelId: channelId,
-                displayName: currentUser.displayName,
-                photoURL: currentUser.photoURL,
-                unreadCount: increment(1)
-            }, { merge: true });
-
-        } catch (e: any) {
-            console.error("Error sending RTDB message:", e);
-        }
-    };
-    
+    // Cleanup listener on unmount
     useEffect(() => {
         return () => {
             if (messagesListenerRef.current) {
@@ -298,6 +207,112 @@ export default function ChatPage() {
         };
     }, []);
 
+    const handleSelectUser = useCallback(async (user: UserProfile) => {
+        if (!currentUser || !db || !rtdb) return;
+        
+        setSelectedUser(user);
+        setIsSearchOpen(false);
+
+        // Cleanup previous listener before attaching a new one
+        if (messagesListenerRef.current) {
+            off(messagesListenerRef.current.ref, 'value', messagesListenerRef.current.callback);
+        }
+
+        try {
+            const conversationRef = doc(db, `users/${currentUser.uid}/conversations/${user.uid}`);
+            await setDoc(conversationRef, { unreadCount: 0 }, { merge: true });
+
+            setMessages([]);
+            const channelId = getChannelName(currentUser.uid, user.uid);
+            
+            const channelMetaRef = ref(rtdb, `chats/${channelId}/members`);
+            await rtdbSet(channelMetaRef, { [currentUser.uid]: true, [user.uid]: true });
+
+            const messagesQuery = rtdbQuery(ref(rtdb, `chats/${channelId}/messages`), limitToLast(50));
+
+            const callback = onValue(messagesQuery, (snapshot) => {
+                const data = snapshot.val();
+                const loadedMessages: MessagePayload[] = data
+                    ? Object.keys(data).map(key => ({ id: key, ...data[key] })).sort((a, b) => a.timestamp - b.timestamp)
+                    : [];
+                setMessages(loadedMessages);
+            }, (error) => {
+                console.error("Error fetching messages:", error);
+                toast({ variant: 'destructive', title: 'Erro ao carregar mensagens.' });
+            });
+
+            messagesListenerRef.current = { ref: messagesQuery, callback };
+        } catch (error) {
+            console.error("Error setting up chat channel:", error);
+            toast({ variant: 'destructive', title: 'Erro ao iniciar conversa.' });
+        }
+    }, [currentUser, db, rtdb, toast]);
+    
+    const handleSelectConversation = useCallback((conversation: Conversation) => {
+        if (!currentUser || !conversation.channelId) return;
+        
+        const otherUserId = conversation.channelId.replace(currentUser.uid, '').replace('_', '');
+        const userProfile: UserProfile = {
+            uid: otherUserId,
+            displayName: conversation.displayName,
+            photoURL: conversation.photoURL || '',
+            email: '', // Email não é essencial aqui, pode ser buscado se necessário
+        };
+        handleSelectUser(userProfile);
+    }, [currentUser, handleSelectUser]);
+
+
+    const sendMessage = useCallback(async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!rtdb || !selectedUser || !newMessage.trim() || !currentUser || !db || isSending) return;
+        
+        setIsSending(true);
+        const textToSend = newMessage.trim();
+        setNewMessage('');
+
+        try {
+            const channelId = getChannelName(currentUser.uid, selectedUser.uid);
+            const messagesRef = ref(rtdb, `chats/${channelId}/messages`);
+            
+            await push(messagesRef, {
+                text: textToSend,
+                senderId: currentUser.uid,
+                senderName: currentUser.displayName || 'Utilizador',
+                timestamp: serverTimestamp(),
+            });
+            
+            const now = Timestamp.now();
+            const messageData = {
+                lastMessage: textToSend,
+                lastMessageTimestamp: now.toMillis(),
+            };
+
+            const currentUserConvoRef = doc(db, `users/${currentUser.uid}/conversations/${selectedUser.uid}`);
+            await setDoc(currentUserConvoRef, {
+                ...messageData,
+                channelId: channelId,
+                displayName: selectedUser.displayName,
+                photoURL: selectedUser.photoURL,
+            }, { merge: true });
+
+            const recipientConvoRef = doc(db, `users/${selectedUser.uid}/conversations/${currentUser.uid}`);
+            await setDoc(recipientConvoRef, {
+                ...messageData,
+                channelId: channelId,
+                displayName: currentUser.displayName,
+                photoURL: currentUser.photoURL,
+                unreadCount: increment(1)
+            }, { merge: true });
+
+        } catch (error) {
+            console.error("Error sending message:", error);
+            toast({ variant: 'destructive', title: 'Erro ao enviar mensagem.' });
+            setNewMessage(textToSend); // Restore message on error
+        } finally {
+            setIsSending(false);
+        }
+    }, [rtdb, selectedUser, newMessage, currentUser, db, isSending, toast]);
+    
     if (authLoading) {
         return (
             <div className="flex h-full w-full items-center justify-center bg-background">
@@ -364,11 +379,11 @@ export default function ChatPage() {
                                 </Button>
                                 <Avatar className="h-10 w-10">
                                     <AvatarImage src={selectedUser.photoURL} alt={selectedUser.displayName} />
-                                    <AvatarFallback className='bg-muted text-muted-foreground'>{selectedUser.displayName?.charAt(0).toUpperCase()}</AvatarFallback>
+                                    <AvatarFallback className='bg-muted text-muted-foreground'>{selectedUser.displayName?.charAt(0).toUpperCase() || '?'}</AvatarFallback>
                                 </Avatar>
                                 <div>
                                     <h2 className="text-lg font-bold">{selectedUser.displayName}</h2>
-                                    <p className="text-xs text-green-500 font-semibold">Online</p>
+                                    {/* A funcionalidade de "Online" requer uma lógica mais complexa com RTDB que não está implementada. Removido para evitar confusão. */}
                                 </div>
                             </div>
                         </header>
@@ -387,6 +402,7 @@ export default function ChatPage() {
                                     value={newMessage}
                                     onChange={(e) => setNewMessage(e.target.value)}
                                     autoComplete="off"
+                                    disabled={isSending}
                                 />
                                 <Button
                                     type="submit"
@@ -395,9 +411,9 @@ export default function ChatPage() {
                                         "bg-muted text-muted-foreground rounded-full w-11 h-11 flex-shrink-0 transition-colors duration-300",
                                         newMessage.trim() && "bg-primary text-primary-foreground hover:bg-primary/90"
                                     )}
-                                    disabled={!newMessage.trim()}
+                                    disabled={!newMessage.trim() || isSending}
                                 >
-                                    <Send className="w-5 h-5"/>
+                                    {isSending ? <Loader2 className="w-5 h-5 animate-spin"/> : <Send className="w-5 h-5"/>}
                                 </Button>
                             </form>
                         </footer>
@@ -419,3 +435,5 @@ export default function ChatPage() {
         </div>
     );
 }
+
+    

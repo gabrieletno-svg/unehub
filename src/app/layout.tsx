@@ -29,14 +29,16 @@ export default function RootLayout({
     <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
       <body className="font-body antialiased">
         <FirebaseClientProvider>
-            <Providers>
-              <ConversationsProvider>
-                <ClientLayout>{children}</ClientLayout>
-              </ConversationsProvider>
-              <Toaster />
-            </Providers>
+          <Providers>
+            <ConversationsProvider>
+              <ClientLayout>{children}</ClientLayout>
+            </ConversationsProvider>
+            <Toaster />
+          </Providers>
         </FirebaseClientProvider>
       </body>
     </html>
   );
 }
+
+    

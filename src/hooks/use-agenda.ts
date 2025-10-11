@@ -2,12 +2,11 @@
 "use client";
 
 import { useMemo } from 'react';
-import { collection, query, where, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 import { startOfDay, endOfDay } from 'date-fns';
-import { useUser, useFirebase } from '@/firebase';
+import { useUser, useFirebase, useMemoFirebase } from '@/firebase';
 import type { AgendaItem } from '@/lib/types';
 import { useFirestoreQuery } from './use-firestore-query';
-import { useMemoFirebase } from './use-memo-firebase';
 
 export function useAgenda() {
   const { user: currentUser } = useUser();
@@ -32,3 +31,5 @@ export function useAgenda() {
 
   return { agendaItems: agendaItems || [], isLoading };
 }
+
+    

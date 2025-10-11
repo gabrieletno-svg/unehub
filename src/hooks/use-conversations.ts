@@ -2,8 +2,14 @@
 "use client";
 
 import { useContext } from 'react';
-import { useConversationsContext } from '@/context/conversations-context';
+import { ConversationsContext } from '@/context/conversations-context';
 
 export function useConversations() {
-  return useConversationsContext();
+  const context = useContext(ConversationsContext);
+  if (context === undefined) {
+    throw new Error('useConversations must be used within a ConversationsProvider');
+  }
+  return context;
 }
+
+    

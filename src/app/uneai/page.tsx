@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -12,6 +12,13 @@ import type { ChatMessage } from '@/ai/types';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/firebase';
 
+const suggestionPrompts = [
+    'Crie um roteiro para um vídeo do YouTube sobre as últimas tendências de IA.',
+    'Escreva um e-mail para a minha equipa a resumir a nossa reunião de hoje.',
+    'Corrija a gramática e a clareza da seguinte frase: ...',
+    'Faça um brainstorm de 5 nomes de produtos para uma nova marca de café.',
+];
+
 export default function UneaiPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -19,17 +26,18 @@ export default function UneaiPage() {
   const scrollViewportRef = useRef<HTMLDivElement>(null);
   const { user: currentUser } = useUser();
 
-
+  // Scroll to bottom whenever messages change
   useEffect(() => {
     if (scrollViewportRef.current) {
       scrollViewportRef.current.scrollTop = scrollViewportRef.current.scrollHeight;
     }
   }, [messages]);
 
-  const handleSendMessage = async () => {
-    if (input.trim() === '' || isLoading) return;
+  const handleSendMessage = useCallback(async (prompt?: string) => {
+    const messageText = (prompt || input).trim();
+    if (messageText === '' || isLoading) return;
 
-    const userMessage: ChatMessage = { role: 'user', content: [{ text: input.trim() }] };
+    const userMessage: ChatMessage = { role: 'user', content: [{ text: messageText }] };
     const newMessages = [...messages, userMessage];
 
     setMessages(newMessages);
@@ -37,9 +45,7 @@ export default function UneaiPage() {
     setIsLoading(true);
 
     try {
-      // Pass the updated message history to the chat function
       const response = await chat(newMessages);
-      // Use the functional update form of setState to ensure we're adding to the latest state
       setMessages(prev => [...prev, response]);
     } catch (error) {
       console.error('Error fetching AI response:', error);
@@ -51,14 +57,13 @@ export default function UneaiPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [input, isLoading, messages]);
   
-  const suggestionPrompts = [
-      'Crie um roteiro para um vídeo do YouTube sobre as últimas tendências de IA.',
-      'Escreva um e-mail para minha equipe resumindo nossa reunião de hoje.',
-      'Corrija a gramática e a clareza da seguinte frase: ...',
-      'Faça um brainstorm de 5 nomes de produtos para uma nova marca de café.',
-  ]
+  const handleSuggestionClick = useCallback((prompt: string) => {
+    setInput(prompt);
+    // Foco imediato na área de texto para edição
+    document.querySelector('textarea')?.focus();
+  }, []);
 
   return (
     <div className="relative flex flex-col h-full">
@@ -72,7 +77,7 @@ export default function UneaiPage() {
                 <h2 className="text-2xl md:text-3xl font-semibold text-foreground mb-2">Como posso ajudar hoje?</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl mt-8">
                     {suggestionPrompts.map(prompt => (
-                        <button key={prompt} onClick={() => setInput(prompt)} className="text-left p-3 bg-card hover:bg-accent rounded-lg text-sm transition-colors border">
+                        <button key={prompt} onClick={() => handleSuggestionClick(prompt)} className="text-left p-3 bg-card hover:bg-accent rounded-lg text-sm transition-colors border">
                             {prompt}
                         </button>
                     ))}
@@ -99,14 +104,13 @@ export default function UneaiPage() {
                       : 'bg-accent text-accent-foreground'
                   )}
                 >
-                  {/* Render the text from the content array */}
                   <p className="whitespace-pre-wrap">{message.content.map(c => c.text).join('')}</p>
                 </div>
                 {message.role === 'user' && (
                    <Avatar className="w-8 h-8 flex-shrink-0">
                     <AvatarImage src={currentUser?.photoURL || undefined} alt={currentUser?.displayName || 'User'} />
                     <AvatarFallback>
-                      {currentUser?.email?.[0].toUpperCase() || <User />}
+                      {currentUser?.displayName?.[0].toUpperCase() || <User className="h-4 w-4"/>}
                     </AvatarFallback>
                   </Avatar>
                 )}
@@ -123,7 +127,7 @@ export default function UneaiPage() {
                   <div className="max-w-lg rounded-xl px-4 py-3 bg-accent text-accent-foreground">
                       <div className="flex items-center gap-2">
                         <Loader2 className="w-4 h-4 animate-spin"/>
-                        <span>Pensando...</span>
+                        <span>A pensar...</span>
                       </div>
                   </div>
               </div>
@@ -146,11 +150,12 @@ export default function UneaiPage() {
             disabled={isLoading}
           />
           <Button
-            type="submit"
+            type="button"
             size="icon"
             className="absolute right-3 top-1/2 -translate-y-1/2"
-            onClick={handleSendMessage}
+            onClick={() => handleSendMessage()}
             disabled={isLoading || input.trim() === ''}
+            aria-label="Enviar mensagem"
           >
             {isLoading ? (
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -163,3 +168,5 @@ export default function UneaiPage() {
     </div>
   );
 }
+
+    

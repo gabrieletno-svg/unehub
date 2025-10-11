@@ -1,12 +1,12 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Video, Users, BrainCircuit, Trash2, Send } from 'lucide-react';
+import { Video, Users, BrainCircuit, Trash2, Send, Loader2 } from 'lucide-react';
 import { doc, deleteDoc, addDoc, collection, Timestamp } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -14,40 +14,39 @@ import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useSummaries } from '@/hooks/use-summaries';
 import { useMeeting } from '@/context/meeting-context';
-import { useUser } from '@/firebase';
-import { useFirebase } from '@/firebase';
+import { useUser, useFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
-
 
 export default function MeetingsPage() {
   const [room, setRoom] = useState('');
-  const [user, setUser] = useState('');
+  const [userName, setUserName] = useState('');
+  const [isJoining, setIsJoining] = useState(false);
+  const [isSending, setIsSending] = useState<string | null>(null); // Armazena o ID do resumo sendo enviado
+
   const { joinMeeting } = useMeeting();
-  
   const { toast } = useToast();
   const { isLoading, groupedSummaries } = useSummaries();
   const { user: currentUser } = useUser();
   const { firestore: db } = useFirebase();
   const router = useRouter();
 
-
-  const handleDeleteSummary = async (id: string) => {
+  const handleDeleteSummary = useCallback(async (id: string) => {
     if (!db) return;
-    if (!confirm('Tem certeza que deseja excluir este resumo?')) return;
     try {
       await deleteDoc(doc(db, 'summaries', id));
       toast({ title: 'Resumo excluído com sucesso.' });
     } catch (error) {
       console.error('Error deleting summary:', error);
-      toast({ variant: 'destructive', title: 'Erro ao excluir resumo.' });
+      toast({ variant: 'destructive', title: 'Erro ao excluir resumo.', description: 'Tente novamente mais tarde.' });
     }
-  };
+  }, [db, toast]);
 
-  const handleSendToNotes = async (summaryText: string) => {
+  const handleSendToNotes = useCallback(async (summaryText: string, summaryId: string) => {
     if (!currentUser || !db) {
-        toast({ variant: 'destructive', title: 'Ação bloqueada' });
+        toast({ variant: 'destructive', title: 'Ação bloqueada', description: 'Você precisa estar logado para realizar esta ação.' });
         return;
     }
+    setIsSending(summaryId);
     try {
         await addDoc(collection(db, "notes"), {
             uid: currentUser.uid,
@@ -59,16 +58,19 @@ export default function MeetingsPage() {
         router.push('/notes');
     } catch (error) {
         console.error('Error sending summary to notes:', error);
-        toast({ variant: 'destructive', title: 'Erro ao enviar para as Notas.' });
+        toast({ variant: 'destructive', title: 'Erro ao enviar para as Notas.', description: 'Tente novamente mais tarde.' });
+    } finally {
+        setIsSending(null);
     }
-  }
+  }, [currentUser, db, router, toast]);
 
-
-  const handleJoinMeeting = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleJoinMeeting = useCallback((e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!user || !room) return;
-    joinMeeting({ roomName: room, userName: user });
-  };
+    if (!userName.trim() || !room.trim()) return;
+    setIsJoining(true);
+    joinMeeting({ roomName: room, userName: userName });
+    // O estado de carregamento é efetivamente gerido pelo contexto da reunião
+  }, [userName, room, joinMeeting]);
 
   return (
     <>
@@ -89,10 +91,11 @@ export default function MeetingsPage() {
                   <Input
                     id="name"
                     placeholder="Ex: João"
-                    value={user}
-                    onChange={(e) => setUser(e.target.value)}
+                    value={userName}
+                    onChange={(e) => setUserName(e.target.value)}
                     required
                     className="bg-input border-border"
+                    disabled={isJoining}
                   />
                 </div>
                 <div className="space-y-2 text-left">
@@ -104,12 +107,14 @@ export default function MeetingsPage() {
                     onChange={(e) => setRoom(e.target.value)}
                     required
                     className="bg-input border-border"
+                    disabled={isJoining}
                   />
                 </div>
               </div>
 
-              <Button size="lg" type="submit" className="w-full text-lg py-6 mt-4" disabled={!user || !room}>
-                <Users className="mr-2" /> Entrar na Reunião
+              <Button size="lg" type="submit" className="w-full text-lg py-6 mt-4" disabled={!userName.trim() || !room.trim() || isJoining}>
+                {isJoining ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Users className="mr-2" />} 
+                {isJoining ? 'A entrar...' : 'Entrar na Reunião'}
               </Button>
             </form>
           </CardContent>
@@ -152,8 +157,8 @@ export default function MeetingsPage() {
                                   Gerado em: {summary.createdAt.toDate().toLocaleString('pt-BR')}
                               </p>
                               <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Button variant="ghost" size="icon" className="w-7 h-7" onClick={() => handleSendToNotes(summary.summary)}>
-                                    <Send className="w-4 h-4 text-primary"/>
+                                <Button variant="ghost" size="icon" className="w-7 h-7" onClick={() => handleSendToNotes(summary.summary, summary.id)} disabled={isSending === summary.id}>
+                                    {isSending === summary.id ? <Loader2 className="w-4 h-4 animate-spin"/> : <Send className="w-4 h-4 text-primary"/>}
                                 </Button>
                                 <Button variant="ghost" size="icon" className="w-7 h-7" onClick={() => handleDeleteSummary(summary.id)}>
                                     <Trash2 className="w-4 h-4 text-destructive"/>
@@ -174,3 +179,5 @@ export default function MeetingsPage() {
     </>
   );
 }
+
+    

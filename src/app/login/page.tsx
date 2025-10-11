@@ -14,7 +14,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 
 const GoogleIcon = () => (
-  <svg className="h-5 w-5 mr-2" viewBox="0 0 24 24">
+  <svg className="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
     <path
       d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
       fill="#4285F4"
@@ -46,6 +46,15 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Campos obrigatórios',
+        description: 'Por favor, preencha o e-mail e a senha.',
+      });
+      return;
+    }
+
     setIsLoading(true);
     try {
       await login(email, password);
@@ -79,13 +88,14 @@ export default function LoginPage() {
       toast({
         variant: 'destructive',
         title: 'Erro no Login com Google',
-        description: `Ocorreu um erro: ${error.message}`,
+        description: 'Não foi possível fazer login com o Google. Tente novamente.',
       });
     } finally {
       setIsGoogleLoading(false);
     }
   };
 
+  const isFormDisabled = isLoading || isGoogleLoading;
 
   return (
     <main className="flex h-screen w-full flex-col items-center justify-center bg-background p-4">
@@ -108,7 +118,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoading || isGoogleLoading}
+                disabled={isFormDisabled}
               />
             </div>
             <div className="space-y-2">
@@ -119,10 +129,10 @@ export default function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading || isGoogleLoading}
+                disabled={isFormDisabled}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={isLoading || isGoogleLoading}>
+            <Button type="submit" className="w-full" disabled={isFormDisabled}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Entrar
             </Button>
@@ -137,7 +147,7 @@ export default function LoginPage() {
                 </div>
             </div>
             
-            <Button variant="outline" className="w-full" onClick={handleGoogleLogin} disabled={isLoading || isGoogleLoading}>
+            <Button variant="outline" className="w-full" onClick={handleGoogleLogin} disabled={isFormDisabled}>
                {isGoogleLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GoogleIcon />}
               Google
             </Button>
@@ -160,3 +170,5 @@ export default function LoginPage() {
     </main>
   );
 }
+
+    

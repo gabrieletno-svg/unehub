@@ -7,10 +7,11 @@ import { useToast } from '@/hooks/use-toast';
 import { BrainCircuit, Loader2, PhoneOff } from 'lucide-react';
 import '@livekit/components-styles';
 import { summarizeTranscript } from '@/ai/flows/summarize-transcript-flow';
-import { useAuth } from '@/context/auth-context';
+import { useUser } from '@/firebase';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { Button } from './ui/button';
 import LiveKitVideo from './livekit-video-instance';
+import { useFirebase } from '@/firebase';
 
 
 interface LiveKitVideoContainerProps {
@@ -22,17 +23,17 @@ interface LiveKitVideoContainerProps {
 // Este componente contém a UI da reunião e só é renderizado dentro do LiveKitRoom
 function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => void }) {
   const { toast } = useToast();
-  const { currentUser, db } = useAuth();
+  const { user: currentUser } = useUser();
+  const { firestore: db } = useFirebase();
   const [isSummarizing, setIsSummarizing] = useState(false);
-  // Utiliza o hook useChat para aceder ao estado e às mensagens do chat de forma fiável.
   const { chatMessages } = useChat();
 
 
   const handleSummarizeAndLeave = useCallback(async () => {
-    // Constrói o histórico do chat a partir das mensagens recebidas pelo hook useChat
     const chatHistory = chatMessages.map(msg => `${msg.from?.identity || 'Desconhecido'}: ${msg.message}`).join('\n');
     
     if (!currentUser || !db) {
+      toast({ variant: 'destructive', title: 'Erro de autenticação', description: 'Não foi possível salvar o resumo.' });
       onLeave();
       return;
     }
@@ -40,14 +41,14 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
     if (chatHistory.trim() === '') {
        toast({ 
            title: 'Chat Vazio',
-           description: 'Não há mensagens para gerar um resumo. Saindo da sala.'
+           description: 'Não há mensagens para gerar um resumo. A sair da sala.'
         });
       onLeave();
       return;
     }
     
     setIsSummarizing(true);
-    toast({ title: 'Gerando resumo da IA...', description: 'Isso pode levar um momento. A sala será encerrada em seguida.' });
+    toast({ title: 'A gerar resumo da IA...', description: 'Isto pode levar um momento. A sala será encerrada em seguida.' });
 
     try {
       const result = await summarizeTranscript({
@@ -55,12 +56,14 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
       });
 
       if (result.summary) {
+        // Guarda o resumo
         await addDoc(collection(db, 'summaries'), {
           uid: currentUser.uid,
           roomName: roomName,
           summary: result.summary,
           createdAt: Timestamp.now(),
         });
+        // Cria uma notificação
         await addDoc(collection(db, 'notifications'), {
             uid: currentUser.uid,
             message: `O resumo da sua reunião "${roomName}" está pronto.`,
@@ -70,7 +73,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
         });
         toast({
           title: 'Resumo da IA Salvo!',
-          description: 'Você pode encontrá-lo na página de Reuniões.',
+          description: 'Pode encontrá-lo na página de Reuniões.',
         });
       } else {
         throw new Error('O resumo da IA veio vazio.');
@@ -109,7 +112,7 @@ function MeetingRoom({ roomName, onLeave }: { roomName: string; onLeave: () => v
             <Button onClick={handleSummarizeAndLeave} disabled={isSummarizing} className="bg-primary/90 hover:bg-primary text-primary-foreground rounded-full px-4 py-2 h-auto text-base">
                 {isSummarizing ? (
                     <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" /> <span className="hidden sm:inline">Gerando...</span>
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" /> <span className="hidden sm:inline">A gerar...</span>
                     </>
                 ) : (
                     <>
@@ -131,3 +134,5 @@ export default function LiveKitVideoContainer({ roomName, userName, onLeave }: L
     </LiveKitVideo>
   );
 }
+
+    

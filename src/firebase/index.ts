@@ -15,13 +15,8 @@ export function initializeFirebase() {
     try {
       firebaseApp = initializeApp(firebaseConfig);
     } catch (e) {
-      if (process.env.NODE_ENV === 'production') {
-        console.warn(
-          'Automatic initialization failed. Falling back to firebase config object.',
-          e
-        );
-      }
-      firebaseApp = initializeApp(firebaseConfig);
+      // Este fallback é útil em alguns cenários de HMR (Hot Module Replacement)
+      firebaseApp = getApp();
     }
     return getSdks(firebaseApp);
   }
@@ -33,6 +28,34 @@ export function getSdks(firebaseApp: FirebaseApp) {
   const firestore = getFirestore(firebaseApp);
   const rtdb = getDatabase(firebaseApp);
   const functions = getFunctions(firebaseApp, 'us-central1');
+
+  // Conecta aos emuladores apenas em ambiente de desenvolvimento.
+  // A variável de ambiente NEXT_PUBLIC_EMULATOR_ENABLED deve ser definida como 'true'
+  // no ficheiro .env.local para ativar os emuladores.
+  if (process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_EMULATOR_ENABLED === 'true') {
+    // Verifica se o código está a ser executado no navegador antes de tentar conectar
+    if (typeof window !== 'undefined') {
+        const emulatorHost = '127.0.0.1';
+        
+        // Garante que só conectamos uma vez para evitar avisos do Firebase
+        // @ts-ignore - A propriedade _emulator é uma forma interna de verificar
+        if (!auth.emulatorConfig) {
+            connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
+        }
+        // @ts-ignore
+        if (!firestore._settings.host.includes(emulatorHost)) {
+            connectFirestoreEmulator(firestore, emulatorHost, 8080);
+        }
+        // @ts-ignore
+        if (!rtdb.INTERNAL.repo.repoInfo_.host.includes(emulatorHost)) {
+            connectDatabaseEmulator(rtdb, emulatorHost, 9000);
+        }
+        // @ts-ignore
+        if (!functions.emulatorOrigin) {
+            connectFunctionsEmulator(functions, emulatorHost, 5001);
+        }
+    }
+  }
 
   return {
     firebaseApp,
@@ -47,8 +70,8 @@ export * from './provider';
 export * from './client-provider';
 export * from './firestore/use-collection';
 export * from './firestore/use-doc';
-export * from './non-blocking-updates';
-export * from './non-blocking-login';
 export * from './errors';
 export * from './error-emitter';
 export { useUser } from './auth/use-user';
+
+    

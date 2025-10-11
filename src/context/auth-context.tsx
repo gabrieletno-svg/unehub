@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { createContext, useContext, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useCallback } from 'react';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -11,13 +11,12 @@ import {
   signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp as firestoreServerTimestamp, Firestore, getDoc } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp as firestoreServerTimestamp, Firestore, getDoc, updateDoc } from 'firebase/firestore';
 import { Database, ref, set as rtdbSet, onDisconnect, serverTimestamp as rtdbServerTimestamp } from 'firebase/database';
 import { useFirebase, useUser } from '@/firebase';
 
 const googleProvider = new GoogleAuthProvider();
 
-// Type for the context that will be provided
 interface AuthContextType {
   login: (email, password) => Promise<any>;
   signup: (email, password) => Promise<any>;
@@ -28,7 +27,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Hook to use the auth context
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
@@ -37,7 +35,6 @@ export function useAuth() {
   return context;
 }
 
-// Helper to create user profile in Firestore
 const createUserInDb = async (db: Firestore, user: User) => {
     if (!user) return;
 
@@ -48,7 +45,7 @@ const createUserInDb = async (db: Firestore, user: User) => {
         const displayName = user.displayName || user.email?.split('@')[0] || 'Utilizador';
         
         const userPayload = {
-            displayName: displayName,
+            displayName,
             email: user.email?.toLowerCase() || '',
             photoURL: user.photoURL || '',
             lastLogin: firestoreServerTimestamp(),
@@ -62,9 +59,8 @@ const createUserInDb = async (db: Firestore, user: User) => {
         console.error("Error creating/updating user in DB:", error);
         throw error;
     }
-}
+};
 
-// Helper to manage user presence in Realtime Database
 const managePresence = (rtdb: Database, user: User) => {
     if (!rtdb || !user) return;
     const userStatusRef = ref(rtdb, `/status/${user.uid}`);
@@ -81,57 +77,73 @@ const managePresence = (rtdb: Database, user: User) => {
     
     onDisconnect(userStatusRef).set(onDisconnectPayload).catch(err => console.error("Could not establish onDisconnect event", err));
     rtdbSet(userStatusRef, presencePayload).catch(err => console.error("Could not set user presence", err));
-}
+};
 
-// The provider component
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { auth, firestore: db, rtdb } = useFirebase();
   const { user: currentUser } = useUser();
 
-  // Effect to manage user presence when they are authenticated
   useEffect(() => {
     if (currentUser && rtdb) {
         managePresence(rtdb, currentUser);
     }
   }, [currentUser, rtdb]);
 
-  const signup = async (email, password) => {
-    if (!auth || !db) throw new Error("Firebase not initialized");
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    await createUserInDb(db, userCredential.user);
-    return userCredential;
-  };
-
-  const loginWithGoogle = async () => {
-    if (!auth || !db) throw new Error("Firebase not initialized");
-    const userCredential = await signInWithPopup(auth, googleProvider);
-    // Check if user exists in Firestore, if not, create them
-    const userDocRef = doc(db, 'users', userCredential.user.uid);
+  const handleAuthAction = useCallback(async (userCredential: { user: User }) => {
+    if (!db) throw new Error("Firestore not initialized");
+    
+    const user = userCredential.user;
+    const userDocRef = doc(db, 'users', user.uid);
     const docSnap = await getDoc(userDocRef);
-    if (!docSnap.exists()) {
-        await createUserInDb(db, userCredential.user);
+
+    if (docSnap.exists()) {
+        // Se o utilizador já existe, apenas atualiza a data do último login
+        await updateDoc(userDocRef, { lastLogin: firestoreServerTimestamp() });
+    } else {
+        // Se for um novo utilizador (primeiro login com Google ou registo), cria o perfil
+        await createUserInDb(db, user);
     }
     return userCredential;
-  };
+  }, [db]);
+  
+  const signup = useCallback(async (email, password) => {
+    if (!auth) throw new Error("Firebase auth not initialized");
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    return handleAuthAction(userCredential);
+  }, [auth, handleAuthAction]);
 
-  const updateUserProfile = async (updates: { displayName?: string; photoURL?: string }) => {
+  const login = useCallback(async (email, password) => {
+      if (!auth) throw new Error("Firebase auth not initialized");
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      return handleAuthAction(userCredential);
+  }, [auth, handleAuthAction]);
+
+  const loginWithGoogle = useCallback(async () => {
+    if (!auth) throw new Error("Firebase auth not initialized");
+    const userCredential = await signInWithPopup(auth, googleProvider);
+    return handleAuthAction(userCredential);
+  }, [auth, handleAuthAction]);
+
+  const updateUserProfile = useCallback(async (updates: { displayName?: string; photoURL?: string }) => {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, updates);
       if (db) {
          await setDoc(doc(db, 'users', auth.currentUser.uid), updates, { merge: true });
       }
-      // Reload is not strictly necessary as onAuthStateChanged will handle it, but can be useful
-      // await auth.currentUser.reload();
+    } else {
+        throw new Error("No user is signed in to update profile.");
     }
-  };
+  }, [auth, db]);
   
   const value = useMemo(() => ({
-    login: (email, password) => signInWithEmailAndPassword(auth, email, password),
+    login,
     logout: () => signOut(auth),
     signup,
     loginWithGoogle,
     updateUserProfile,
-  }), [auth, db]);
+  }), [auth, login, signup, loginWithGoogle, updateUserProfile]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
+
+    

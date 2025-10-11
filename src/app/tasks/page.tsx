@@ -1,11 +1,10 @@
 
-
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from 'react-beautiful-dnd';
 import { useTaskStore } from '@/hooks/use-task-store';
-import { Plus, UserPlus, Circle, CheckCircle, Target } from 'lucide-react';
+import { Plus, UserPlus, Circle, CheckCircle, Target, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -28,7 +27,7 @@ import {
 
 // --- Sub-components ---
 
-const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index: number; onAssign: () => void; onToggleStatus: () => void; }) => {
+const TaskCard = React.memo(({ task, index, onAssign, onToggleStatus }: { task: Task; index: number; onAssign: () => void; onToggleStatus: () => void; }) => {
   const { user: currentUser } = useUser();
   if (!task) return null;
 
@@ -60,7 +59,7 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
               <h4 className="font-semibold text-sm text-foreground">{task.title}</h4>
             </div>
             {task.assignee ? (
-              isAssignedToMe ? (
+              isAssignedToMe && (
                 <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onToggleStatus}>
                   {task.status === 'done' ? (
                     <CheckCircle className="h-5 w-5 text-primary" />
@@ -68,8 +67,6 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
                     <Circle className="h-5 w-5 text-muted-foreground" />
                   )}
                 </Button>
-              ) : (
-                <div/>
               )
             ) : (
               <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={onAssign}>
@@ -78,24 +75,22 @@ const TaskCard = ({ task, index, onAssign, onToggleStatus }: { task: Task; index
             )}
           </div>
           
-          <div className="mt-3 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-muted-foreground">
-               {/* Futuro local para data e outros ícones */}
-            </div>
-            {task.assignee && (
-              <Avatar className="h-6 w-6">
-                <AvatarFallback className="text-xs bg-muted-foreground/20">{task.assignee.charAt(0)}</AvatarFallback>
-              </Avatar>
-            )}
-          </div>
+          {task.assignee && (
+              <div className="mt-3 flex items-center justify-end">
+                <Avatar className="h-6 w-6">
+                  <AvatarFallback className="text-xs bg-muted-foreground/20">{task.assignee.charAt(0)}</AvatarFallback>
+                </Avatar>
+              </div>
+          )}
         </div>
       )}
     </Draggable>
   );
-};
+});
+TaskCard.displayName = 'TaskCard';
 
 
-const AddCardForm = ({ onAdd, onCancel, isFirstTask = false }: { onAdd: (title: string) => void, onCancel: () => void, isFirstTask?: boolean }) => {
+const AddCardForm = ({ onAdd, onCancel, isFirstTask = false, isAdding }: { onAdd: (title: string) => void, onCancel: () => void, isFirstTask?: boolean, isAdding: boolean }) => {
     const [title, setTitle] = useState('');
     const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -106,8 +101,7 @@ const AddCardForm = ({ onAdd, onCancel, isFirstTask = false }: { onAdd: (title: 
     const handleAdd = () => {
         if (title.trim()) {
             onAdd(title.trim());
-            setTitle('');
-            onCancel();
+            setTitle(''); // Reset after adding
         }
     };
     
@@ -121,16 +115,20 @@ const AddCardForm = ({ onAdd, onCancel, isFirstTask = false }: { onAdd: (title: 
                 className="mb-2 bg-card border-border/80"
                 onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAdd())}
                 onBlur={onCancel}
+                disabled={isAdding}
             />
             <div className="flex items-center gap-2">
-                <Button onClick={handleAdd} size="sm">Adicionar Cartão</Button>
-                {!isFirstTask && <Button variant="ghost" size="sm" onClick={onCancel}>Cancelar</Button>}
+                <Button onClick={handleAdd} size="sm" disabled={isAdding || !title.trim()}>
+                    {isAdding && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                    Adicionar Cartão
+                </Button>
+                {!isFirstTask && <Button variant="ghost" size="sm" onClick={onCancel} disabled={isAdding}>Cancelar</Button>}
             </div>
         </div>
     )
 }
 
-const AddListForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCancel: () => void }) => {
+const AddListForm = ({ onAdd, onCancel, isAdding }: { onAdd: (title: string) => void, onCancel: () => void, isAdding: boolean }) => {
   const [title, setTitle] = useState('');
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -141,7 +139,6 @@ const AddListForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCa
   const handleAdd = () => {
     if (title.trim()) {
       onAdd(title.trim());
-      setTitle('');
     }
   };
 
@@ -154,11 +151,15 @@ const AddListForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCa
         placeholder="Insira o título da lista..."
         className="mb-2 bg-card border-border/80"
         onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAdd())}
-        onBlur={onCancel} // Cancels if the user clicks away
+        onBlur={onCancel}
+        disabled={isAdding}
       />
       <div className="flex items-center gap-2">
-        <Button onClick={handleAdd} size="sm">Adicionar Lista</Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onCancel}>
+        <Button onClick={handleAdd} size="sm" disabled={isAdding || !title.trim()}>
+            {isAdding && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+            Adicionar Lista
+        </Button>
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onCancel} disabled={isAdding}>
           <Plus className="h-4 w-4 rotate-45" />
         </Button>
       </div>
@@ -167,17 +168,21 @@ const AddListForm = ({ onAdd, onCancel }: { onAdd: (title: string) => void, onCa
 };
 
 
-const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus }: { column: Column; tasks: Task[]; onAddTask: (columnId: ColumnId, title: string) => void, onAssignTask: (taskId: string) => void; onToggleTaskStatus: (taskId: string, currentStatus: Task['status']) => void; }) => {
+const TaskColumn = React.memo(({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus }: { column: Column; tasks: Task[]; onAddTask: (columnId: ColumnId, title: string) => Promise<void>, onAssignTask: (taskId: string) => void; onToggleTaskStatus: (taskId: string, currentStatus: Task['status']) => void; }) => {
   const [isAdding, setIsAdding] = useState(false);
-  const [isClient, setIsClient] = useState(false);
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
-  const handleAddCard = (title: string) => {
-      onAddTask(column.id, title);
-      setIsAdding(false);
-  }
+  const handleAddCard = useCallback(async (title: string) => {
+      setIsSubmitting(true);
+      try {
+        await onAddTask(column.id, title);
+        setIsAdding(false);
+      } catch (error) {
+        // Toast for error is handled in the parent
+      } finally {
+        setIsSubmitting(false);
+      }
+  }, [column.id, onAddTask]);
 
   return (
     <div className="w-80 flex-shrink-0 bg-accent/40 rounded-xl">
@@ -186,7 +191,7 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
       </div>
 
        <div className="px-3 h-full">
-        <Droppable droppableId={column.id} type="TASK" isDropDisabled={!isClient}>
+        <Droppable droppableId={column.id} type="TASK">
             {(provided, snapshot) => (
             <div
                 ref={provided.innerRef}
@@ -211,7 +216,7 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
         </Droppable>
         
         {isAdding ? (
-            <AddCardForm onAdd={handleAddCard} onCancel={() => setIsAdding(false)}/>
+            <AddCardForm onAdd={handleAddCard} onCancel={() => setIsAdding(false)} isAdding={isSubmitting}/>
         ) : (
             <Button variant="ghost" className="w-full justify-start mt-2" onClick={() => setIsAdding(true)}>
             <Plus className="h-4 w-4 mr-2" />
@@ -221,7 +226,8 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
        </div>
     </div>
   );
-};
+});
+TaskColumn.displayName = 'TaskColumn';
 
 
 // --- Main Page Component ---
@@ -229,23 +235,30 @@ const TaskColumn = ({ column, tasks, onAddTask, onAssignTask, onToggleTaskStatus
 export default function TasksPage() {
   const { quadro, columns, tasks, isLoading, moveTask, addTask, updateTask, createQuadro, updateTaskStatus, addColumn } = useTaskStore('default');
   const { user: currentUser } = useUser();
-  const [isClient, setIsClient] = useState(false);
-  const [isQuadroDialogOpen, setIsQuadroDialogOpen] = useState(false);
-  const [newQuadroTitle, setNewQuadroTitle] = useState('');
-  const [newQuadroVisibility, setNewQuadroVisibility] = useState<BoardVisibility>('private');
-  const [isAddingList, setIsAddingList] = useState(false);
-  const [isAddingFirstTask, setIsAddingFirstTask] = useState(false);
   const { toast } = useToast();
 
+  const [isClient, setIsClient] = useState(false);
+  const [isQuadroDialogOpen, setIsQuadroDialogOpen] = useState(false);
+  const [isSubmittingQuadro, setIsSubmittingQuadro] = useState(false);
+  const [newQuadroTitle, setNewQuadroTitle] = useState('');
+  const [newQuadroVisibility, setNewQuadroVisibility] = useState<BoardVisibility>('private');
+  
+  const [isAddingList, setIsAddingList] = useState(false);
+  const [isSubmittingList, setIsSubmittingList] = useState(false);
+
+  const [isAddingFirstTask, setIsAddingFirstTask] = useState(false);
+  const [isSubmittingFirstTask, setIsSubmittingFirstTask] = useState(false);
+  
   useEffect(() => {
     setIsClient(true);
   }, []);
   
-  const handleCreateQuadro = async () => {
+  const handleCreateQuadro = useCallback(async () => {
       if (!newQuadroTitle.trim()) {
           toast({ variant: 'destructive', title: 'O título do quadro é obrigatório.'});
           return;
       }
+      setIsSubmittingQuadro(true);
       try {
           await createQuadro(newQuadroTitle, newQuadroVisibility);
           toast({ title: `Quadro "${newQuadroTitle}" criado com sucesso!`});
@@ -255,11 +268,14 @@ export default function TasksPage() {
       } catch (error) {
           console.error("Error creating quadro:", error);
           toast({ variant: 'destructive', title: 'Erro ao criar quadro.'});
+      } finally {
+          setIsSubmittingQuadro(false);
       }
-  }
+  }, [newQuadroTitle, newQuadroVisibility, createQuadro, toast]);
 
-  const handleAddColumn = async (title: string) => {
+  const handleAddColumn = useCallback(async (title: string) => {
     if (!title.trim() || !quadro) return;
+    setIsSubmittingList(true);
     try {
       await addColumn(title);
       toast({ title: `Lista "${title}" adicionada.` });
@@ -267,55 +283,72 @@ export default function TasksPage() {
     } catch (error) {
       console.error("Error adding column:", error);
       toast({ variant: 'destructive', title: 'Erro ao adicionar lista.' });
+    } finally {
+        setIsSubmittingList(false);
     }
-  };
+  }, [quadro, addColumn, toast]);
 
-
-  const onDragEnd = (result: DropResult) => {
+  const onDragEnd = useCallback((result: DropResult) => {
     const { destination, source, draggableId } = result;
     if (!destination) return;
     if (destination.droppableId === source.droppableId && destination.index === source.index) return;
-    moveTask(draggableId, source, destination);
-  };
+    moveTask(draggableId, source, destination).catch(err => {
+        console.error("Error moving task:", err);
+        toast({ variant: 'destructive', title: 'Erro ao mover tarefa.' });
+    });
+  }, [moveTask, toast]);
   
-  const handleAssignTask = async (taskId: string) => {
+  const handleAssignTask = useCallback(async (taskId: string) => {
     if (!currentUser) return;
     try {
         await updateTask(taskId, { assignee: currentUser.displayName || 'Utilizador', status: 'todo' });
-        toast({ title: "Tarefa assumida!", description: "A tarefa foi movida para o seu quadro 'A Fazer'." });
+        toast({ title: "Tarefa assumida!", description: "A tarefa foi marcada como 'A Fazer' para si." });
     } catch(e) {
+        console.error("Error assigning task:", e);
         toast({ variant: "destructive", title: "Erro ao assumir tarefa." });
     }
-  }
+  }, [currentUser, updateTask, toast]);
 
-  const handleToggleTaskStatus = async (taskId: string, currentStatus: Task['status']) => {
+  const handleToggleTaskStatus = useCallback(async (taskId: string, currentStatus: Task['status']) => {
     try {
         await updateTaskStatus(taskId, currentStatus);
-        const newStatus = currentStatus === 'done' ? 'in-progress' : 'done';
-        toast({ title: `Tarefa movida para '${newStatus === 'done' ? 'Concluído' : 'Em Progresso'}'`});
+        const newStatusTitle = currentStatus === 'done' ? 'Em Progresso' : 'Concluído';
+        toast({ title: `Tarefa movida para '${newStatusTitle}'`});
     } catch(e) {
+        console.error("Error toggling task status:", e);
         toast({ variant: "destructive", title: "Erro ao atualizar tarefa." });
     }
-  }
+  }, [updateTaskStatus, toast]);
 
-  const handleAddFirstTask = async (title: string) => {
+  const handleAddTask = useCallback(async (columnId: ColumnId, title: string) => {
       if (!quadro) return;
       try {
-        await addTask(quadro.columnOrder[0] || 'A Fazer', title);
+        await addTask(columnId, title);
         toast({ title: `Tarefa "${title}" adicionada!`});
-        setIsAddingFirstTask(false);
       } catch (error) {
-        console.error("Error adding first task:", error);
+        console.error("Error adding task:", error);
         toast({ variant: 'destructive', title: 'Erro ao adicionar tarefa.'});
       }
-  }
+  }, [quadro, addTask, toast]);
+
+  const handleAddFirstTask = useCallback(async (title: string) => {
+      setIsSubmittingFirstTask(true);
+      await handleAddTask(columns[0]?.id || 'A Fazer', title);
+      setIsSubmittingFirstTask(false);
+      setIsAddingFirstTask(false);
+  }, [handleAddTask, columns]);
   
-  const orderedColumns = quadro?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [];
-  const tasksArray = React.useMemo(() => Object.values(tasks), [tasks]);
-  const myTasks = React.useMemo(() => tasksArray.filter(task => task.assignee === currentUser?.displayName), [tasksArray, currentUser]);
-  const myTasksTodo = React.useMemo(() => myTasks.filter(t => t.status === 'todo'), [myTasks]);
-  const myTasksInProgress = React.useMemo(() => myTasks.filter(t => t.status === 'in-progress'), [myTasks]);
-  const myTasksDone = React.useMemo(() => myTasks.filter(t => t.status === 'done'), [myTasks]);
+  const orderedColumns = useMemo(() => quadro?.columnOrder?.map(id => columns.find(c => c.id === id)).filter(Boolean) as Column[] || [], [quadro, columns]);
+  
+  const {myTasksTodo, myTasksInProgress, myTasksDone} = useMemo(() => {
+    const tasksArray = Object.values(tasks);
+    const myTasks = tasksArray.filter(task => task.assignee === currentUser?.displayName);
+    return {
+        myTasksTodo: myTasks.filter(t => t.status === 'todo'),
+        myTasksInProgress: myTasks.filter(t => t.status === 'in-progress'),
+        myTasksDone: myTasks.filter(t => t.status === 'done')
+    };
+  }, [tasks, currentUser]);
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
@@ -325,7 +358,7 @@ export default function TasksPage() {
               <Skeleton className="h-10 w-64 rounded-lg"/>
             ) : quadro ? (
               <h1 className="text-3xl font-bold text-foreground">
-                  {quadro?.title}
+                  {quadro.title}
               </h1>
             ) : null}
         </header>
@@ -350,7 +383,7 @@ export default function TasksPage() {
                                     key={col.id} 
                                     column={col} 
                                     tasks={columnTasks} 
-                                    onAddTask={addTask}
+                                    onAddTask={handleAddTask}
                                     onAssignTask={handleAssignTask}
                                     onToggleTaskStatus={handleToggleTaskStatus}
                                 />
@@ -362,7 +395,7 @@ export default function TasksPage() {
                             <p className="text-sm max-w-sm mx-auto">Comece por adicionar a sua primeira tarefa para organizar o seu trabalho.</p>
                             {isAddingFirstTask ? (
                                 <div className='w-full mt-4'>
-                                    <AddCardForm onAdd={handleAddFirstTask} onCancel={() => setIsAddingFirstTask(false)} isFirstTask={true} />
+                                    <AddCardForm onAdd={handleAddFirstTask} onCancel={() => setIsAddingFirstTask(false)} isFirstTask={true} isAdding={isSubmittingFirstTask} />
                                 </div>
                             ) : (
                                 <Button className="mt-6" variant="outline" onClick={() => setIsAddingFirstTask(true)}>
@@ -372,7 +405,6 @@ export default function TasksPage() {
                             )}
                         </div>
                       )
-                      
                       : !isLoading && !quadro && (
                         <div className="flex flex-col items-center justify-center text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8 h-full w-full">
                            <h3 className="text-lg font-semibold text-foreground mb-4">Bem-vindo ao seu Mural</h3>
@@ -398,11 +430,12 @@ export default function TasksPage() {
                                                 onChange={(e) => setNewQuadroTitle(e.target.value)}
                                                 placeholder='Ex: Marketing Q3'
                                                 className="mt-2"
+                                                disabled={isSubmittingQuadro}
                                             />
                                         </div>
                                         <div>
                                             <Label htmlFor="board-visibility">Visibilidade</Label>
-                                            <Select value={newQuadroVisibility} onValueChange={(value) => setNewQuadroVisibility(value as BoardVisibility)}>
+                                            <Select value={newQuadroVisibility} onValueChange={(value) => setNewQuadroVisibility(value as BoardVisibility)} disabled={isSubmittingQuadro}>
                                                 <SelectTrigger id="board-visibility" className="mt-2">
                                                     <SelectValue placeholder="Selecione a visibilidade" />
                                                 </SelectTrigger>
@@ -414,8 +447,11 @@ export default function TasksPage() {
                                         </div>
                                     </div>
                                     <DialogFooter>
-                                        <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
-                                        <Button onClick={handleCreateQuadro}>Criar</Button>
+                                        <DialogClose asChild><Button variant="ghost" disabled={isSubmittingQuadro}>Cancelar</Button></DialogClose>
+                                        <Button onClick={handleCreateQuadro} disabled={isSubmittingQuadro}>
+                                            {isSubmittingQuadro && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            {isSubmittingQuadro ? 'A Criar...' : 'Criar'}
+                                        </Button>
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
@@ -428,6 +464,7 @@ export default function TasksPage() {
                               <AddListForm
                                 onAdd={handleAddColumn}
                                 onCancel={() => setIsAddingList(false)}
+                                isAdding={isSubmittingList}
                               />
                             ) : (
                               <Button
@@ -452,7 +489,7 @@ export default function TasksPage() {
          <div className='max-w-7xl mx-auto'>
             <div className="flex items-center gap-2 mb-4">
                <Target className="w-6 h-6 text-primary"/>
-               <h2 className="text-xl font-semibold">Meu Quadro de Produtividade</h2>
+               <h2 className="text-xl font-semibold">O Meu Quadro de Produtividade</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className='bg-card/50 rounded-lg p-3'>
@@ -495,3 +532,5 @@ export default function TasksPage() {
     </div>
   );
 }
+
+    

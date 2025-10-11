@@ -24,7 +24,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (isAuthLoading) {
-      return;
+      return; // Aguarda a definição do estado de autenticação
     }
 
     const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/policy';
@@ -36,6 +36,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [currentUser, isAuthLoading, pathname, router]);
 
+  // Enquanto a autenticação está a ser verificada ou o cliente não foi montado, mostra o loader
   if (isAuthLoading || !isClient) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -46,11 +47,14 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/policy';
 
+  // Se o utilizador não está logado e está numa página de autenticação, mostra a página
   if (!currentUser && isAuthPage) {
     return <>{children}</>;
   }
 
+  // Se o utilizador está logado, entra no fluxo principal da aplicação
   if (currentUser) {
+    // A verificação da reunião só acontece no cliente para evitar erros de hidratação
     if (isClient && isInMeeting && meetingDetails) {
       return (
           <LiveKitVideoContainer
@@ -61,6 +65,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       );
     }
 
+    // Layout principal da aplicação
     return (
       <div className="flex min-h-screen w-full">
         <Sidebar />
@@ -75,9 +80,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
   
+  // Fallback final, caso o utilizador não esteja logado e não esteja numa página de autenticação (redirecionamento iminente)
   return (
     <div className="flex h-screen w-full items-center justify-center bg-background">
       <Loader2 className="h-8 w-8 animate-spin text-primary" />
     </div>
   );
 };
+
+    

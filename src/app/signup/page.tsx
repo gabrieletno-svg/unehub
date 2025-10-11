@@ -68,7 +68,7 @@ export default function SignupPage() {
           <div className="flex justify-center mb-4">
              <Image src="/logo.png" alt="UneHub Logo" width={100} height={35} className="object-contain" priority />
           </div>
-          <CardTitle className="text-2xl">Crie sua Conta</CardTitle>
+          <CardTitle className="text-2xl">Crie a sua Conta</CardTitle>
           <CardDescription>Comece a usar o UneHub hoje mesmo</CardDescription>
         </CardHeader>
         <CardContent>
@@ -122,7 +122,7 @@ export default function SignupPage() {
         </CardContent>
       </Card>
        <footer className="py-4 text-center text-xs text-muted-foreground">
-        Ao criar a conta, você concorda com nossa{' '}
+        Ao criar a conta, você concorda com a nossa{' '}
         <Link href="/policy" className="underline hover:text-primary">
           Política de Privacidade e Termos de Uso
         </Link>
@@ -131,3 +131,5 @@ export default function SignupPage() {
     </main>
   );
 }
+
+    

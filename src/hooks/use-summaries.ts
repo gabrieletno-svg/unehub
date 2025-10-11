@@ -2,11 +2,10 @@
 'use client';
 
 import { useMemo } from 'react';
-import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
-import { useUser, useFirebase } from '@/firebase';
+import { collection, query, where, orderBy } from 'firebase/firestore';
+import { useUser, useFirebase, useMemoFirebase } from '@/firebase';
 import type { Summary } from '@/lib/types';
 import { useFirestoreQuery } from './use-firestore-query';
-import { useMemoFirebase } from './use-memo-firebase';
 
 export function useSummaries() {
   const { user: currentUser } = useUser();
@@ -37,3 +36,5 @@ export function useSummaries() {
 
   return { summaries: summaries || [], isLoading, groupedSummaries };
 }
+
+    
