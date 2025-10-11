@@ -18,6 +18,8 @@ import {
   getDocs,
   runTransaction,
   FieldValue,
+  setDoc,
+  limitToLast,
 } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import type { Task, Column, Board, ColumnId, BoardVisibility } from '@/lib/types';
