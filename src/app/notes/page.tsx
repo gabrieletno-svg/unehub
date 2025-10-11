@@ -18,6 +18,14 @@ import { Note, Category } from '@/lib/types';
 
 
 const categoryStyles: Record<Category, string> = {
+  Trabalho: 'border-blue-500/80',
+  Pessoal: 'border-green-500/80',
+  Ideias: 'border-yellow-500/80',
+  Urgente: 'border-red-500/80',
+  Reunião: 'border-indigo-500/80',
+};
+
+const categoryBadgeStyles: Record<Category, string> = {
   Trabalho: 'border-transparent bg-blue-500/20 text-blue-500 hover:bg-blue-500/30',
   Pessoal: 'border-transparent bg-green-500/20 text-green-500 hover:bg-green-500/30',
   Ideias: 'border-transparent bg-yellow-500/20 text-yellow-500 hover:bg-yellow-500/30',
@@ -257,6 +265,41 @@ export default function NotesPage() {
   return (
     <div className="flex flex-1 flex-col p-4 md:p-6 lg:p-8 space-y-8">
         <div className="grid md:grid-cols-3 gap-6 h-full">
+            {/* Notes List Section */}
+            <div className="md:col-span-2 flex flex-col">
+                <h2 className="text-xl font-semibold mb-4 px-1">Notas Salvas</h2>
+                <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-4">
+                    {isLoadingNotes ? (
+                    <div className="space-y-4">
+                        <Skeleton className="h-32 w-full" />
+                        <Skeleton className="h-32 w-full" />
+                        <Skeleton className="h-32 w-full" />
+                    </div>
+                    ) : notes.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
+                        <FilePlus className="h-12 w-12 mb-4" />
+                        <h3 className="text-lg font-semibold">Nenhuma nota ainda</h3>
+                        <p className="text-sm">As suas notas salvas aparecerão aqui.</p>
+                    </div>
+                    ) : (
+                    notes.map(note => (
+                        <Card key={note.id} className={cn("bg-card/80 border-l-4", categoryStyles[note.category])}>
+                        <CardHeader className="flex flex-row items-center justify-between pb-2">
+                             <Badge className={cn('font-semibold', categoryBadgeStyles[note.category])}>{note.category}</Badge>
+                            <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteNote(note.id)}>
+                            <Trash2 className="w-4 h-4" />
+                            </Button>
+                        </CardHeader>
+                        <CardContent>
+                            <p className="whitespace-pre-wrap text-sm text-card-foreground/90">{note.content}</p>
+                            <p className="text-xs text-muted-foreground mt-4">{note.createdAt.toDate().toLocaleString('pt-BR')}</p>
+                        </CardContent>
+                        </Card>
+                    ))
+                    )}
+                </div>
+            </div>
+
             {/* Input Section */}
             <div className="md:col-span-1 flex flex-col gap-6">
             <Card className="shadow-md">
@@ -276,14 +319,14 @@ export default function NotesPage() {
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">Categoria:</span>
                     <div className="flex flex-wrap gap-2">
-                    {(Object.keys(categoryStyles) as Category[]).map(cat => (
+                    {(Object.keys(categoryBadgeStyles) as Category[]).map(cat => (
                         <Badge
                         key={cat}
                         onClick={() => !isUiDisabled && setSelectedCategory(cat)}
                         className={cn(
                             'cursor-pointer',
                             isUiDisabled ? 'cursor-not-allowed opacity-50' : '',
-                            selectedCategory === cat ? categoryStyles[cat] : 'bg-accent text-muted-foreground hover:bg-accent/80'
+                            selectedCategory === cat ? categoryBadgeStyles[cat] : 'bg-accent text-muted-foreground hover:bg-accent/80'
                         )}
                         >
                         {cat}
@@ -322,40 +365,6 @@ export default function NotesPage() {
             </Card>
             </div>
 
-            {/* Notes List Section */}
-            <div className="md:col-span-2 flex flex-col">
-                <h2 className="text-xl font-semibold mb-4 px-1">Notas Salvas</h2>
-                <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-4">
-                    {isLoadingNotes ? (
-                    <div className="space-y-4">
-                        <Skeleton className="h-32 w-full" />
-                        <Skeleton className="h-32 w-full" />
-                        <Skeleton className="h-32 w-full" />
-                    </div>
-                    ) : notes.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground rounded-lg border-2 border-dashed bg-card/50 p-8">
-                        <FilePlus className="h-12 w-12 mb-4" />
-                        <h3 className="text-lg font-semibold">Nenhuma nota ainda</h3>
-                        <p className="text-sm">As suas notas salvas aparecerão aqui.</p>
-                    </div>
-                    ) : (
-                    notes.map(note => (
-                        <Card key={note.id} className="bg-card/80">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <Badge className={cn('font-semibold', categoryStyles[note.category])}>{note.category}</Badge>
-                            <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteNote(note.id)}>
-                            <Trash2 className="w-4 h-4" />
-                            </Button>
-                        </CardHeader>
-                        <CardContent>
-                            <p className="whitespace-pre-wrap text-sm text-card-foreground/90">{note.content}</p>
-                            <p className="text-xs text-muted-foreground mt-4">{note.createdAt.toDate().toLocaleString('pt-BR')}</p>
-                        </CardContent>
-                        </Card>
-                    ))
-                    )}
-                </div>
-            </div>
         </div>
     </div>
   );

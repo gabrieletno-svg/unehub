@@ -124,8 +124,7 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
                     priorities.slice(0, 4).map((task) => (
                         <div
                             key={task.id}
-                            onClick={() => handleToggle(task.id, task.status)}
-                            className="flex items-center space-x-3 p-3 rounded-lg cursor-pointer transition-colors bg-accent/50 hover:bg-accent"
+                            className="flex items-center space-x-3 p-3 rounded-lg transition-colors bg-accent/50 hover:bg-accent group"
                         >
                              <div
                               className={cn('w-2 h-2 rounded-full flex-shrink-0', {
@@ -134,13 +133,13 @@ const PrioritiesCard = ({ tasks, isLoading }: { tasks: Task[], isLoading: boolea
                               })}
                             ></div>
                             <p className="font-medium text-sm flex-grow">{task.title}</p>
-                            <div className="flex items-center justify-center w-6 h-6 rounded-full border-2 border-primary/50">
+                            <Button variant="ghost" size="icon" className="w-7 h-7 rounded-full flex-shrink-0" onClick={() => handleToggle(task.id, task.status)}>
                                 {task.status === 'done' ? (
                                     <CheckCircle className="w-5 h-5 text-primary" />
                                 ) : (
-                                    <Circle className="w-3 h-3 text-transparent" />
+                                    <Circle className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
                                 )}
-                            </div>
+                            </Button>
                         </div>
                     ))
                 )}
@@ -523,5 +522,3 @@ export default function HomePage() {
     </main>
   );
 }
-
-    

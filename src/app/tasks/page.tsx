@@ -352,7 +352,7 @@ export default function TasksPage() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
-      <div className="p-4 md:p-6 lg:p-8">
+      <div className="p-4 md:p-6 lg:p-8 flex-shrink-0">
         <header className="mb-6">
             {isLoading && !quadro ? (
               <Skeleton className="h-10 w-64 rounded-lg"/>
@@ -362,11 +362,52 @@ export default function TasksPage() {
               </h1>
             ) : null}
         </header>
+
+         {isClient && !isLoading && quadro && (
+            <div className="border-t border-border bg-background/95 backdrop-blur-sm py-4 mb-4">
+              <div className="flex items-center gap-2 mb-4">
+                <Target className="w-6 h-6 text-primary"/>
+                <h2 className="text-xl font-semibold">O Meu Quadro de Produtividade</h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className='bg-card/50 rounded-lg p-3'>
+                      <h3 className='font-semibold mb-2 px-1 text-sm text-red-500'>A Fazer ({myTasksTodo.length})</h3>
+                      <div className='space-y-2'>
+                          {myTasksTodo.length > 0 ? myTasksTodo.map(task => (
+                              <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm">
+                                  <span className="flex-grow">{task.title}</span>
+                              </div>
+                          )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
+                      </div>
+                  </div>
+                  <div className='bg-card/50 rounded-lg p-3'>
+                      <h3 className='font-semibold mb-2 px-1 text-sm text-blue-500'>Em Progresso ({myTasksInProgress.length})</h3>
+                      <div className='space-y-2'>
+                          {myTasksInProgress.length > 0 ? myTasksInProgress.map(task => (
+                              <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm">
+                                  <span className="flex-grow">{task.title}</span>
+                              </div>
+                          )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
+                      </div>
+                  </div>
+                  <div className='bg-card/50 rounded-lg p-3'>
+                      <h3 className='font-semibold mb-2 px-1 text-sm text-green-500'>Concluído ({myTasksDone.length})</h3>
+                      <div className='space-y-2'>
+                          {myTasksDone.length > 0 ? myTasksDone.map(task => (
+                              <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm text-muted-foreground">
+                                  <span className="flex-grow line-through">{task.title}</span>
+                              </div>
+                          )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
+                      </div>
+                  </div>
+              </div>
+            </div>
+         )}
         
         {isClient && (
           <DragDropContext onDragEnd={onDragEnd}>
-              <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 -mx-4 px-4">
-                  <div className="flex gap-4 items-start h-full">
+              <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 -mx-4 px-4 bg-accent/20 rounded-lg">
+                  <div className="flex gap-4 items-start h-full py-4">
                       {isLoading ? (
                           [1,2,3].map(i => (
                               <div key={i} className="w-80 flex-shrink-0">
@@ -484,53 +525,6 @@ export default function TasksPage() {
           </DragDropContext>
         )}
       </div>
-      
-       <div className="sticky bottom-0 left-0 right-0 mt-auto border-t border-border bg-background/95 backdrop-blur-sm p-4">
-         <div className='max-w-7xl mx-auto'>
-            <div className="flex items-center gap-2 mb-4">
-               <Target className="w-6 h-6 text-primary"/>
-               <h2 className="text-xl font-semibold">O Meu Quadro de Produtividade</h2>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className='bg-card/50 rounded-lg p-3'>
-                    <h3 className='font-semibold mb-2 px-1'>A Fazer ({myTasksTodo.length})</h3>
-                    <div className='space-y-2'>
-                        {myTasksTodo.length > 0 ? myTasksTodo.map(task => (
-                            <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm">
-                                <div className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></div>
-                                <span className="flex-grow">{task.title}</span>
-                            </div>
-                        )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
-                    </div>
-                </div>
-                <div className='bg-card/50 rounded-lg p-3'>
-                    <h3 className='font-semibold mb-2 px-1'>Em Progresso ({myTasksInProgress.length})</h3>
-                     <div className='space-y-2'>
-                        {myTasksInProgress.length > 0 ? myTasksInProgress.map(task => (
-                            <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm">
-                                <div className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></div>
-                                <span className="flex-grow">{task.title}</span>
-                            </div>
-                        )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
-                    </div>
-                </div>
-                <div className='bg-card/50 rounded-lg p-3'>
-                    <h3 className='font-semibold mb-2 px-1'>Concluído ({myTasksDone.length})</h3>
-                     <div className='space-y-2'>
-                        {myTasksDone.length > 0 ? myTasksDone.map(task => (
-                            <div key={task.id} className="flex items-center gap-2 p-2 bg-card rounded-md shadow-sm text-sm text-muted-foreground">
-                                <div className="w-2 h-2 rounded-full bg-green-500 flex-shrink-0"></div>
-                                <span className="flex-grow line-through">{task.title}</span>
-                            </div>
-                        )) : <p className="text-xs text-muted-foreground p-2">Nenhuma tarefa.</p>}
-                    </div>
-                </div>
-            </div>
-         </div>
-       </div>
-
     </div>
   );
 }
-
-    
