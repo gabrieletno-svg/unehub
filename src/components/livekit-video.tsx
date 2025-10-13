@@ -134,5 +134,3 @@ export default function LiveKitVideoContainer({ roomName, userName, onLeave }: L
     </LiveKitVideo>
   );
 }
-
-    

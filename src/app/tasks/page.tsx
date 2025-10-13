@@ -217,6 +217,7 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
         setIsSaving(true);
         try {
             await onUpdate(task.id, { title, description, dueDate });
+            toast({ title: "Tarefa atualizada com sucesso." });
             onClose();
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Erro ao salvar', description: error.message });
@@ -229,6 +230,7 @@ const TaskDetailModal = ({ task, isOpen, onClose, onUpdate, onDelete }: { task: 
         if (window.confirm('Tem a certeza que deseja excluir esta tarefa? Esta ação não pode ser desfeita.')) {
             try {
                 await onDelete(task.id);
+                toast({ title: "Tarefa excluída." });
                 onClose();
             } catch (error: any) {
                 toast({ variant: 'destructive', title: 'Erro ao excluir', description: error.message });
@@ -534,7 +536,7 @@ export default function TasksPage() {
                 </div>
             ) : (
                 <div className="flex flex-col h-full w-full">
-                    <header className="bg-background p-4 border-b border-border flex justify-between items-center flex-shrink-0">
+                    <header className="bg-background p-3 border-b border-border flex justify-between items-center flex-shrink-0">
                          <div className="flex items-center gap-2">
                             <LayoutDashboard className="w-6 h-6 text-primary" />
                             <DropdownMenu>

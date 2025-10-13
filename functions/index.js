@@ -198,4 +198,3 @@ exports.cleanupOldMessages = functions.pubsub.schedule('0 1 * * *')
             return null;
         }
     });
-

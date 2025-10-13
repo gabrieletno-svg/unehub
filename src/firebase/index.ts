@@ -73,5 +73,3 @@ export * from './firestore/use-doc';
 export * from './errors';
 export * from './error-emitter';
 export { useUser } from './auth/use-user';
-
-    

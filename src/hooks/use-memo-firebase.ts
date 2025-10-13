@@ -33,5 +33,3 @@ export function useMemoFirebase<T>(factory: Factory<T>, deps: readonly unknown[]
   // We return the stored, memoized value.
   return memoizedValueRef.current as T;
 }
-
-    
